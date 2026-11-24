@@ -9,8 +9,8 @@
   function validCheckpoint(text, saved) {
     if (!text || !saved || saved.version !== checkpointVersion || saved.text !== text ||
         !['running', 'paused'].includes(saved.status) || typeof saved.wrong !== 'string') return false;
-    const { index, attempts, correct, errors, backspaces, elapsedMs, misses } = saved;
-    if (![index, attempts, correct, errors, backspaces, elapsedMs].every(isCount) ||
+    const { index, attempts, correct, errors, backspaces, replacedErrors = 0, elapsedMs, misses } = saved;
+    if (![index, attempts, correct, errors, backspaces, replacedErrors, elapsedMs].every(isCount) ||
         attempts === 0 || attempts !== correct + errors || index > text.length ||
         (index === text.length && !saved.wrong)) return false;
     // A saved cursor must fall between complete code points.
@@ -18,7 +18,8 @@
         /[\uDC00-\uDFFF]/.test(text.charAt(index))) return false;
     const kept = countCharacters(text.slice(0, index));
     const wrongCount = countCharacters(saved.wrong);
-    if (kept > correct || wrongCount > errors || attempts - backspaces !== kept + wrongCount) return false;
+    if (kept > correct || wrongCount + replacedErrors > errors ||
+        attempts - backspaces - replacedErrors !== kept + wrongCount) return false;
     if (!misses || typeof misses !== 'object' || Array.isArray(misses)) return false;
     let recordedErrors = 0;
     for (const [key, count] of Object.entries(misses)) {
@@ -29,7 +30,8 @@
     return true;
   }
 
-  function create({ onChange = () => {}, onComplete = () => {} } = {}) {
+  function create({ onChange = () => {}, onComplete = () => {}, correctionMode = 'backspace' } = {}) {
+    if (correctionMode !== 'retry') correctionMode = 'backspace';
     let text = '';
     let index = 0;
     let characters = 0;
@@ -38,6 +40,7 @@
     let correct = 0;
     let errors = 0;
     let backspaces = 0;
+    let replacedErrors = 0;
     let misses = Object.create(null);
     let status = 'ready';
     let pausedBy = '';
@@ -55,7 +58,8 @@
     function snapshot() {
       const elapsedMs = Math.round(elapsed());
       return {
-        version: checkpointVersion, text, index, wrong, attempts, correct, errors, backspaces, elapsedMs, status, pausedBy,
+        version: checkpointVersion, text, index, characters, wrong, attempts, correct, errors,
+        backspaces, replacedErrors, correctionMode, elapsedMs, status, pausedBy,
         wpm: elapsedMs > 0 ? Math.round(characters * 12000 / Math.max(1000, elapsedMs)) : 0,
         accuracy: attempts ? Math.round(100 * correct / attempts) : 100,
         progress: text.length ? 100 * index / text.length : 0,
@@ -96,7 +100,7 @@
     function start(newText) {
       stopClock();
       text = normalize(newText);
-      index = characters = attempts = correct = errors = backspaces = accumulated = 0;
+      index = characters = attempts = correct = errors = backspaces = replacedErrors = accumulated = 0;
       wrong = pausedBy = '';
       misses = Object.create(null);
       composing = false;
@@ -115,6 +119,7 @@
       stopClock();
       text = normalized;
       ({ index, wrong, attempts, correct, errors, backspaces } = saved);
+      replacedErrors = saved.replacedErrors ?? 0;
       characters = countCharacters(text.slice(0, index));
       accumulated = saved.elapsedMs;
       misses = Object.assign(Object.create(null), saved.misses);
@@ -149,6 +154,12 @@
         (finishingComposition && status === 'paused'));
     }
 
+    function setCorrectionMode(mode) {
+      if ((mode !== 'backspace' && mode !== 'retry') || mode === correctionMode) return;
+      correctionMode = mode;
+      notify();
+    }
+
     function changedBuffer() {
       syncField();
       if (index === text.length && !wrong) {
@@ -157,7 +168,7 @@
         const state = snapshot();
         const result = {
           wpm: state.wpm, accuracy: state.accuracy, elapsedMs: state.elapsedMs,
-          attempts, correct, errors, backspaces, characters, misses: { ...misses },
+          attempts, correct, errors, backspaces, replacedErrors, characters, misses: { ...misses },
           finishedAt: new Date().toISOString()
         };
         onChange(state);
@@ -171,6 +182,10 @@
       for (const character of value) {
         const target = index < text.length ? String.fromCodePoint(text.codePointAt(index)) : '';
         attempts++;
+        if (wrong && correctionMode === 'retry' && character === target) {
+          replacedErrors += countCharacters(wrong);
+          wrong = '';
+        }
         if (!wrong && character === target) {
           correct++;
           characters++;
@@ -231,7 +246,7 @@
         const inserted = text[index] === '\t' ? '\t' : indentation && indentation[0];
         if (inserted) {
           event.preventDefault();
-          if (!wrong) append(inserted);
+          if (!wrong || correctionMode === 'retry') append(inserted);
         }
       } else if (event.key === 'Backspace' && !event.altKey && !event.ctrlKey && !event.metaKey) {
         event.preventDefault();
@@ -314,7 +329,7 @@
       syncField();
     }
 
-    return { start, restore, reset: () => start(text), bind, pause, resume, snapshot };
+    return { start, restore, reset: () => start(text), bind, pause, resume, snapshot, setCorrectionMode };
   }
 
   window.TypeEngine = { create };

@@ -47,6 +47,63 @@ function exerciseBrowser() {
   function backspace() {
     input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', code: 'Backspace', bubbles: true, cancelable: true }));
   }
+  const wait = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
+  function checkCaret(description) {
+    const node = get('.editor-caret');
+    const caret = node.getBoundingClientRect();
+    const target = get('#code .here').getBoundingClientRect();
+    expect(caret.height > 0 && Math.abs(caret.left - target.left) <= 2 &&
+      caret.top < target.bottom && caret.bottom > target.top,
+      description + ' (caret ' + caret.x + ', ' + caret.y + '; target ' + target.x + ', ' + target.y +
+      '; animation ' + node.getAnimations().map(animation => animation.currentTime) + ')');
+  }
+  function checkCorrectionGeometry() {
+    const target = get('#code .here');
+    const following = target.nextElementSibling;
+    const targetBefore = target.getBoundingClientRect();
+    const followingBefore = following.getBoundingClientRect();
+    const stable = () => [target, following].every((element, i) => {
+      const before = [targetBefore, followingBefore][i];
+      const after = element.getBoundingClientRect();
+      return Math.abs(after.left - before.left) < 0.5 && Math.abs(after.top - before.top) < 0.5;
+    });
+    for (const wrong of ['x', 'y', '!']) {
+      type(wrong);
+      expect(get('#code .here') === target && stable(), 'An error leaves the target and upcoming text in place');
+    }
+    expect(get('.mistyped').textContent.includes('xy!'), 'The correction hint identifies the mistyped sequence');
+    for (let i = 0; i < 3; i++) {
+      backspace();
+      expect(get('#code .here') === target && stable(), 'Deleting an error preserves the original line geometry');
+    }
+  }
+  function checkReducedMotion() {
+    expect(matchMedia('(prefers-reduced-motion: reduce)').matches, 'Reduced-motion preference reaches the browser');
+    expect(get('input[name="motion"][value="system"]').checked, 'Fresh installs follow the system motion preference');
+    for (const letter of 'std') type(letter);
+    checkCaret('Reduced-motion typing immediately aligns the caret with the next character');
+    backspace();
+    checkCaret('Reduced-motion deletion immediately aligns the caret with the restored character');
+    const transitions = get('.editor-caret').getAnimations().filter(animation => animation.playState === 'running');
+    expect(!transitions.length, 'Reduced motion leaves no running caret transition');
+  }
+  function openDisplay() {
+    const summary = get('#display-options summary');
+    summary.focus();
+    summary.click();
+    expect(get('#display-options').open, 'Display settings open by activating the summary');
+  }
+  function chooseDisplay(name, value) {
+    const radio = get('input[name="' + name + '"][value="' + value + '"]');
+    radio.focus();
+    radio.click();
+    expect(radio.checked && document.documentElement.dataset[name] === value, 'Display option applies ' + name + '=' + value);
+  }
+  function closeDisplay() {
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(!get('#display-options').open && document.activeElement === get('#display-options summary'),
+      'Escape closes settings and returns focus to its trigger');
+  }
   function checkCue(expected) {
     const target = get('#code .here');
     const cue = getComputedStyle(target, '::after');
@@ -127,6 +184,16 @@ function exerciseBrowser() {
     if (phase === 'reload') {
       expect(get('#editor-theme').value === 'github-light' && get('.editor').dataset.theme === 'github-light',
         'Editor appearance survives a full browser restart');
+      expect(get('#correction-mode').value === 'retry', 'The preferred correction mode survives reopening');
+      expect(get('input[name="codeSize"][value="large"]').checked && get('input[name="motion"][value="reduced"]').checked,
+        'Both display preferences survive reopening');
+      openDisplay();
+      const sheet = get('.display-sheet').getBoundingClientRect();
+      expect(sheet.width > 0 && sheet.left >= 0 && sheet.right <= innerWidth && sheet.bottom <= innerHeight,
+        'Narrow viewport contains the full display panel');
+      chooseDisplay('codeSize', 'standard');
+      chooseDisplay('motion', 'system');
+      closeDisplay();
       expect(document.documentElement.scrollWidth <= window.innerWidth + 1, 'Narrow layout stays within the viewport');
       const toolbar = get('.editor-head').getBoundingClientRect();
       for (const control of get('.editor-head').querySelectorAll('button, select')) {
@@ -141,8 +208,13 @@ function exerciseBrowser() {
         'Completed lesson survives reopening the file');
       return 'narrow viewport, mobile navigation, theme preference and completion persisted across two browser sessions';
     }
+    if (phase === 'reduced') {
+      checkReducedMotion();
+      return 'system reduced motion, immediate forward and reverse caret positioning';
+    }
     expect(location.protocol === 'file:', 'Application opens from a file URL');
-    expect(get('#lesson-title').textContent.includes('字符串基础'), 'First lesson is available offline');
+    expect(get('#page-title').textContent.includes('字符串基础'), 'First lesson is available offline');
+    expect(get('#correction-mode').value === 'backspace', 'First launch uses correction with Backspace');
     expect(get('#language').options.length === 4, 'Four programming languages available');
     expect(get('#editor-theme').value === 'vscode' && get('.editor').dataset.theme === 'vscode',
       'First launch uses the VS Code editor theme');
@@ -161,11 +233,30 @@ function exerciseBrowser() {
 
     type('s');
     keyIsLit('KeyT', 0, 3);
+    const standardSize = parseFloat(getComputedStyle(get('#code')).fontSize);
+    openDisplay();
+    expect(get('#editor-scroll').dataset.inputState === 'paused', 'Leaving the input pauses the exercise');
+    chooseDisplay('codeSize', 'large');
+    expect(parseFloat(getComputedStyle(get('#code')).fontSize) > standardSize, 'Large code visibly increases glyph size');
+    chooseDisplay('motion', 'reduced');
+    const pausedTime = get('#elapsed').textContent;
+    await wait(1200);
+    expect(get('#elapsed').textContent === pausedTime, 'The displayed clock excludes time spent away');
+    closeDisplay();
+    click('#editor-scroll');
+    expect(document.activeElement === input() && get('#editor-scroll').dataset.inputState === 'running',
+      'Clicking the editor after changing preferences restores focus and resumes');
     type('x');
     expect(Number(get('#accuracy').textContent) === 50, 'Mismatched key affects accuracy');
+    keyIsLit('Backspace', 1, 0);
     backspace();
     type('t');
     expect(Number(get('#progress').textContent) === 2, 'Typing resumes after correction');
+    checkCaret('The reduced-motion override moves immediately at large font size');
+    openDisplay();
+    chooseDisplay('codeSize', 'standard');
+    chooseDisplay('motion', 'system');
+    closeDisplay();
     click('[data-page="history"]');
     setValue('#language', 'java', 'change');
     click('[data-page="practice"]');
@@ -174,6 +265,32 @@ function exerciseBrowser() {
     setValue('#language', 'java', 'change');
     keyIsLit('KeyS', 0, 1);
     keyIsLit('ShiftRight', 1, 0, 'is-modifier');
+    checkCorrectionGeometry();
+    setValue('#correction-mode', 'retry', 'change');
+    const firstTarget = get('#code .here');
+    type('x');
+    type('y');
+    expect(get('#progress').textContent === '0' && get('#code .here') === firstTarget,
+      'Repeated mistakes in retry mode stay on the original target');
+    keyIsLit('KeyS', 0, 1);
+    keyIsLit('ShiftRight', 1, 0, 'is-modifier');
+    type('S');
+    expect(get('#progress').textContent === '1' && input().value === 'S' && Number(get('#accuracy').textContent) < 100,
+      'Retyping the correct letter replaces the error while retaining it in the score');
+    for (const letter of 'tring') type(letter);
+    backspace();
+    backspace();
+    type('ng');
+    // --dump-dom advances JS timers but can freeze the compositor timeline at zero.
+    // Inspect the pending transition, then sample its real final frame.
+    const moves = get('.editor-caret').getAnimations().filter(animation => animation.transitionProperty === 'transform');
+    expect(moves.length <= 1, 'Rapid edits replace the pending caret move instead of queuing moves');
+    for (const move of moves) move.finish();
+    checkCaret('After rapid typing and reversals the caret settles at the last input');
+    const javaLine = window.TypeCourses.getLesson('java', 'string-basics').code.split('\n')[0];
+    type(javaLine.slice(6) + '\n');
+    await wait(120);
+    checkCaret('Crossing a line places the caret at the next row');
     setValue('#language', 'cpp', 'change');
     expect(get('#progress').textContent === '2' && get('#accuracy').textContent === '67',
       'Switching back restores the unfinished course and its error count');
@@ -205,7 +322,7 @@ function exerciseBrowser() {
       button.textContent.includes('第一次切换输入法') || button.dataset.lesson === 'comment-switch');
     expect(course, 'Filtered course can be selected');
     course.click();
-    expect(get('#lesson-title').textContent.includes('第一次切换输入法'), 'Selected course is loaded');
+    expect(get('#page-title').textContent.includes('第一次切换输入法'), 'Selected course is loaded');
     const lesson = window.TypeCourses.getLesson('python', 'comment-switch');
     const chinese = lesson.code.match(/[\u3400-\u9fff]+/);
     expect(chinese && chinese.index > 0, 'Mixed-language exercise contains a Chinese phrase');
@@ -215,9 +332,24 @@ function exerciseBrowser() {
     type(lesson.code.slice(0, chinese.index));
     expect(!document.querySelector('.tk-key.is-target'), 'IME text releases physical key target');
     // Model a composing candidate and browser commit. System candidate windows are outside this test.
-    input().dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
-    type(chinese[0]);
+    const prefix = input().value;
+    function startPinyin() {
+      input().dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+      input().value = prefix + 'ji';
+      input().dispatchEvent(new CompositionEvent('compositionupdate', { data: 'ji', bubbles: true }));
+      input().dispatchEvent(new InputEvent('input', { data: 'ji', inputType: 'insertCompositionText', isComposing: true, bubbles: true }));
+      expect(Number(get('#progress').textContent) === chinese.index && get('.preedit-text').textContent.includes('ji'),
+        'Pinyin is visible near the target without advancing the lesson');
+    }
+    startPinyin();
+    input().value = prefix;
+    input().dispatchEvent(new CompositionEvent('compositionend', { data: '', bubbles: true }));
+    await Promise.resolve();
+    expect(Number(get('#progress').textContent) === chinese.index, 'Cancelling preedit leaves the original character pending');
+    startPinyin();
+    input().value = prefix + chinese[0];
     input().dispatchEvent(new CompositionEvent('compositionend', { data: chinese[0], bubbles: true }));
+    input().dispatchEvent(new InputEvent('input', { data: chinese[0], inputType: 'insertText', bubbles: true }));
     await Promise.resolve();
     expect(Number(get('#progress').textContent) === chinese.index + chinese[0].length, 'IME commit is counted once');
     for (const character of lesson.code.slice(chinese.index + chinese[0].length)) type(character);
@@ -225,11 +357,15 @@ function exerciseBrowser() {
     const reviewAction = Array.from(get('#dialog-actions').children).find(button => button.textContent === '复练易错片段');
     expect(reviewAction, 'Review action is offered for mistakes');
     reviewAction.click();
-    expect(get('#lesson-title').textContent.includes('易错片段') && get('#code').textContent.includes('记录总数'),
+    expect(get('#page-title').textContent.includes('易错片段') && get('#code').textContent.includes('记录总数'),
       'Targeted review reuses the original code line containing the missed key');
     click('[data-page="history"]');
     expect(get('#history-content').textContent.includes('第一次切换输入法'), 'History shows the finished lesson');
-    return 'offline entry, four editor themes, ghost and syntax text, whitespace guides, layout, synchronized fingers, correction, resume, four languages, keywords, naming, development, focus, IME commit, targeted review and history';
+    openDisplay();
+    chooseDisplay('codeSize', 'large');
+    chooseDisplay('motion', 'reduced');
+    closeDisplay();
+    return 'offline entry, four editor themes, stable typing layout, caret retargeting, two correction modes, pause and resume, finger guidance, course navigation, IME cancellation and commit, targeted review and history';
   }
   window.addEventListener('load', () => {
     run().then(summary => showResult(true, summary), error => showResult(false, error.message));
@@ -243,8 +379,9 @@ function checkPage(browser, temporary, pagePath, phase) {
     '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
     '--disable-component-update', '--disable-sync', '--host-resolver-rules=MAP * ~NOTFOUND',
     phase === 'reload' ? '--window-size=550,850' : '--window-size=1440,1000',
-    '--virtual-time-budget=2000', '--dump-dom',
-    '--user-data-dir=' + path.join(temporary, 'profile'), url.href,
+    ...(phase === 'reduced' ? ['--force-prefers-reduced-motion'] : []),
+    '--virtual-time-budget=6000', '--dump-dom',
+    '--user-data-dir=' + path.join(temporary, phase === 'reduced' ? 'reduced-profile' : 'profile'), url.href,
   ], { encoding: 'utf8', windowsHide: true, timeout: 30000, maxBuffer: 4 * 1024 * 1024 });
   if (result.error) throw result.error;
   assert.equal(result.status, 0, result.stderr.slice(-2000));
@@ -271,6 +408,7 @@ try {
   fs.writeFileSync(path.join(temporary, 'smoke-probe.js'), '(' + exerciseBrowser.toString() + ')();');
   checkPage(browser, temporary, pagePath, 'practice');
   checkPage(browser, temporary, pagePath, 'reload');
+  checkPage(browser, temporary, pagePath, 'reduced');
 } finally {
   const ownedDirectory = fs.realpathSync(temporary);
   assert.equal(path.dirname(ownedDirectory), temporaryRoot);

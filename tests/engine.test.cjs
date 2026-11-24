@@ -236,3 +236,59 @@ test('IME commit after losing focus is retained once and idle time stays exclude
   assert.equal(results[0].elapsedMs, 1000);
   assert.equal(results[0].attempts, 2);
 });
+
+test('retry accepts the expected character at the same position and retains every error', () => {
+  const { engine, field, type, results } = exercise('string');
+  type('sxx');
+  engine.setCorrectionMode('retry');
+  assert.equal(engine.snapshot().wrong, 'xx');
+  type('t');
+  assert.equal(field.value, 'st');
+  assert.equal(engine.snapshot().replacedErrors, 2);
+  assert.equal(engine.snapshot().backspaces, 0);
+  type('ring');
+  assert.equal(results[0].errors, 2);
+  assert.equal(results[0].accuracy, 75);
+  assert.equal(results[0].misses.t, 2);
+});
+
+test('retry checkpoints can resume in either mode and preserve manual and in-place correction counts', () => {
+  const prior = exercise('a\n    中!');
+  prior.engine.setCorrectionMode('retry');
+  prior.type('a\nx');
+  prior.key('Tab');
+  assert.equal(prior.field.value, 'a\n    ');
+  prior.type('重');
+  const next = exercise('a\n    中!');
+  assert.ok(next.engine.restore('a\n    中!', JSON.parse(JSON.stringify(prior.engine.snapshot()))));
+  next.engine.resume();
+  next.key('Backspace');
+  next.type('中!');
+  assert.equal(next.results[0].replacedErrors, 1);
+  assert.equal(next.results[0].backspaces, 1);
+  assert.equal(next.results[0].errors, 2);
+});
+
+test('retry keeps IME preedit out of the score and supports the old checkpoint format', async () => {
+  const { engine, field, type, key, event, results } = exercise('😀中');
+  type('x');
+  const legacy = engine.snapshot();
+  delete legacy.replacedErrors;
+  assert.ok(engine.restore('😀中', legacy));
+  engine.setCorrectionMode('retry');
+  engine.resume();
+  type('😀错');
+  event('compositionstart');
+  field.value += 'zhong';
+  event('input', {isComposing:true, inputType:'insertCompositionText'});
+  assert.equal(engine.snapshot().attempts, 3);
+  field.value = '😀错中国';
+  event('compositionend', {data:'中国'});
+  await Promise.resolve();
+  assert.equal(engine.snapshot().wrong, '国');
+  key('Backspace');
+  assert.equal(results[0].characters, 2);
+  assert.equal(results[0].errors, 3);
+  assert.equal(results[0].replacedErrors, 2);
+  assert.equal(results[0].backspaces, 1);
+});

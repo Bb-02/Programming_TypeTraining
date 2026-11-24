@@ -53,6 +53,8 @@ $query = @'
     javaKeywords: window.TypeCatalog.keywords('java').length,
     keyboard: document.querySelector('#keyboard').childElementCount,
     editorThemes: document.querySelectorAll('#editor-theme option').length,
+    inputView: Boolean(window.TypeEditorView && document.querySelector('.editor-caret') && document.querySelector('#code .here')),
+    correctionModes: document.querySelectorAll('#correction-mode option').length,
     ready: Boolean(window.TypeEngine && document.querySelector('#code').textContent.length)
 }))()
 '@
@@ -69,7 +71,8 @@ $timer.Add_Tick({
             if ($reply -ne 'null') {
                 $state = $reply | ConvertFrom-Json | ConvertFrom-Json
                 if ($state.ready -and $state.languages -eq 4 -and $state.lessons -eq 48 -and
-                    $state.javaKeywords -ge 51 -and $state.keyboard -gt 0 -and $state.editorThemes -eq 4) {
+                    $state.javaKeywords -ge 51 -and $state.keyboard -gt 0 -and $state.editorThemes -eq 4 -and
+                    $state.inputView -and $state.correctionModes -eq 2) {
                     $script:status = $state
                     $timer.Stop()
                     $form.Close()

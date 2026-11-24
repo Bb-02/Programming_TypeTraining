@@ -118,8 +118,14 @@
       '</g>';
   }
 
+  // Each callout stays above its finger in the diagram's original coordinate system.
+  const fingertips = [[9.9, 56.8], [26, 36.2], [44.9, 20.7], [67.8, 32.2], [95, 69.4]];
+  const keySymbols = { Backspace: "⌫", Enter: "↵", Shift: "⇧", Tab: "⇥", Space: "␣" };
+  const calloutDrawing = '<g class="tk-callout"><path d="M0 -9v7"/><rect x="-8.5" y="-19" width="17" height="12" rx="3"/><text y="-10.5"></text></g>';
+
   function physical(event) {
     if (!board) return;
+    if (event.type === "keydown" && board.input && event.target !== board.input) return;
     const cap = board.caps.get(event.code);
     if (cap) cap.classList.toggle("is-down", event.type === "keydown");
   }
@@ -152,7 +158,7 @@
     row.append(cap);
   }
 
-  function mount(element) {
+  function mount(element, options = {}) {
     const host = typeof element === "string" ? document.querySelector(element) : element;
     if (!host) return;
     const graphics = document.createElement("div");
@@ -172,13 +178,21 @@
     fingers.setAttribute("aria-hidden", "true");
     const id = ++sequence;
     fingers.innerHTML =
-      '<svg class="tk-drawing" viewBox="0 15 230 129" focusable="false" aria-hidden="true">' +
-      handDrawing(0, id) + handDrawing(1, id) + '</svg>' +
+      '<svg class="tk-drawing" viewBox="-1 0 232 145" focusable="false" aria-hidden="true">' +
+      handDrawing(0, id) + handDrawing(1, id) + calloutDrawing + calloutDrawing + '</svg>' +
       '<div class="tk-hand-labels"><span>左手</span><span>右手</span></div>';
     graphics.append(keys, fingers);
     graphics.setAttribute("role", "img");
     host.replaceChildren(graphics);
-    board = { host: graphics, caps, labels: [...fingers.querySelector(".tk-hand-labels").children] };
+    board = {
+      host: graphics,
+      caps,
+      input: options.input,
+      labels: [...fingers.querySelector(".tk-hand-labels").children],
+      digits: [0, 1].map(side => [...fingers.querySelectorAll('g[data-hand="' + side + '"]')]),
+      callouts: [...fingers.querySelectorAll(".tk-callout")],
+      highlighted: []
+    };
     if (!listening) {
       window.addEventListener("keydown", physical);
       window.addEventListener("keyup", physical);
@@ -188,19 +202,31 @@
     update("");
   }
 
-  function illuminate(definition, primary) {
+  function illuminate(definition, primary, symbol) {
     const state = primary ? "is-target" : "is-modifier";
-    board.caps.get(definition.code).classList.add(state);
-    const digit = board.host.querySelector('[data-hand="' + definition.side + '"][data-digit="' + definition.digit + '"]');
-    digit.classList.add(state);
-    const label = board.labels[definition.side];
-    label.classList.add(state);
-    label.textContent = hands[definition.side] + " · " + digitNames[definition.digit];
+    const { side, digit } = definition;
+    const cap = board.caps.get(definition.code);
+    const finger = board.digits[side][digit];
+    const label = board.labels[side];
+    const callout = board.callouts[side];
+    const [x, y] = fingertips[digit];
+    callout.setAttribute("transform", "translate(" + (side ? 227 - x : x + 3) + " " + y + ")");
+    callout.lastElementChild.textContent = symbol;
+    for (const node of [cap, finger, label, callout]) {
+      node.classList.add(state);
+      board.highlighted.push(node);
+    }
+    label.textContent = hands[side] + " · " + digitNames[digit];
   }
 
   function update(char, options = {}) {
     if (!board) return;
-    board.host.querySelectorAll(".is-target, .is-modifier").forEach(node => node.classList.remove("is-target", "is-modifier", "is-shifted"));
+    const composing = Boolean(options.composing);
+    if (board.char === char && board.composing === composing) return;
+    board.char = char;
+    board.composing = composing;
+    board.highlighted.forEach(node => node.classList.remove("is-target", "is-modifier", "is-shifted"));
+    board.highlighted.length = 0;
     board.labels.forEach((label, index) => { label.textContent = hands[index]; });
     const match = options.composing ? null : lookup(char);
     if (!match) {
@@ -208,12 +234,12 @@
       return;
     }
     const { definition, shift } = match;
-    illuminate(definition, true);
+    illuminate(definition, true, keySymbols[definition.label] || (shift ? char : definition.label));
     let modifier = "";
     if (shift) {
       board.caps.get(definition.code).classList.add("is-shifted");
       const shiftKey = byCode.get(definition.side === 0 ? "ShiftRight" : "ShiftLeft");
-      illuminate(shiftKey, false);
+      illuminate(shiftKey, false, keySymbols.Shift);
       modifier = "，同时用" + hands[shiftKey.side] + "小指按 Shift";
     }
     board.host.setAttribute("aria-label", hands[definition.side] + digitNames[definition.digit] + "按 " + definition.label + modifier);

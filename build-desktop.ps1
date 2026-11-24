@@ -63,7 +63,7 @@ foreach ($notice in @('LICENSE.txt', 'NOTICE.txt')) {
     $file = Join-Path $desktop "licenses\Microsoft.Web.WebView2-$version\$notice"
     $flags += "/resource:$file,notice.$notice"
 }
-foreach ($asset in @('index.html', 'style.css', 'keyboard.css', 'courses.js', 'development-courses.js', 'keywords.js', 'catalog.js', 'engine.js', 'keyboard.js', 'app.js', 'mark.svg')) {
+foreach ($asset in @('index.html', 'style.css', 'keyboard.css', 'editor-view.css', 'courses.js', 'development-courses.js', 'keywords.js', 'catalog.js', 'engine.js', 'editor-view.js', 'keyboard.js', 'app.js', 'mark.svg')) {
     $file = Join-Path $root $asset
     if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing frontend file: $file" }
     $flags += "/resource:$file,site.$asset"

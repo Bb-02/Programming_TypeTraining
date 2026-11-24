@@ -22,6 +22,7 @@
     crosshair: "M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M12 2v4m0 12v4M2 12h4m12 0h4 M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
     braces: "M8 3H6q-2 0-2 2v4q0 3-2 3 2 0 2 3v4q0 2 2 2h2 M16 3h2q2 0 2 2v4q0 3 2 3-2 0-2 3v4q0 2-2 2h-2",
     timer: "M20 14a8 8 0 1 1-16 0 8 8 0 0 1 16 0 M9 2h6m-3 0v4m6 2 2-2m-8 4v4l2 1",
+    sliders: "M3 7h4m4 0h10M3 17h10m4 0h4 M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
     "code-file": "M5 2h9l5 5v15H5z M14 2v6h5 M10 11l-3 3 3 3m4-6 3 3-3 3",
     pause: "M8 5v14m8-14v14", play: "m7 4 13 8-13 8z",
     restart: "M3 10a9 9 0 1 1 1.8 8 M3 4v6h6",
@@ -102,7 +103,7 @@
     } catch { /* Keep this session available if browser storage is disabled. */ }
   }
   readRecords();
-  let state, glyphs = [], renderedIndex = -1, renderedWrong = null, composing = false;
+  let state, composing = false, displayedStep = -1;
   let compositionText = "", draftTimer = null;
   const duration = ms => {
     const seconds = Math.floor(Math.max(0, ms) / 1000);
@@ -110,13 +111,46 @@
   };
   const finished = (id, lang) => history.some(item => item.lessonId === id && item.language === lang);
   const langLabel = lang => languages.find(entry => entry.id === lang)?.label || lang;
-  const engine = TypeEngine.create({ onChange: showState, onComplete: complete });
+  const engine = TypeEngine.create({
+    onChange: showState,
+    onComplete: complete,
+    correctionMode: read("correctionMode", "backspace")
+  });
   const field = $("typing");
-  const mistake = document.createElement("span");
-  mistake.className = "mistyped";
-  mistake.title = "刚刚误输的字符，按退格键纠正";
-  TypeKeyboard.mount($("keyboard"));
+  const editorView = TypeEditorView.create({ code: $("code"), scroll: $("editor-scroll"), field, highlight });
+  TypeKeyboard.mount($("keyboard"), { input: field });
   engine.bind(field);
+
+  const appearance = $("display-options");
+  function applyDisplayOptions(prefs) {
+    const root = document.documentElement;
+    root.dataset.codeSize = prefs?.codeSize === "large" ? "large" : "standard";
+    root.dataset.motion = prefs?.motion === "reduced" ? "reduced" : "system";
+    for (const input of appearance.querySelectorAll("input")) {
+      input.checked = root.dataset[input.name] === input.value;
+    }
+    if (state && page === "practice") editorView.locate(true);
+  }
+  applyDisplayOptions(read("display", {}));
+  appearance.addEventListener("change", () => {
+    const codeSize = appearance.querySelector('input[name="codeSize"]:checked').value;
+    const motion = appearance.querySelector('input[name="motion"]:checked').value;
+    applyDisplayOptions({ codeSize, motion });
+    write("display", { codeSize, motion });
+  });
+  appearance.addEventListener("keydown", e => {
+    if (e.key === "Escape" && appearance.open) {
+      appearance.open = false;
+      appearance.querySelector("summary").focus();
+      e.preventDefault();
+    }
+  });
+  document.addEventListener("pointerdown", e => {
+    if (appearance.open && !appearance.contains(e.target)) appearance.open = false;
+  });
+  appearance.addEventListener("focusout", e => {
+    if (e.relatedTarget && !appearance.contains(e.relatedTarget)) appearance.open = false;
+  });
 
   function highlight(line, index) {
     const classes = Array(line.length).fill("");
@@ -138,81 +172,50 @@
     }
     return classes;
   }
-  function buildCode() {
-    glyphs = [];
-    const fragment = document.createDocumentFragment();
-    lesson.code.split("\n").forEach((line, i, lines) => {
-      const row = document.createElement("div");
-      row.className = "code-line";
-      const number = document.createElement("span");
-      number.className = "ln";
-      number.textContent = i + 1;
-      const source = document.createElement("span");
-      source.className = "source";
-      const types = highlight(line, i);
-      let offset = 0;
-      for (const char of line) {
-        const span = document.createElement("span");
-        span.className = types[offset];
-        span.textContent = char;
-        if (char === " ") span.dataset.cue = "·";
-        if (char === "\t") span.dataset.cue = "⇥";
-        source.append(span);
-        for (let j = 0; j < char.length; j++) glyphs.push(span);
-        offset += char.length;
-      }
-      const end = document.createElement("span");
-      end.className = "eol";
-      if (i < lines.length - 1) end.dataset.cue = "↵";
-      source.append(end);
-      glyphs.push(end);
-      row.append(number, source);
-      fragment.append(row);
-    });
-    $("code").replaceChildren(fragment);
-    $("editor-scroll").scrollTo(0, 0);
-    renderedIndex = -1;
-    renderedWrong = null;
+  const visibleKeys = { " ": "␣", "\t": "⇥", "\n": "↵", "\b": "⌫" };
+  const spokenKeys = { " ": "空格", "\t": "Tab", "\n": "Enter" };
+  function nextCharacter(s) {
+    return s.index < s.text.length ? String.fromCodePoint(s.text.codePointAt(s.index)) : "";
   }
-  function locate(reveal = false) {
-    const target = glyphs[state?.index];
-    if (!target || page !== "practice") return;
-    const scroll = $("editor-scroll");
-    const rect = target.getBoundingClientRect(), area = scroll.getBoundingClientRect();
-    const x = rect.left - area.left + scroll.scrollLeft;
-    const y = rect.top - area.top + scroll.scrollTop;
-    field.style.left = x + "px";
-    field.style.top = y + "px";
-    if (!reveal) return;
-    if (y < scroll.scrollTop) scroll.scrollTop = Math.max(0, y - 12);
-    if (y + rect.height > scroll.scrollTop + scroll.clientHeight) scroll.scrollTop = y + rect.height - scroll.clientHeight + 10;
-    if (x < scroll.scrollLeft + 4) scroll.scrollLeft = Math.max(0, x - 48);
-    if (x + rect.width > scroll.scrollLeft + scroll.clientWidth - 8) scroll.scrollLeft = x + rect.width - scroll.clientWidth + 14;
+  function needsBackspace(s) {
+    return Boolean(s.wrong) && (s.correctionMode === "backspace" || s.index === s.text.length);
   }
+  function textIfChanged(element, value) {
+    const text = String(value);
+    if (element.textContent !== text) element.textContent = text;
+  }
+  const sequenceKeys = Array.from({length: 7}, () => document.createElement("kbd"));
+  $("sequence").replaceChildren(...sequenceKeys);
   function followKey(s) {
-    const char = s.wrong ? "\b" : lesson.code.slice(s.index)[Symbol.iterator]().next().value || "";
+    const erase = needsBackspace(s);
+    const char = erase ? "\b" : nextCharacter(s);
     TypeKeyboard.update(char, { composing });
     const { key, hand, finger, shift } = TypeKeyboard.describe(char);
     const ime = key === "中文输入法";
-    $("key-prompt").textContent = s.wrong ? "先纠错" : ime ? "待输入文字" : char ? "下一键" : "完成";
-    $("next-key").textContent = ime ? char : key === "Backspace" ? "⌫" : key === "Enter" ? "↵" : key === "Space" ? "␣" : shift ? char : key || "✓";
     const other = hand === "左手" ? "右" : "左";
-    $("next-finger").textContent = ime ? "中文输入法 · 确认候选词" : char ? hand + " · " + finger + (shift ? " ＋ " + other + " Shift" : "") : "本课已完成";
-    const upcoming = [...lesson.code.slice(s.index)].slice(0, 7);
-    const visibleKey = key => ({ " ": "␣", "\t": "⇥", "\n": "↵", "\b": "⌫" })[key] || key;
-    if (s.wrong) upcoming.unshift("\b");
-    $("sequence").innerHTML = upcoming.slice(0, 7).map((key, i) => {
-      const current = i === 0 ? (s.wrong ? 'class="error"' : 'class="current"') : "";
-      return "<kbd " + current + ">" + escape(visibleKey(key)) + "</kbd>";
-    }).join("");
+    textIfChanged($("key-prompt"), erase ? "先退格" : s.wrong ? "重试当前字符" : ime ? "待输入文字" : char ? "下一键" : "完成");
+    textIfChanged($("next-key"), visibleKeys[char] || (ime || shift ? char : key) || "✓");
+    textIfChanged($("next-finger"), ime ? "中文输入法 · 确认候选词" : char ? hand + " · " + finger + (shift ? " ＋ " + other + " Shift" : "") : "本课已完成");
+
+    const upcoming = erase ? ["\b"] : [];
+    for (let offset = s.index; offset < s.text.length && upcoming.length < sequenceKeys.length;) {
+      const upcomingChar = String.fromCodePoint(s.text.codePointAt(offset));
+      upcoming.push(upcomingChar);
+      offset += upcomingChar.length;
+    }
+    sequenceKeys.forEach((slot, i) => {
+      slot.hidden = i >= upcoming.length;
+      textIfChanged(slot, visibleKeys[upcoming[i]] || upcoming[i] || "");
+      slot.className = i === 0 ? (s.wrong ? "error" : "current") : "";
+    });
   }
   function inputHint(s) {
     if (s.status === "paused") return "已暂停，点击代码继续";
     if (s.status === "complete") return "本课已完成";
-    if (composing) return compositionText ? "正在组词　" + compositionText : "确认候选词后，文字会在原位显色";
-    if (s.wrong) return "误输「" + s.wrong.slice(-8).replace(/\n/g, "↵") + "」，按退格键纠正";
-
-    const target = String.fromCodePoint(s.text.codePointAt(s.index));
+    if (composing) return "正在组词，确认候选词后计入进度";
+    const target = nextCharacter(s);
+    if (needsBackspace(s)) return target ? "按 Backspace 删除错字，再输入「" + (spokenKeys[target] || target) + "」" : "按 Backspace 删除多出的字符";
+    if (s.wrong) return "重新输入「" + (spokenKeys[target] || target) + "」即可继续";
     if (s.status === "ready" && document.activeElement !== field) return "点击代码，从光标处开始跟打";
     if (target === "\n") return "按 Enter 换行，继续下一行";
     if (target === "\t") return "按 Tab 输入制表符";
@@ -236,10 +239,10 @@
         (!previous || previous.attempts !== s.attempts || previous.backspaces !== s.backspaces || previous.status !== s.status)) {
       draftTimer = setTimeout(saveDraft, 650);
     }
-    $("wpm").textContent = s.wpm;
-    $("accuracy").textContent = s.accuracy;
-    $("progress").textContent = [...s.text.slice(0, s.index)].length;
-    $("elapsed").textContent = duration(s.elapsedMs);
+    textIfChanged($("wpm"), s.wpm);
+    textIfChanged($("accuracy"), s.accuracy);
+    textIfChanged($("progress"), s.characters);
+    textIfChanged($("elapsed"), duration(s.elapsedMs));
     const paused = s.status === "paused";
     const pauseLabel = paused ? "继续练习" : "暂停练习";
     const pauseIcon = paused ? "play" : "pause";
@@ -250,39 +253,29 @@
     $("pause").setAttribute("aria-label", pauseLabel);
     $("pause").title = pauseLabel;
     $("pause").disabled = s.status === "complete";
-    const bad = Boolean(s.wrong);
-    $("editor-footer").classList.toggle("error", bad);
-    $("input-hint").textContent = inputHint(s);
-    if (renderedIndex === s.index && renderedWrong === s.wrong) return;
-    mistake.remove();
-    if (renderedIndex >= 0) {
-      glyphs[renderedIndex]?.classList.remove("here", "bad");
-      glyphs[renderedIndex]?.closest(".code-line").classList.remove("active-line");
-    }
-    const from = Math.max(0, Math.min(renderedIndex, s.index));
-    const to = Math.max(s.index, renderedIndex);
-    for (let n = from; n <= to; n++) glyphs[n]?.classList.toggle("typed", n < s.index);
-    const target = glyphs[s.index];
-    if (target && s.status !== "complete") {
-      if (bad) {
-        mistake.textContent = [...s.wrong].slice(-6).join("").replace(/ /g, "␣").replace(/\n/g, "↵").replace(/\t/g, "⇥");
-        target.before(mistake);
-      }
-      target.classList.add("here");
-      target.classList.toggle("bad", bad);
-      target.closest(".code-line").classList.add("active-line");
-    }
+    $("editor-footer").classList.toggle("error", Boolean(s.wrong));
+    textIfChanged($("input-hint"), inputHint(s));
+    editorView.render(s, { composing, compositionText });
+    if (previous && previous.index === s.index && previous.wrong === s.wrong &&
+        previous.correctionMode === s.correctionMode && previous.status === s.status) return;
+
     const lines = s.text.slice(0, s.index).split("\n");
     const line = lines.length;
-    $("position").textContent = "行 " + line + "，列 " + ([...lines.at(-1)].length + 1);
-    const stepIndex = lesson.steps.findIndex(step => line >= step.from && line <= step.to);
-    const step = lesson.steps[Math.max(0, stepIndex)];
-    $("step-label").textContent = "步骤 " + (Math.max(0, stepIndex) + 1) + " / " + lesson.steps.length + " · " + step.title;
-    $("step-body").textContent = step.body;
+    textIfChanged($("position"), "行 " + line + "，列 " + ([...lines.at(-1)].length + 1));
+    const stepIndex = Math.max(0, lesson.steps.findIndex(step => line >= step.from && line <= step.to));
+    if (stepIndex !== displayedStep || s.status === "complete") {
+      const step = lesson.steps[stepIndex];
+      $("step-label").textContent = "步骤 " + (stepIndex + 1) + " / " + lesson.steps.length;
+      $("lesson-title").textContent = step.title;
+      $("lesson-no").textContent = "第 " + step.from + (step.to === step.from ? "" : "–" + step.to) + " 行";
+      $("step-body").textContent = step.body;
+      Array.from($("guide-steps").children).forEach((segment, i) => {
+        segment.classList.toggle("done", i < stepIndex || s.status === "complete");
+        segment.classList.toggle("current", i === stepIndex && s.status !== "complete");
+      });
+      displayedStep = stepIndex;
+    }
     followKey(s);
-    renderedIndex = s.index;
-    renderedWrong = s.wrong;
-    locate(true);
     field.setAttribute("aria-description", "第 " + line + " 行，" + $("next-finger").textContent + "，目标 " + $("next-key").textContent);
   }
   const draftKey = (id, lang) => "draft." + lang + "." + id;
@@ -304,18 +297,18 @@
     lesson = next;
     composing = false;
     compositionText = "";
+    displayedStep = -1;
+    state = null;
     $("language").value = lang;
     $("filename").textContent = next.filename;
-    $("lesson-title").textContent = next.title;
-    const number = allLessons.findIndex(item => item.id === id) + 1;
-    $("lesson-no").textContent = number ? String(number).padStart(2, "0") + " / " + allLessons.length :
-      id.startsWith("review~") ? "错键复练" : "关键字";
+    $("guide-steps").replaceChildren(...next.steps.map(() => document.createElement("span")));
     $("progress-total").textContent = "/ " + [...next.code].length;
-    buildCode();
+    editorView.load(next);
     if (restart) clearDraft(id, lang);
     const draft = read(draftKey(id, lang), null);
     if (draft) engine.restore(next.code, draft);
     else engine.start(next.code);
+    $("correction-mode").value = state.correctionMode;
     write("selection", { language, lessonId });
     updateSidebar();
   }
@@ -325,7 +318,7 @@
       if (force && state.status === "paused") engine.resume();
       field.focus({ preventScroll: true });
     }
-    locate(true);
+    editorView.locate(true);
   }
   function navMenu(open) {
     document.body.classList.toggle("nav-open", open);
@@ -350,8 +343,16 @@
     page = next;
     $("language").value = page === "practice" ? language : browseLanguage;
     for (const name of Object.keys(pageNames)) $(name).hidden = name !== page;
-    $("page-title").textContent = $("crumb").textContent = pageNames[page];
-    $("page-sub").textContent = page === "practice" ? "从光标处照着虚字输入，打对的字符会逐个显色。" : page === "library" ? units.length + " 个单元 · " + allLessons.length + " 门路径课程，另可逐词练习当前语言的关键字。" : "回看每次练习的速度、准确率和易错字符。";
+    $("crumb").textContent = pageNames[page];
+    $("page-title").textContent = page === "practice" ? lesson.title : pageNames[page];
+    if (page === "practice") {
+      const unit = units.find(unit => unit.lessons.some(item => item.id === lessonId));
+      const path = unit ? unit.title + " · 第 " + (unit.lessons.findIndex(item => item.id === lessonId) + 1) + " / " + unit.lessons.length + " 课" :
+        (lessonId.startsWith("review~") ? "易错片段复练" : langLabel(language) + " · 关键字专练");
+      $("page-sub").textContent = path + "　·　照着光标处的虚字输入";
+    } else {
+      $("page-sub").textContent = page === "library" ? units.length + " 个单元 · " + allLessons.length + " 门路径课程，另可逐词练习当前语言的关键字。" : "回看每次练习的速度、准确率和易错字符。";
+    }
     $("choose").hidden = page !== "practice";
     document.querySelectorAll("[data-page]").forEach(button => {
       if (button.dataset.page === page) button.setAttribute("aria-current", "page");
@@ -359,10 +360,10 @@
     });
     if (page === "library") renderLibrary();
     if (page === "history") renderHistory();
-    if (page === "practice") requestAnimationFrame(() => focusEditor(false));
     updateSidebar();
     navMenu(false);
     window.scrollTo(0, 0);
+    if (page === "practice") focusEditor(false);
   }
   function renderLibrary() {
     const query = $("search").value.trim().toLowerCase();
@@ -445,8 +446,16 @@
   function reportHtml(record) {
     const misses = Object.entries(record.misses || {}).filter(([,count]) => Number.isFinite(count) && count > 0).sort((a,b) => b[1]-a[1]).slice(0,4);
     const readable = char => ({ " ":"空格", "\n":"换行", "\t":"Tab" })[char] || char;
-    return '<p><strong>' + escape(getLesson(record.language,record.lessonId)?.title || "") + '</strong> · ' + escape(langLabel(record.language)) + '</p><div class="results"><div><b>' + record.wpm + '</b><span>WPM</span></div><div><b>' + record.accuracy + '%</b><span>准确率</span></div><div><b>' + duration(record.elapsedMs) + '</b><span>用时</span></div></div><p>输入 ' + record.errors + ' 次错误，退格 ' + record.backspaces + ' 次。</p>' +
-      (misses.length ? '<p>易错目标键　' + misses.map(([char,count]) => escape(readable(char)) + ' × ' + count).join('　') + '</p>' : '<p>这次练习的每个字符都一次打对了。</p>');
+    const replaced = Number.isSafeInteger(record.replacedErrors) && record.replacedErrors > 0
+      ? "，原位替换 " + record.replacedErrors + " 个误输字符" : "";
+    const scoreSummary = [
+      [record.wpm, "WPM"], [record.accuracy + "%", "准确率"], [duration(record.elapsedMs), "用时"]
+    ].map(([value, label]) => "<div><b>" + escape(value) + "</b><span>" + label + "</span></div>").join("");
+    const feedback = misses.length ? "易错目标键　" + misses.map(([char,count]) => escape(readable(char)) + " × " + count).join("　") :
+      record.errors ? "多输入的结尾字符也会计入错误数。" : "这次练习的每个字符都一次打对了。";
+    return '<p><strong>' + escape(getLesson(record.language,record.lessonId)?.title || "") + '</strong> · ' +
+      escape(langLabel(record.language)) + '</p><div class="results">' + scoreSummary +
+      "</div><p>误输 " + record.errors + " 次，退格 " + record.backspaces + " 次" + replaced + "。</p><p>" + feedback + "</p>";
   }
   function complete(result) {
     clearDraft(lessonId, language);
@@ -524,6 +533,10 @@
   };
   $("menu").onclick = () => navMenu(true);
   $("scrim").onclick = () => navMenu(false);
+  $("correction-mode").onchange = () => {
+    engine.setCorrectionMode($("correction-mode").value);
+    write("correctionMode", state.correctionMode);
+  };
   $("editor-scroll").addEventListener("click", () => focusEditor());
   $("pause").addEventListener("mousedown", e => e.preventDefault());
   $("pause").onclick = () => { if (state.status === "paused") focusEditor(); else engine.pause(); };
@@ -535,7 +548,7 @@
   }
   $("expand").onclick = () => {
     setWide(!document.body.classList.contains("wide"));
-    requestAnimationFrame(() => focusEditor());
+    focusEditor(false);
   };
   $("restart").onclick = () => replacePractice(() => { loadLesson(lessonId,language,true); focusEditor(); });
   $("close-dialog").onclick = () => $("dialog").close();
@@ -546,8 +559,9 @@
     const restore = () => { if (page === "practice") focusEditor(false); };
     const instructions = [
       "<p><strong>照着虚字跟打。</strong> 光标标出下一个字符。打对后，它会以当前主题的语法颜色显现。光标处的 · 表示空格，↵ 表示回车换行，⇥ 表示 Tab。</p>",
-      "<p><strong>看指法，纠正误触。</strong> 下方键盘和手指会同时亮起。大写字母和上档符号用另一只手按 Shift。遇到划掉的错字，按 Backspace 删除，再打原处的虚字。</p>",
-      "<p><strong>缩进与中文注释。</strong> 行首按 Tab 可以输入最多四个待练空格。Shift + Tab 可以移出输入框。遇到中文时切换系统输入法，确认候选词后再继续。</p>",
+      "<p><strong>选择纠错方式。</strong> 在「退格纠错」中，按 Backspace 删完误输字符，再打原处的虚字。「原位重试」允许直接重按正确的键。两种方式都记录误触次数。</p>",
+      "<p><strong>跟随指法和缩进。</strong> 下方键盘与对应手指同时亮起。大写字母和上档符号用另一只手配合 Shift。行首按 Tab 可以输入最多四个待练空格。Shift + Tab 可以移出输入框。</p>",
+      "<p><strong>练习中文注释。</strong> 切换系统输入法后，组词内容显示在光标附近，确认候选词才计入进度。</p>",
       "<p><strong>查看成绩。</strong> 每 5 个保留在代码中的正确字符折算为 1 个标准词。准确率按全部输入统计。离开输入框会暂停计时。</p>",
       "<p>编辑器顶栏可切换配色。主题偏好和学习进度保存在本机，桌面版与浏览器版各自保存。</p>"
     ].join("");
@@ -565,7 +579,7 @@
   field.addEventListener("keydown", e => {
     if (e.key === "Escape" && !e.isComposing && !composing && state.status !== "complete") {
       e.preventDefault();
-      if (document.body.classList.contains("wide")) { setWide(false); locate(true); return; }
+      if (document.body.classList.contains("wide")) { setWide(false); editorView.locate(true); return; }
       if (state.status === "paused") focusEditor(); else engine.pause();
     }
   });
@@ -578,9 +592,14 @@
   window.addEventListener("focus", () => {
     if (page === "practice" && document.activeElement === field && state?.pausedBy === "blur" && !document.hidden) engine.resume();
   });
-  window.addEventListener("resize", () => locate());
+  window.addEventListener("resize", () => editorView.locate());
   window.addEventListener("storage", e => {
+    if (e.key === "typecraft.display" || e.key === null) applyDisplayOptions(read("display", {}));
     if (e.key === "typecraft.editorTheme" || e.key === null) applyTheme(read("editorTheme", "vscode"));
+    if (e.key === "typecraft.correctionMode" || e.key === null) {
+      engine.setCorrectionMode(read("correctionMode", "backspace") === "retry" ? "retry" : "backspace");
+      $("correction-mode").value = state.correctionMode;
+    }
     if (!e.key?.startsWith(recordsPrefix)) return;
     readRecords();
     updateSidebar();
