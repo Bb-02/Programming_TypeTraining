@@ -47,10 +47,18 @@ $script:failure = $null
 $form.add_StartupFailed({ param($message) $script:failure = $message })
 $query = @'
 (() => {
-    const start = document.querySelector('#dashboard-start');
-    if (!window.startPageVerified && start && window.TypeCompletion &&
-        !document.querySelector('#dashboard').hidden && document.activeElement === start) {
-        start.click();
+    const keyboard = document.querySelector('#home-keyboard');
+    if (!window.startPageVerified && keyboard && window.TypeTopicDashboard &&
+        !document.querySelector('#dashboard').hidden && document.activeElement === keyboard) {
+        keyboard.click();
+        const chapters = document.querySelectorAll('#topic [data-topic-chapter]');
+        window.themeDirectoryVerified = chapters.length === 5 && !document.querySelector('#topic').hidden &&
+            !document.querySelector('#code .here') && document.activeElement.id !== 'typing';
+        document.querySelector('#dashboard-start').click();
+        const lesson = document.querySelector('#topic [data-topic-lesson="home-anchors"]');
+        window.lessonDirectoryVerified = !document.querySelector('#topic').hidden &&
+            localStorage.getItem('typecraft.selection') === null && lesson.offsetWidth > 0;
+        lesson.click();
         window.startPageVerified = document.activeElement.id === 'typing' &&
             document.querySelector('#filename').textContent === 'home_anchors.txt';
         document.querySelector('#menu').click();
@@ -65,7 +73,7 @@ $query = @'
         url: location.href,
         languages: document.querySelectorAll('#language option').length,
         lessons: window.TypeCatalog.units.reduce((sum, u) => sum + u.lessons.length, 0),
-        activities: document.querySelectorAll('#dashboard [role=tab]').length,
+        activities: document.querySelectorAll('#dashboard [data-mode]').length,
         articles: window.TypeArticles.list().length,
         stl: window.TypeCatalog.unitsFor('cpp').find(unit => unit.id === 'stl')?.lessons.length,
         javaKeywords: window.TypeCatalog.keywords('java').length,
@@ -74,6 +82,7 @@ $query = @'
         inputView: Boolean(window.TypeEditorView && document.querySelector('.editor-caret') && document.querySelector('#code .here')),
         correctionModes: document.querySelectorAll('#correction-mode option').length,
         guidedStart: Boolean(window.startPageVerified),
+        chapterSelection: Boolean(window.themeDirectoryVerified && window.lessonDirectoryVerified),
         courseNavigation: Boolean(window.drawerVerified),
         handOverlay: Boolean(document.querySelector('.tk-keyboard > .tk-overlay')),
         soundLevels: window.TypeSound && document.querySelectorAll('#sound-level option').length,
@@ -100,7 +109,7 @@ $timer.Add_Tick({
                     $state.activities -eq 4 -and $state.articles -eq 2 -and $state.stl -eq 12 -and
                     $state.javaKeywords -ge 51 -and $state.keyboard -gt 0 -and $state.editorThemes -eq 4 -and
                     $state.inputView -and $state.correctionModes -eq 2 -and $state.loadedFaces -eq 2 -and
-                    $state.guidedStart -and $state.courseNavigation -and $state.handOverlay -and $state.soundLevels -eq 3 -and $state.practiceStages -eq 4) {
+                    $state.chapterSelection -and $state.guidedStart -and $state.courseNavigation -and $state.handOverlay -and $state.soundLevels -eq 3 -and $state.practiceStages -eq 4) {
                     $script:status = $state
                     $timer.Stop()
                     $form.Close()

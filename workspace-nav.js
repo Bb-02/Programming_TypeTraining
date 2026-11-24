@@ -8,7 +8,7 @@
     return node;
   }
 
-  function create({ onHome, onTopic, onLibrary, onHistory, onLesson, onBack }) {
+  function create({ onHome, onTopic, onChapter, onLibrary, onHistory, onLesson, onBack }) {
     const byId = id => document.getElementById(id);
     const list = byId("unit-nav");
     const back = byId("workspace-back");
@@ -18,6 +18,7 @@
 
     byId("workspace-home").onclick = onHome;
     byId("workspace-topic").onclick = onTopic;
+    byId("workspace-chapter").onclick = onChapter;
     byId("home-history").onclick = onHistory;
     byId("nav-library").onclick = onLibrary;
     back.onclick = onBack;
@@ -108,22 +109,29 @@
       const words = next.keywords || [];
       const keywordId = "keyword-index";
       groups = words.length ? [...next.units, { id:keywordId, title:"关键字专练", lessons:words }] : next.units;
+      const owner = next.page === "library" && next.libraryChapter ? groups.find(group => group.id === next.libraryChapter) :
+        groups.find(group => group.lessons.some(item => item.id === (next.originalId || next.lessonId)));
       if (changed) {
-        const owner = groups.find(group => group.lessons.some(item => item.id === next.lessonId));
         expanded = next.page === "library" && next.collection === "keywords" ? keywordId : owner?.id || groups[0]?.id;
       }
       const name = words.length ? "编程练习 · " + next.topicLabel : next.topicLabel;
       byId("sidebar").dataset.mode = ({keyboard:"keyboard", zh:"chinese", en:"english"})[next.scope] || "programming";
       byId("workspace-topic").textContent = name;
-      byId("workspace-topic").title = "返回" + name + "，选择课程";
-      const leaf = { library:"课程目录", history:"训练记录", practice:next.lessonTitle }[next.page] || "练习大厅";
+      const selectedChapter = next.page === "topic" && next.units.find(unit => unit.id === next.chapterId);
+      byId("workspace-topic").hidden = next.page === "topic" && !selectedChapter || next.page === "dashboard";
+      byId("workspace-topic").title = "查看" + name + "的章节";
+      const chapter = byId("workspace-chapter");
+      chapter.hidden = (next.page !== "practice" && !next.libraryChapter) || !owner || owner.id === keywordId || owner.id === "articles";
+      chapter.textContent = owner?.title || "";
+      chapter.title = "返回" + chapter.textContent + "选课";
+      const leaf = {topic:selectedChapter?.title || name, library:"课程目录", history:"训练记录", practice:next.lessonTitle}[next.page] || "练习大厅";
       byId("crumb").textContent = leaf;
       byId("crumb").title = leaf;
       back.hidden = next.page !== "practice" || !next.backLabel;
       back.querySelector("span").textContent = next.backLabel || "";
       back.title = next.backLabel || "";
       byId("directory-title").textContent = name;
-      byId("menu").hidden = next.page === "library" || next.page === "dashboard";
+      byId("menu").hidden = next.page !== "practice" && next.page !== "history";
       const path = next.units.flatMap(group => group.lessons);
       const count = path.filter(item => next.completed.has(item.id)).length;
       byId("side-count").textContent = count + " / " + path.length + " 课";

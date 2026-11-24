@@ -9,8 +9,9 @@
 body:has(#dashboard:not([hidden])) #workspace-home .brand-name { display: inline; }
 body:has(#dashboard:not([hidden])) #workspace-home .home-name,
 body:has(#dashboard:not([hidden])) #menu { display: none; }
-#workspace-topic { color: var(--muted); }
-#workspace-topic::before, #crumb::before {
+#workspace-topic, #workspace-chapter { color: var(--muted); }
+#workspace-chapter { max-width: 16em; overflow: hidden; text-overflow: ellipsis; }
+#workspace-topic::before, #workspace-chapter::before, #crumb::before {
   content: "";
   display: inline-block;
   width: 5px;
@@ -146,6 +147,7 @@ body.nav-open #scrim {
 
 @media (max-width: 1060px) {
   body:not(:has(#dashboard:not([hidden]))) #home-history span { display: none; }
+  #workspace-chapter { max-width: 9em; }
 }
 @media (max-width: 860px) {
   body:not(:has(#dashboard:not([hidden]))) .topbar {
@@ -160,7 +162,7 @@ body.nav-open #scrim {
   .top-actions #workspace-back { margin-right: auto; }
   .top-actions #menu, .top-actions .toolbar-link { padding-inline: 6px; }
   .top-actions #home-history { padding-inline: 5px; }
-  #workspace-topic::before, #crumb::before { margin-right: 6px; }
+  #workspace-topic::before, #workspace-chapter::before, #crumb::before { margin-right: 6px; }
 }
 @media (max-width: 370px) {
   .top-actions .display-options summary span { display: none; }
@@ -168,6 +170,7 @@ body.nav-open #scrim {
   .top-actions #menu, .top-actions .toolbar-link { gap: 3px; padding-inline: 4px; }
 }
 @media (max-width: 560px) {
+  #workspace-chapter { display: none; }
   #menu .menu-full, .top-actions > .vr { display: none; }
   #menu .menu-short { display: inline; }
   .top-actions .head-actions { flex: none; }
