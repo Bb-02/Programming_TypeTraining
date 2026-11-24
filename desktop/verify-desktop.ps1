@@ -1,0 +1,94 @@
+# Run in Windows PowerShell 5.1 with -STA after building the desktop package.
+param(
+    [string]$Executable = (Join-Path (Split-Path $PSScriptRoot) 'Typecraft.exe'),
+    [string]$ProbeDirectory
+)
+
+$ErrorActionPreference = 'Stop'
+if ($PSVersionTable.PSEdition -ne 'Desktop' -or [Threading.Thread]::CurrentThread.ApartmentState -ne 'STA') {
+    throw 'Run this check with powershell.exe -NoProfile -STA -File desktop\verify-desktop.ps1'
+}
+if (!$ProbeDirectory) {
+    $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
+    $session = Join-Path $tempRoot ('Typecraft-check-' + [Guid]::NewGuid().ToString('N'))
+    try {
+        & (Join-Path $PSHOME 'powershell.exe') -NoProfile -STA -ExecutionPolicy Bypass -File $PSCommandPath -Executable $Executable -ProbeDirectory $session
+        if ($LASTEXITCODE -ne 0) { throw 'Desktop verification failed.' }
+    } finally {
+        # The probe process must exit before its package DLLs can be removed.
+        $resolved = [IO.Path]::GetFullPath($session)
+        if ((Split-Path $resolved -Parent).TrimEnd('\') -eq $tempRoot.TrimEnd('\') -and
+            (Split-Path $resolved -Leaf) -match '^Typecraft-check-[a-f0-9]{32}$') {
+            for ($attempt = 0; $attempt -lt 8 -and [IO.Directory]::Exists($resolved); $attempt++) {
+                Remove-Item -LiteralPath $resolved -Recurse -Force -ErrorAction SilentlyContinue
+                if ([IO.Directory]::Exists($resolved)) { Start-Sleep -Milliseconds 200 }
+            }
+        }
+    }
+    return
+}
+Add-Type -AssemblyName System.Windows.Forms
+[Windows.Forms.Application]::EnableVisualStyles()
+$package = [Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $Executable).Path)
+$session = $ProbeDirectory
+$method = $package.GetType('Typecraft.Program').GetMethod('PrepareAssets', [Reflection.BindingFlags]'Static,NonPublic')
+$assets = $method.Invoke($null, @([string]$session))
+$profile = Join-Path $session 'Profile'
+$constructor = $package.GetType('Typecraft.TrainerWindow').GetConstructor([type[]]@([string], [string]))
+$form = $constructor.Invoke([object[]]@([string]$assets, [string]$profile))
+$form.ShowInTaskbar = $false
+$form.StartPosition = 'Manual'
+$form.Location = New-Object Drawing.Point(-12000, -12000)
+$browser = $form.Controls[0]
+$deadline = [DateTime]::UtcNow.AddSeconds(30)
+$script:probe = $null
+$script:status = $null
+$script:failure = $null
+$form.add_StartupFailed({ param($message) $script:failure = $message })
+$query = @'
+(() => JSON.stringify({
+    url: location.href,
+    languages: document.querySelectorAll('#language option').length,
+    lessons: window.TypeCatalog.units.reduce((sum, u) => sum + u.lessons.length, 0),
+    javaKeywords: window.TypeCatalog.keywords('java').length,
+    keyboard: document.querySelector('#keyboard').childElementCount,
+    ready: Boolean(window.TypeEngine && document.querySelector('#code').textContent.length)
+}))()
+'@
+$timer = New-Object Windows.Forms.Timer
+$timer.Interval = 150
+$timer.Add_Tick({
+    try {
+        if ([DateTime]::UtcNow -gt $deadline) { throw 'Timed out waiting for the packaged training UI.' }
+        if (!$browser.CoreWebView2 -or $browser.CoreWebView2.Source -ne 'https://typecraft.example/index.html') { return }
+        if ($script:probe) {
+            if (!$script:probe.IsCompleted) { return }
+            $reply = $script:probe.GetAwaiter().GetResult()
+            $script:probe = $null
+            if ($reply -ne 'null') {
+                $state = $reply | ConvertFrom-Json | ConvertFrom-Json
+                if ($state.ready -and $state.languages -eq 4 -and $state.lessons -eq 48 -and $state.javaKeywords -ge 51 -and $state.keyboard -gt 0) {
+                    $script:status = $state
+                    $timer.Stop()
+                    $form.Close()
+                    return
+                }
+            }
+        }
+        $script:probe = $browser.CoreWebView2.ExecuteScriptAsync($query)
+    } catch {
+        $script:failure = $_
+        $timer.Stop()
+        $form.Close()
+    }
+})
+try {
+    $timer.Start()
+    [Windows.Forms.Application]::Run($form)
+} finally {
+    $timer.Dispose()
+    $form.Dispose()
+}
+if ($script:failure) { throw $script:failure }
+if (!$script:status) { throw 'The desktop window closed before the training UI was ready.' }
+$script:status
