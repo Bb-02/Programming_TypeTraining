@@ -18,9 +18,12 @@
     <script defer src="development-courses.js"></script>
     <script defer src="keywords.js"></script>
     <script defer src="catalog.js"></script>
+    <script defer src="programming-material.js"></script>
     <script defer src="dashboard.js"></script>
     <script defer src="keyboard.js"></script>
     <script defer src="engine.js"></script>
+    <script defer src="practice-store.js"></script>
+    <script defer src="sound.js"></script>
     <script defer src="editor-view.js"></script>
     <script defer src="completion.js"></script>
     <script defer src="app.js"></script>
@@ -64,6 +67,7 @@
             <i data-icon="menu"></i>
           </button>
           <i data-icon="panel" class="desktop-only"></i>
+          <span class="practice-brand"><img src="mark.svg" width="22" height="22" alt="">Typecraft</span>
           <span>训练空间</span>
           <span class="slash">/</span>
           <strong id="crumb">学习首页</strong>
@@ -142,7 +146,7 @@
         </div>
         <section id="dashboard" aria-label="学习首页"></section>
         <section id="practice" hidden aria-label="练习工作台">
-          <div class="work-row">
+          <div class="practice-surface">
             <section class="editor panel" id="practice-editor" data-theme="vscode" aria-label="代码编辑器">
               <div class="editor-head">
                 <div class="editor-tab">
@@ -186,20 +190,40 @@
                 <span id="position">行 1，列 1</span>
               </div>
             </section>
-            <aside class="guide panel">
-              <div class="panel-title">
-                <i data-icon="book"></i>
-                <h2>课程指引</h2>
-                <span id="lesson-no" class="lesson-no"></span>
-              </div>
-              <div class="guide-body">
-                <div class="guide-route">
-                  <span class="step-label" id="step-label"></span>
-                  <div class="guide-steps" id="guide-steps" aria-hidden="true"></div>
+            <section class="mapping" aria-labelledby="mapping-title">
+              <div class="keyboard-inner">
+                <div class="reading-head">
+                  <div class="panel-title"><i data-icon="keyboard"></i><h2 id="mapping-title">键位引导</h2></div>
+                  <div class="mapping-tools">
+                    <label class="sound-control"><span>音效</span><select id="sound-level" aria-label="练习音效"><option value="off">关闭</option><option value="soft">轻声</option><option value="normal">标准</option></select></label>
+                    <button id="toggle-hands" class="hand-switch" type="button" aria-pressed="true" aria-label="键盘手影">手影<span aria-hidden="true"></span></button>
+                  </div>
                 </div>
-                <h3 id="lesson-title"></h3>
-                <p id="step-body"></p>
+                <div class="reading-strip" id="reading-strip">
+                  <div id="reading-line" aria-label="正在跟打的原文片段">
+                    <span class="read-prefix"><span id="read-before"></span></span><mark id="read-current"></mark><span id="read-after"></span>
+                  </div>
+                  <div class="reading-finger"><small id="key-prompt">下一键</small><kbd id="next-key"></kbd><b id="next-finger"></b></div>
+                </div>
+                <div id="keyboard"></div>
               </div>
+            </section>
+          </div>
+          <aside class="guide panel" aria-labelledby="guide-title">
+            <div class="panel-title">
+              <i data-icon="book"></i>
+              <h2 id="guide-title">课程指引</h2>
+              <span id="lesson-no" class="lesson-no"></span>
+            </div>
+            <div class="guide-body">
+              <div class="guide-route">
+                <span class="step-label" id="step-label"></span>
+                <div class="guide-steps" id="guide-steps" aria-hidden="true"></div>
+              </div>
+              <h3 id="lesson-title"></h3>
+              <p id="step-body"></p>
+            </div>
+            <div class="guide-options">
               <div class="correction-control">
                 <label for="correction-mode">纠错方式</label>
                 <select id="correction-mode">
@@ -215,21 +239,8 @@
                   <option value="repeat">循环本课</option>
                 </select>
               </div>
-            </aside>
-          </div>
-          <section class="mapping panel">
-            <div class="reading-head">
-              <div class="panel-title"><i data-icon="keyboard"></i><h2>跟键练习</h2></div>
-              <button id="toggle-hands" class="hand-switch" type="button" aria-pressed="true">键盘手影<span aria-hidden="true"></span></button>
             </div>
-            <div class="reading-strip" id="reading-strip">
-              <div id="reading-line" aria-label="正在跟打的原文片段">
-                <span class="read-prefix"><span id="read-before"></span></span><mark id="read-current"></mark><span id="read-after"></span>
-              </div>
-              <div class="reading-finger"><small id="key-prompt">下一键</small><kbd id="next-key"></kbd><b id="next-finger"></b></div>
-            </div>
-            <div id="keyboard"></div>
-          </section>
+          </aside>
         </section>
         <section id="library" hidden aria-label="课程库">
           <div class="collection-switch" role="group" aria-label="课程类型">

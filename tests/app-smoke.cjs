@@ -165,6 +165,33 @@ function exerciseBrowser() {
     expect(document.documentElement.scrollWidth <= innerWidth + 1 && scrollX === 0,
       'Following a long line leaves the page within the viewport');
   }
+  function checkLongDrill() {
+    const catalog = window.TypeCatalog;
+    const passages = [...catalog.foundationIds].flatMap(id => {
+      const lesson = catalog.getLesson('java', id);
+      return lesson.stages.map((stage, n) => ({ lesson, n, text:catalog.stageText(lesson, n), start:stage.start }));
+    });
+    const longest = passages.sort((a, b) => b.text.length - a.text.length)[0];
+    click('#choose');
+    setValue('#unit-filter', 'keyboard', 'change');
+    click('#course-list [data-lesson="' + longest.lesson.id + '"]');
+    type(longest.lesson.code.slice(0, longest.start + longest.text.length - 1));
+    checkStage(longest.lesson, longest.n);
+    expect(get('#practice').dataset.layout === 'single', 'The long drill uses the single-line layout');
+    const scroller = get('#editor-scroll');
+    const inside = (box, limit) => box.width > 0 && box.height > 0 &&
+      box.left >= limit.left - 1 && box.top >= limit.top - 1 && box.right <= limit.right + 1 && box.bottom <= limit.bottom + 1;
+    const viewport = { left:0, top:0, right:innerWidth, bottom:innerHeight };
+    for (const selector of ['#code .here', '.editor-caret', '#typing']) {
+      const rect = get(selector).getBoundingClientRect();
+      expect(inside(rect, scroller.getBoundingClientRect()) && inside(rect, viewport),
+        'The long single-line target, caret and input stay inside the editor and screen: ' + selector);
+    }
+    expect(scroller.scrollWidth > scroller.clientWidth && scroller.scrollLeft > 0 &&
+      inside(get('.tk-key.is-target').getBoundingClientRect(), viewport) &&
+      document.documentElement.scrollWidth <= innerWidth + 1,
+      'The long drill scrolls inside the editor while the target key stays in view');
+  }
   function checkAppearance() {
     const picker = get('select#editor-theme');
     const themes = ['vscode', 'darcula', 'monokai', 'github-light'];
@@ -242,6 +269,40 @@ function exerciseBrowser() {
       code + ' fingertip must land on its keycap, got ' + contact.x.toFixed(1) + ', ' + contact.y.toFixed(1) +
       ' for ' + cap.x.toFixed(1) + ', ' + cap.y.toFixed(1) + ' / ' + cap.width.toFixed(1) + ' × ' + cap.height.toFixed(1));
   }
+  function checkHandReach() {
+    const pinky = get('.tk-finger[data-hand="1"][data-digit="0"]');
+    const ringTip = get('.tk-finger[data-hand="1"][data-digit="1"] .tk-contact');
+    function pinkyLength() {
+      const edge = pinky.querySelector('.tk-edge');
+      const outer = edge.getPointAtLength(0);
+      const inner = edge.getPointAtLength(edge.getTotalLength());
+      const tip = pinky.querySelector('.tk-contact');
+      return Math.hypot(tip.cx.baseVal.value - (outer.x + inner.x) / 2, tip.cy.baseVal.value - (outer.y + inner.y) / 2);
+    }
+    function ringPosition() {
+      return new DOMPoint(ringTip.cx.baseVal.value, ringTip.cy.baseVal.value).matrixTransform(ringTip.getScreenCTM());
+    }
+    window.TypeKeyboard.update(';');
+    const atHome = ringPosition();
+    const restingLength = pinkyLength();
+    window.TypeKeyboard.update('}');
+    keyIsLit('BracketRight', 1, 0);
+    keyIsLit('ShiftLeft', 0, 0, 'is-modifier');
+    const gradient = get('.tk-overlay defs').lastElementChild;
+    const tip = pinky.querySelector('.tk-contact');
+    expect(Math.hypot(gradient.x1.baseVal.value - tip.cx.baseVal.value,
+      gradient.y1.baseVal.value - tip.cy.baseVal.value) < .1,
+      'The highlight follows the fingertip to the upper-row symbol');
+    window.TypeKeyboard.update('\b');
+    keyIsLit('Backspace', 1, 0);
+    const reaching = ringPosition();
+    const pitch = get('.tk-key[data-code="KeyJ"]').getBoundingClientRect().width;
+    expect(pinkyLength() <= restingLength * 1.35 && reaching.x - atHome.x > pitch && reaching.y < atHome.y,
+      'The palm and neighboring fingers travel to Backspace within the little finger’s reach');
+    expect(gradient.querySelector('stop').getAttribute('stop-opacity') === '1' &&
+      Number(gradient.lastElementChild.getAttribute('stop-opacity')) < .1,
+      'Active finger ink fades toward the palm');
+  }
   function openStringLesson() {
     setValue('#dashboard-unit', '', 'change');
     click('#dashboard-browse');
@@ -259,6 +320,58 @@ function exerciseBrowser() {
       document.activeElement.dispatchEvent(new KeyboardEvent(event, { key, code, bubbles:true, cancelable:true, ...options }));
     }
   }
+  function checkStage(lesson, index) {
+    const stages = Array.from(get('#code').querySelectorAll('.practice-stage'));
+    const text = stages.map(stage => stage.textContent).join('');
+    const current = stages.filter(stage => stage.getClientRects().length);
+    expect(lesson.stages.length === 4 && stages.length === 4 && text === lesson.code &&
+      get('#progress-total').textContent.trim() === '/ ' + lesson.code.length,
+      'All four passages belong to one complete round with a cumulative total');
+    expect(current.length === 1 && current[0] === stages[index] && current[0].contains(get('#code .here')) &&
+      current[0].textContent === lesson.code.slice(lesson.stages[index].start, lesson.stages[index + 1]?.start),
+      'The visible passage and typing target follow stage ' + (index + 1));
+    expect(get('#step-label').textContent === '练习段 ' + (index + 1) + ' / 4' &&
+      get('#lesson-title').textContent === lesson.stages[index].title,
+      'The teaching note follows the active passage');
+  }
+  async function typeFourStages(lesson, records) {
+    const initialCount = records().length;
+    const status = get('#editor-scroll');
+    checkStage(lesson, 0);
+    type(lesson.code[0]);
+    type('x');
+    backspace();
+    await wait(1250);
+    const elapsed = get('#elapsed').textContent;
+    expect(elapsed > '00:00', 'The practice clock is running before the first transition');
+    let cursor = 1;
+    for (let n = 1; n < lesson.stages.length; n++) {
+      const boundary = lesson.stages[n].start;
+      type(lesson.code.slice(cursor, boundary));
+      checkStage(lesson, n);
+      const correct = boundary + (n > 1 ? 1 : 0);
+      expect(document.activeElement === input() && status.dataset.inputState === 'running' &&
+        get('#elapsed').textContent >= elapsed && input().value === lesson.code.slice(0, boundary) &&
+        Number(get('#accuracy').textContent) === Math.round(100 * correct / (correct + 1)) &&
+        !get('#completion').open && records().length === initialCount,
+        'Crossing a passage preserves focus, input, clock and mistakes without completing the round');
+      if (n === 1) {
+        backspace();
+        checkStage(lesson, 0);
+        expect(input().value === lesson.code.slice(0, boundary - 1), 'Backspace crosses the boundary using the same input buffer');
+        type(lesson.code[boundary - 1]);
+        checkStage(lesson, n);
+      }
+      cursor = boundary;
+    }
+    type(lesson.code.slice(cursor, -1));
+    expect(!get('#completion').open && records().length === initialCount, 'The last passage still waits for its final key');
+    type(lesson.code.at(-1));
+    const results = records();
+    expect(get('#completion').open && results.length === initialCount + 1 &&
+      results.some(record => record.errors === 1 && record.backspaces === 2 && record.elapsedMs >= 1000),
+      'Exactly one score includes the time and corrections from all four passages');
+  }
   async function checkLearningFlow() {
     expect(get('#dashboard-language').options.length === 4, 'Dashboard offers all four languages');
     expect(get('#dashboard-rounds').textContent.includes('90') && get('#dashboard-progress').max === 64,
@@ -268,10 +381,10 @@ function exerciseBrowser() {
     const home = course.getLesson('cpp', 'home-anchors');
     const second = course.getLesson('cpp', 'home-anchors', 2);
     const pairs = course.getLesson('cpp', 'home-left');
-    const material = () => Array.from(document.querySelectorAll('#code .source'), line => line.textContent).join('\n');
     const records = () => Object.keys(localStorage).filter(k => k.startsWith('typecraft.record.'))
       .map(k => JSON.parse(localStorage.getItem(k))).filter(r => r.lessonId === 'home-anchors' && r.language === 'cpp');
-    expect(get('#page-title').textContent === home.title && material() === home.code && document.activeElement === input(),
+    checkStage(home, 0);
+    expect(get('#page-title').textContent === home.title && document.activeElement === input(),
       'A new learner begins with F and J, first-round material and an active input');
     type(home.code[0]);
     type('x');
@@ -291,18 +404,21 @@ function exerciseBrowser() {
     expect(get('#finish-note').textContent.includes('本轮未达标') &&
       records().some(r => r.round === 1 && r.route === 'guided' && r.accuracy < 90), 'A failed attempt is recorded and keeps the learner in the same round');
     shortcut('Enter', 'Enter');
-    expect(!result.open && material() === home.code && get('#progress').textContent === '0',
+    checkStage(home, 0);
+    expect(!result.open && get('#progress').textContent === '0',
       'At low accuracy, Enter retries this material');
-    type(home.code);
+    await typeFourStages(home, records);
     shortcut('r', 'KeyR');
-    expect(!result.open && material() === home.code && get('#progress').textContent === '0' &&
+    checkStage(home, 0);
+    expect(!result.open && get('#progress').textContent === '0' &&
       document.activeElement === input(), 'R restarts the same exercise, ready to type');
     type(home.code);
     expect(get('#finish-note').textContent.includes('第一轮已达标') && !records().some(r => r.round === 2),
       'Replaying the first pattern never counts as a second round');
     setValue('#result-policy', 'next', 'change');
     await wait(3300);
-    expect(!result.open && material() === second.code && material() !== home.code && document.activeElement === input(),
+    checkStage(second, 0);
+    expect(!result.open && second.code !== home.code && document.activeElement === input(),
       'Automatic next enters a different consolidation pattern before introducing new keys');
     setValue('#after-lesson', 'ask', 'change');
     type(second.code.slice(0, 2));
@@ -310,7 +426,8 @@ function exerciseBrowser() {
     expect(get('#dashboard-start').textContent.includes('继续') && get('#dashboard-progress').value === 0,
       'An unfinished second round stays resumable without credit for a full lesson');
     click('#dashboard-start');
-    expect(material() === second.code && input().value === second.code.slice(0, 2), 'Resuming round two restores its own material and progress');
+    checkStage(second, 0);
+    expect(input().value === second.code.slice(0, 2), 'Resuming round two restores its own material and progress');
     type(second.code.slice(2));
     expect(get('#finish-note').textContent.includes('两轮已达标') && records().some(r => r.round === 2 && r.accuracy === 100),
       'The second passing pattern produces its own credited result');
@@ -378,9 +495,60 @@ function exerciseBrowser() {
     click('[data-page="dashboard"]');
     return 'two-round accuracy gating, distinct materials, exact resume, keyboard replay / next / home, automatic next and loop, paused countdown, directed chapter and keyword freedom';
   }
+  async function checkLegacyData(seed) {
+    const lesson = window.TypeCatalog.getLesson('cpp', 'home-left');
+    const original = lesson.legacyText;
+    const cursor = original.lastIndexOf('\n');
+    expect(original.indexOf('\n') >= 0 && cursor > original.indexOf('\n') && lesson.code[cursor] === ' ',
+      'The published old left-hand drill contains both a completed line break and a pending one');
+    const draftKey = 'typecraft.draft.cpp.home-left';
+    const recordKey = 'typecraft.record.legacy-smoke';
+    const record = { id:recordKey, language:'cpp', lessonId:'home-anchors', wpm:37, accuracy:96, errors:1,
+      backspaces:1, elapsedMs:8450, misses:{ f:1 }, finishedAt:'2025-01-10T08:00:00.000Z' };
+    if (seed) {
+      localStorage.setItem(recordKey, JSON.stringify(record));
+      localStorage.setItem(draftKey, JSON.stringify({
+        version:1, text:original, index:cursor, wrong:'?', attempts:cursor + 1, correct:cursor, errors:1,
+        backspaces:0, elapsedMs:7300, misses:{ '\n':1 }, status:'paused', savedAt:1000, route:'unit', round:1
+      }));
+      return 'legacy score and existing multiline draft seeded in an isolated offline profile';
+    }
+    expect(get('.dash-round-count').textContent.includes('1 / 2') && get('#dashboard-progress').value === 0 &&
+      !get('#dashboard-resume').hidden, 'An older score retains its first-round credit and the old draft appears on the dashboard');
+    click('#dashboard-resume');
+    const stage = window.TypeCatalog.stageIndex(lesson, cursor);
+    checkStage(lesson, stage);
+    expect(document.activeElement === input() && input().value === original.slice(0, cursor).replace(/\n/g, ' ') + '?' &&
+      get('#progress').textContent === String(cursor) && get('.mistyped').textContent === '?' &&
+      get('#code .here').textContent === ' ' && get('#elapsed').textContent >= '00:07' &&
+      get('#accuracy').textContent === String(Math.round(100 * cursor / (cursor + 1))),
+      'Reopening the browser migrates old line breaks and preserves the wrong input, exact cursor, accuracy and time');
+    backspace();
+    type(' ');
+    click('[data-page="dashboard"]');
+    await wait(750); // The draft writer coalesces changes before updating localStorage.
+    const saved = JSON.parse(localStorage.getItem(draftKey));
+    expect(saved.text === lesson.code && saved.index === cursor + 1 && saved.errors === 1 &&
+      saved.backspaces === 1 && saved.misses[' '] === 1 && !('\n' in saved.misses) && saved.elapsedMs >= 7300,
+      'Continuing writes the expanded passage and translates old missed line-break counts under the original key');
+    click('#dashboard-resume');
+    type(lesson.code.slice(saved.index));
+    expect(get('#completion').open && localStorage.getItem(draftKey) === null, 'The migrated round can finish and clears its draft');
+    shortcut('Escape', 'Escape');
+    click('[data-page="history"]');
+    const rows = Array.from(get('#history-content').querySelectorAll('.history-row'));
+    const oldRow = rows.find(row => row.textContent.includes(window.TypeCatalog.getLesson('cpp', record.lessonId).title));
+    expect(rows.length === 2 && oldRow && localStorage.getItem(recordKey) === JSON.stringify(record),
+      'The new score and the untouched historical result coexist');
+    oldRow.click();
+    expect(get('#dialog').open && get('#dialog-body').textContent.includes('96%') && get('#dialog-body').textContent.includes('37'),
+      'The pre-stages result remains readable from practice history');
+    return 'legacy credits, newline-to-space draft with a pending mistake, actual restart, resave and completion';
+  }
   async function run() {
     const phase = new URLSearchParams(location.search).get('phase');
     expect(!get('#dashboard').hidden, 'Opening the app presents the training dashboard');
+    if (phase === 'legacy-seed' || phase === 'legacy-reload') return checkLegacyData(phase === 'legacy-seed');
     if (phase === 'learning-flow') return checkLearningFlow();
     if (phase === 'round-reload') {
       setValue('#dashboard-language', 'c', 'change');
@@ -400,6 +568,7 @@ function exerciseBrowser() {
       expect(get('#editor-theme').value === 'github-light' && get('.editor').dataset.theme === 'github-light',
         'Editor appearance survives a full browser restart');
       expect(get('#correction-mode').value === 'retry', 'The preferred correction mode survives reopening');
+      expect(get('#sound-level').value === 'soft', 'The selected sound level survives a full browser restart');
       expect(get('#after-lesson').value === 'repeat' && get('#toggle-hands').getAttribute('aria-pressed') === 'false' &&
         get('.tk-overlay').getBoundingClientRect().width === 0, 'Hands visibility and completion policy survive reopening');
       click('#toggle-hands');
@@ -437,13 +606,15 @@ function exerciseBrowser() {
       expect(!get('#history').hidden && get('#history-content').textContent.includes('第一次切换输入法'),
         'Completed lesson survives reopening the file');
       checkLongLine();
-      return 'narrow viewport, mobile navigation, theme preference and completion persisted across two browser sessions';
+      checkLongDrill();
+      return 'narrow viewport, long single-line and multiline drills, mobile navigation, persistent theme, sound and completion';
     }
     if (phase === 'reduced') {
       checkReducedMotion();
       return 'system reduced motion, immediate forward and reverse caret positioning';
     }
     expect(location.protocol === 'file:', 'Application opens from a file URL');
+    expect(get('#sound-level').value === 'off', 'Practice sounds default to off on a fresh profile');
     expect(get('#page-title').textContent.includes('字符串基础'), 'Selected lesson is available offline');
     expect(get('#correction-mode').value === 'backspace', 'First launch uses correction with Backspace');
     expect(get('#language').options.length === 4, 'Four programming languages available');
@@ -487,6 +658,7 @@ function exerciseBrowser() {
     type('x');
     expect(Number(get('#accuracy').textContent) === 50, 'Mismatched key affects accuracy');
     keyIsLit('Backspace', 1, 0);
+    checkHandReach();
     const savedTarget = get('.here').textContent;
     const pendingValue = input().value;
     click('#choose');
@@ -642,6 +814,7 @@ function exerciseBrowser() {
     closeDisplay();
     click('[data-page="practice"]');
     setValue('#after-lesson', 'repeat', 'change');
+    setValue('#sound-level', 'soft', 'change');
     click('#toggle-hands');
     expect(get('.tk-key.is-target').getBoundingClientRect().width > 0 && get('.tk-overlay').getBoundingClientRect().width === 0,
       'Hiding translucent hands leaves the physical key guidance visible');
@@ -655,14 +828,14 @@ function exerciseBrowser() {
 function checkPage(browser, temporary, pagePath, phase) {
   const url = pathToFileURL(pagePath);
   url.searchParams.set('phase', phase);
+  const profiles = { practice:'practice', reload:'practice', 'round-reload':'learning-flow', 'legacy-reload':'legacy-seed' };
   const result = spawnSync(browser, [
     '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
     '--disable-component-update', '--disable-sync', '--host-resolver-rules=MAP * ~NOTFOUND',
     phase === 'reload' ? '--window-size=550,850' : '--window-size=1440,1000',
     ...(phase === 'reduced' ? ['--force-prefers-reduced-motion'] : []),
     '--virtual-time-budget=' + (phase === 'learning-flow' ? 20000 : 6000), '--dump-dom',
-    '--user-data-dir=' + path.join(temporary, ['practice', 'reload'].includes(phase) ? 'profile' :
-      phase === 'round-reload' ? 'learning-flow-profile' : phase + '-profile'), url.href,
+    '--user-data-dir=' + path.join(temporary, (profiles[phase] || phase) + '-profile'), url.href,
   ], { encoding: 'utf8', windowsHide: true, timeout: 30000, maxBuffer: 4 * 1024 * 1024 });
   if (result.error) throw result.error;
   assert.equal(result.status, 0, result.stderr.slice(-2000));
@@ -693,6 +866,8 @@ try {
   checkPage(browser, temporary, pagePath, 'reduced');
   checkPage(browser, temporary, pagePath, 'learning-flow');
   checkPage(browser, temporary, pagePath, 'round-reload');
+  checkPage(browser, temporary, pagePath, 'legacy-seed');
+  checkPage(browser, temporary, pagePath, 'legacy-reload');
 } finally {
   const ownedDirectory = fs.realpathSync(temporary);
   assert.equal(path.dirname(ownedDirectory), temporaryRoot);

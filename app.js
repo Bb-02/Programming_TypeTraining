@@ -4,9 +4,7 @@
   const $ = id => document.getElementById(id);
   const { languages, units, getLesson, reviewId, keywords, foundationIds, minAccuracy, requiredRounds, qualifies, learningProgress } = window.TypeCatalog;
   const allLessons = units.flatMap(unit => unit.lessons);
-  const wordsByLanguage = new Map(languages.map(({id}) =>
-    [id, new Set(keywords(id).map(word => word.title))]
-  ));
+  const materials = TypeProgrammingMaterial.createAdapter(keywords);
   const pageNames = { dashboard: "学习首页", practice: "练习工作台", library: "课程库", history: "训练记录" };
   const paths = {
     home: "m3 10 9-7 9 7v10H3z M9 20v-7h6v7",
@@ -63,6 +61,7 @@
     try { localStorage.setItem("typecraft." + key, JSON.stringify(value)); }
     catch { notice("本地存储不可用，本次记录仅在当前窗口保留。"); }
   }
+  const practiceStore = TypePracticeStore.create("programming", () => notice("本地存储不可用，本次记录仅在当前窗口保留。"));
 
   const themeControl = $("editor-theme");
   const availableThemes = new Set(Array.from(themeControl.options, option => option.value));
@@ -85,26 +84,19 @@
   let route = "guided";
   let round = 1;
   let lesson;
+  let material;
   let page = "dashboard";
   let collection = "path";
-  const recordsPrefix = "typecraft.record.";
   const history = [];
   function validRecord(record) {
     return record && getLesson(record.language, record.lessonId) && typeof record.finishedAt === "string" &&
       ["wpm","accuracy","elapsedMs","errors","backspaces"].every(key => Number.isFinite(record[key]) && record[key] >= 0);
   }
   function readRecords() {
-    try {
-      const seen = new Set(history.map(item => item.id));
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (!key?.startsWith(recordsPrefix) || seen.has(key)) continue;
-        try {
-          const record = JSON.parse(localStorage.getItem(key));
-          if (validRecord(record)) history.push({ ...record, id: key });
-        } catch { /* A damaged entry should not hide other lessons. */ }
-      }
-    } catch { /* Keep this session available if browser storage is disabled. */ }
+    const seen = new Set(history.map(item => item.id));
+    for (const record of practiceStore.records(seen)) {
+      if (validRecord(record)) history.push(record);
+    }
   }
   readRecords();
   let state, composing = false, displayedStep = -1;
@@ -117,13 +109,31 @@
   };
   const finished = (id, lang) => history.some(item => item.lessonId === id && item.language === lang);
   const langLabel = lang => languages.find(entry => entry.id === lang)?.label || lang;
+  const sound = TypeSound.create(read("soundLevel", "off"));
   const engine = TypeEngine.create({
     onChange: showState,
     onComplete: complete,
+    onFeedback: sound.play,
     correctionMode: read("correctionMode", "backspace")
   });
   const field = $("typing");
-  const editorView = TypeEditorView.create({ code: $("code"), scroll: $("editor-scroll"), field, highlight });
+  const editorView = TypeEditorView.create({ code: $("code"), scroll: $("editor-scroll"), field });
+  field.addEventListener("pointerdown", sound.unlock, true);
+  field.addEventListener("keydown", sound.unlock, true);
+  const soundControl = $("sound-level");
+  soundControl.value = sound.level;
+  soundControl.addEventListener("change", () => {
+    sound.setLevel(soundControl.value);
+    write("soundLevel", sound.level);
+    sound.unlock();
+    sound.play("type");
+  });
+  soundControl.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      focusEditor();
+    }
+  });
   TypeKeyboard.mount($("keyboard"), { input: field });
   engine.bind(field);
   function showHands(visible) {
@@ -199,26 +209,6 @@
     if (e.relatedTarget && !appearance.contains(e.relatedTarget)) appearance.open = false;
   });
 
-  function highlight(line, index) {
-    const classes = Array(line.length).fill("");
-    if (lesson.kind === "keys" && !(lesson.id.startsWith("kw-") && index >= 2)) return classes;
-    const commentPattern = language === "python" ? "(#.*)" : "(//.*)";
-    const otherTokens = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b([a-zA-Z_]\w*)\b|(\b\d+(?:\.\d+)?\b)|([<>=+&|!:%*\/-]+)/;
-    const regex = new RegExp([commentPattern, otherTokens.source].join("|"), "g");
-    for (const match of line.matchAll(regex)) {
-      const [token, comment, string, word, number] = match;
-      let type = "";
-      if (comment) type = "comment";
-      else if (string) type = "string";
-      else if (number) type = "number";
-      else if (!word) type = "op";
-      else if (wordsByLanguage.get(language).has(word)) type = "key";
-      else if (/^(std|String|string|int|float|bool|boolean|char|double|long|vector|List|System|Integer|size_t)$/.test(word)) type = "type";
-      else if (/^\s*\(/.test(line.slice(match.index + token.length)) || /^(cout|cin|out)$/.test(word)) type = "fn";
-      if (type) classes.fill("tok-" + type, match.index, match.index + token.length);
-    }
-    return classes;
-  }
   const visibleKeys = { " ": "␣", "\t": "⇥", "\n": "↵", "\b": "⌫" };
   const spokenKeys = { " ": "空格", "\t": "Tab", "\n": "Enter" };
   function nextCharacter(s) {
@@ -283,7 +273,7 @@
   }
   function inputHint(s) {
     const mode = inputLanguage(s);
-    if (s.status === "paused") return mode === "en" ? "已暂停，继续前切回英文半角" : "已暂停，点击代码继续";
+    if (s.status === "paused") return mode === "en" ? "已暂停，继续前切回英文半角" : "已暂停，点击原文继续";
     if (s.status === "complete") return "本课已完成";
     if (mode === "en") {
       if (composing) return "此处使用英文半角，取消组词后切回英文";
@@ -295,12 +285,12 @@
     const target = nextCharacter(s);
     if (needsBackspace(s)) return target ? "按 Backspace 删除错字，再输入「" + (spokenKeys[target] || target) + "」" : "按 Backspace 删除多出的字符";
     if (s.wrong) return "重新输入「" + (spokenKeys[target] || target) + "」即可继续";
-    if (s.status === "ready" && document.activeElement !== field) return "点击代码，从光标处开始跟打";
+    if (s.status === "ready" && document.activeElement !== field) return "点击原文，从光标处开始跟打";
     if (target === "\n") return "按 Enter 换行，继续下一行";
     if (target === "\t") return "按 Tab 输入制表符";
     if (target === " ") {
       const lineStart = s.text.lastIndexOf("\n", s.index - 1) + 1;
-      if (/^[ \t]*$/.test(s.text.slice(lineStart, s.index))) {
+      if (material.indentWithTab && /^[ \t]*$/.test(s.text.slice(lineStart, s.index))) {
         const spaces = s.text.slice(s.index).match(/^ +/)[0].length;
         return "缩进还需 " + spaces + " 格，可按空格或 Tab";
       }
@@ -349,12 +339,14 @@
     const lines = s.text.slice(0, s.index).split("\n");
     const line = lines.length;
     textIfChanged($("position"), "行 " + line + "，列 " + ([...lines.at(-1)].length + 1));
-    const stepIndex = Math.max(0, lesson.steps.findIndex(step => line >= step.from && line <= step.to));
+    const notes = lesson.stages || lesson.steps;
+    const stepIndex = lesson.stages ? TypeCatalog.stageIndex(lesson, s.index) :
+      Math.max(0, notes.findIndex(step => line >= step.from && line <= step.to));
     if (stepIndex !== displayedStep || s.status === "complete") {
-      const step = lesson.steps[stepIndex];
-      $("step-label").textContent = "步骤 " + (stepIndex + 1) + " / " + lesson.steps.length;
+      const step = notes[stepIndex];
+      $("step-label").textContent = (lesson.stages ? "练习段 " : "步骤 ") + (stepIndex + 1) + " / " + notes.length;
       $("lesson-title").textContent = step.title;
-      $("lesson-no").textContent = "第 " + step.from + (step.to === step.from ? "" : "–" + step.to) + " 行";
+      $("lesson-no").textContent = lesson.stages ? "" : "第 " + step.from + (step.to === step.from ? "" : "–" + step.to) + " 行";
       showTeachingNote(step.body);
       Array.from($("guide-steps").children).forEach((segment, i) => {
         segment.classList.toggle("done", i < stepIndex || s.status === "complete");
@@ -365,15 +357,15 @@
     followKey(s);
     field.setAttribute("aria-description", "第 " + line + " 行，" + $("next-finger").textContent + "，目标 " + $("next-key").textContent);
   }
-  const draftKey = (id, lang, variant = 1) => "draft." + lang + "." + id + (variant === 2 ? "@2" : "");
+  const draftId = (id, variant) => id + (variant === 2 ? "@2" : "");
   function saveDraft() {
     clearTimeout(draftTimer);
     draftTimer = null;
     if (!lesson || !state?.attempts || state.status === "complete") return;
-    write(draftKey(lessonId, language, round), { ...engine.snapshot(), savedAt:Date.now(), route, round, carryEnglish });
+    practiceStore.saveDraft(language, draftId(lessonId, round), { ...engine.snapshot(), savedAt:Date.now(), route, round, carryEnglish });
   }
   function clearDraft(id, lang, variant) {
-    try { localStorage.removeItem("typecraft." + draftKey(id, lang, variant)); } catch { /* No persistent storage. */ }
+    practiceStore.removeDraft(lang, draftId(id, variant));
   }
   function resolveRoute(value, id) {
     if (value === "guided" || value === "unit" || value === "keywords") return value;
@@ -393,21 +385,24 @@
     lessonId = id;
     language = lang;
     lesson = next;
+    material = materials.fromLesson(next, lang);
+    field.setAttribute("aria-label", material.highlightLine ? "代码打字练习输入框" : "指法跟打输入框");
+    $("practice").dataset.layout = material.text.includes("\n") ? "multiline" : "single";
     composing = false;
     compositionText = "";
     displayedStep = -1;
     state = null;
     $("language").value = lang;
     $("filename").textContent = next.filename;
-    $("guide-steps").replaceChildren(...next.steps.map(() => document.createElement("span")));
-    $("progress-total").textContent = "/ " + [...next.code].length;
-    editorView.load(next);
+    $("guide-steps").replaceChildren(...(next.stages || next.steps).map(() => document.createElement("span")));
+    $("progress-total").textContent = "/ " + [...material.text].length;
+    editorView.load(material);
     if (restart) clearDraft(id, lang, round);
-    const draft = read(draftKey(id, lang, round), null);
+    const draft = TypeProgrammingMaterial.compatibleDraft(next, practiceStore.readDraft(lang, draftId(id, round)));
     route = resolveRoute(requestedRoute || draft?.route, id);
     carryEnglish = draft?.carryEnglish === true || pendingEnglish;
-    if (draft) engine.restore(next.code, draft);
-    else engine.start(next.code);
+    if (draft) engine.restore(material, draft);
+    else engine.start(material);
     $("correction-mode").value = state.correctionMode;
     write("selection", { language, lessonId, route, round });
     updateSidebar();
@@ -456,22 +451,15 @@
   }
   function resumeFor(lang) {
     if (lang === language && state.attempts && state.status !== "complete") return { id:lessonId, index:state.index, round, route };
-    const prefix = "typecraft.draft." + lang + ".";
     let latest = null;
-    try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (!key?.startsWith(prefix)) continue;
-        const suffix = key.slice(prefix.length);
-        const variant = suffix.endsWith("@2") ? 2 : 1;
-        const id = variant === 2 ? suffix.slice(0, -2) : suffix;
-        const course = getLesson(lang, id, variant);
-        const saved = read(draftKey(id, lang, variant), null);
-        if (!course || !TypeEngine.validCheckpoint(course.code, saved)) continue;
-        const stamp = Number.isFinite(saved.savedAt) ? saved.savedAt : 0;
-        if (!latest || stamp > latest.stamp) latest = { id, index:saved.index, stamp, round:variant, route:saved.route };
-      }
-    } catch { /* The current session remains usable without persistent storage. */ }
+    for (const {id: suffix, value: saved} of practiceStore.drafts(lang)) {
+      const variant = suffix.endsWith("@2") ? 2 : 1;
+      const id = variant === 2 ? suffix.slice(0, -2) : suffix;
+      const course = getLesson(lang, id, variant);
+      if (!course || !TypeProgrammingMaterial.compatibleDraft(course, saved)) continue;
+      const stamp = Number.isFinite(saved.savedAt) ? saved.savedAt : 0;
+      if (!latest || stamp > latest.stamp) latest = { id, index:saved.index, stamp, round:variant, route:saved.route };
+    }
     return latest;
   }
   function renderDashboard() {
@@ -522,11 +510,13 @@
   function resumeLessonRow() {
     if (browseLanguage !== language || !state.attempts || state.status === "complete") return "";
     const lineNumber = state.text.slice(0, state.index).split("\n").length;
-    const excerpt = state.text.split("\n")[lineNumber - 1].trim() || "↵";
+    const stage = TypeCatalog.stageIndex(lesson, state.index);
+    const position = stage >= 0 ? "第 " + (stage + 1) + " 段" : "第 " + lineNumber + " 行";
+    const excerpt = stage >= 0 ? TypeCatalog.stageText(lesson, stage) : state.text.split("\n")[lineNumber - 1].trim() || "↵";
     return '<button class="resume-lesson" data-lesson="' + escape(lessonId) + '"><span class="resume-icon">' + icon("play") +
       '</span><span class="resume-name"><small>继续上次练习</small><strong>' + escape(lesson.title) +
-      '</strong></span><code>' + escape(excerpt) + '</code><span class="resume-position">第 ' + lineNumber +
-      ' 行 ' + icon("forward") + '</span></button>';
+      '</strong></span><code>' + escape(excerpt) + '</code><span class="resume-position">' + position +
+      ' ' + icon("forward") + '</span></button>';
   }
   function renderLibrary() {
     const query = $("search").value.trim().toLowerCase();
@@ -692,10 +682,9 @@
   let lastResult = null;
   function complete(result) {
     clearDraft(lessonId, language, round);
-    const uid = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + "-" + Math.random().toString(36).slice(2);
-    lastResult = { ...result, language, lessonId, round, route, id:recordsPrefix + uid };
+    const materialVersion = lesson.legacyText || lessonId.endsWith("~v2") ? 2 : 1;
+    lastResult = practiceStore.saveResult({ ...result, language, lessonId, round, route, materialVersion });
     history.push(lastResult);
-    write("record." + uid, lastResult);
     pendingEnglish = inputLanguage(state) === "en";
     write("returnEnglish", pendingEnglish);
     updateSidebar();
@@ -869,16 +858,20 @@
     editorView.locate();
   });
   window.addEventListener("storage", e => {
+    if (e.key === "typecraft.soundLevel" || e.key === null) {
+      sound.setLevel(read("soundLevel", "off"));
+      soundControl.value = sound.level;
+    }
     if (e.key === "typecraft.afterLesson" || e.key === null) completion.setPolicy(read("afterLesson", "ask"));
     if (e.key === "typecraft.keyboardHands" || e.key === null) showHands(read("keyboardHands", true) !== false);
-    if (page === "dashboard" && e.key?.startsWith("typecraft.draft.")) renderDashboard();
+    if (page === "dashboard" && e.key?.startsWith(practiceStore.draftsPrefix)) renderDashboard();
     if (e.key === "typecraft.display" || e.key === null) applyDisplayOptions(read("display", {}));
     if (e.key === "typecraft.editorTheme" || e.key === null) applyTheme(read("editorTheme", "vscode"));
     if (e.key === "typecraft.correctionMode" || e.key === null) {
       engine.setCorrectionMode(read("correctionMode", "backspace") === "retry" ? "retry" : "backspace");
       $("correction-mode").value = state.correctionMode;
     }
-    if (!e.key?.startsWith(recordsPrefix)) return;
+    if (!e.key?.startsWith(practiceStore.recordsPrefix)) return;
     readRecords();
     updateSidebar();
     if (page === "library") renderLibrary();

@@ -9,11 +9,12 @@ const source = readFileSync(path.join(__dirname, '..', 'engine.js'), 'utf8');
 function exercise(text) {
   let now = 0;
   const results = [];
+  const feedback = [];
   const window = {};
   vm.runInNewContext(source, {
     window, performance: { now: () => now }, setInterval: () => 1, clearInterval() {}, queueMicrotask
   });
-  const engine = window.TypeEngine.create({ onComplete: result => results.push(result) });
+  const engine = window.TypeEngine.create({ onComplete: result => results.push(result), onFeedback: cue => feedback.push(cue) });
   const field = Object.assign(new EventTarget(), {
     value: '', selectionStart: 0, selectionEnd: 0, setAttribute() {},
     setSelectionRange(from, to) { this.selectionStart = from; this.selectionEnd = to; }
@@ -32,8 +33,53 @@ function exercise(text) {
   function key(key) { return event('keydown', { key }); }
   engine.bind(field);
   engine.start(text);
-  return { engine, field, results, event, type, key, advance: ms => { now += ms; } };
+  return { engine, field, results, feedback, event, type, key, advance: ms => { now += ms; } };
 }
+
+test('plain passages and game prompts run independently and reserve Tab for focus unless indentation is requested', () => {
+  for (const text of ['    At noon.', '    林间有风。', '    FJ']) {
+    const { engine, key, type, results } = exercise({ text });
+    assert.ok(!key('Tab').defaultPrevented);
+    type(text.slice(0, 4));
+    const draft = engine.snapshot();
+    engine.reset();
+    assert.ok(!key('Tab').defaultPrevented);
+    assert.ok(engine.restore({ text }, draft));
+    engine.resume();
+    type(text.slice(4));
+    assert.equal(results[0].accuracy, 100);
+    assert.equal(results[0].characters, [...text].length);
+  }
+  const { engine, key } = exercise({ text: '    int x;', indentWithTab: true });
+  assert.ok(key('Tab').defaultPrevented);
+  assert.equal(engine.snapshot().index, 4);
+});
+
+test('committed edit feedback fires once per input, ignores IME preedit and resolves corrections and completion', async () => {
+  const { engine, feedback, field, event, key, type } = exercise({ text: 'a中文bc' });
+  key('Backspace');
+  event('focus');
+  type('a');
+  event('compositionstart');
+  field.value = 'azhong';
+  event('input', { isComposing: true, inputType: 'insertCompositionText' });
+  event('compositionupdate', { data: 'zhong' });
+  assert.deepEqual(feedback, ['type']);
+  field.value = 'a中文';
+  event('compositionend');
+  event('input', { inputType: 'insertText' });
+  await Promise.resolve();
+  assert.deepEqual(feedback, ['type', 'type']);
+  type('x');
+  key('Backspace');
+  engine.setCorrectionMode('retry');
+  type('z');
+  type('b');
+  engine.pause();
+  engine.resume();
+  type('c');
+  assert.deepEqual(feedback, ['type', 'type', 'error', 'correct', 'error', 'correct', 'complete']);
+});
 
 test('errors stay visible until corrected, and WPM uses net correct characters', () => {
   const { engine, results, type, key, advance } = exercise('string');

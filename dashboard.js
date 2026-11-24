@@ -174,12 +174,15 @@
       if (resumeId) {
         resume.querySelector("strong").textContent = draftLesson.title;
         const roundText = foundationIds.has(draft.id) ? "第 " + draftRound + " 轮 · " : "";
-        resume.querySelector(".dash-resume-at").textContent = roundText + "第 " + draftLesson.code.slice(0, draft.index).split("\n").length + " 行";
+        const stage = window.TypeCatalog.stageIndex(draftLesson, draft.index);
+        resume.querySelector(".dash-resume-at").textContent = roundText + (stage >= 0 ? "第 " + (stage + 1) + " 段" :
+          "第 " + draftLesson.code.slice(0, draft.index).split("\n").length + " 行");
       }
       const currentUnit = units.find(unit => unit.lessons.some(item => item.id === current.id));
       const order = guidedPath.indexOf(current) + 1;
       const line = continuing ? source.code.slice(0, draft.index).split("\n").length : 1;
-      const step = source.steps.find(part => line >= part.from && line <= part.to);
+      const stage = window.TypeCatalog.stageIndex(source, continuing ? draft.index : 0);
+      const step = source.stages?.[stage] || source.steps.find(part => line >= part.from && line <= part.to);
       find(".dash-lesson-location").textContent = (next ? "第 " + order + " 课" : "路线已完成") + " · " + currentUnit.title;
       find(".dash-lesson-title").textContent = source.title;
       find(".dash-lesson-description").textContent = foundation && step ? step.body : source.description;
@@ -188,11 +191,11 @@
         "dashboard-lesson-title dashboard-rounds dashboard-next" : "dashboard-lesson-title dashboard-next");
       if (foundation) {
         find(".dash-round-name").textContent = "第 " + round + " 轮 · " + source.roundTitle;
-        find(".dash-round-target").textContent = "每轮准确率 ≥ " + minAccuracy + "%";
+        find(".dash-round-target").textContent = (source.stages ? source.stages.length + " 段连练 · " : "") + "每轮准确率 ≥ " + minAccuracy + "%";
         find(".dash-round-count").textContent = "已达标 " + passes + " / " + requiredRounds + " 轮";
       }
-      find(".dash-sample-line").textContent = String(line).padStart(2, "0");
-      const sample = source.code.split("\n")[line - 1] || "↵";
+      find(".dash-sample-line").textContent = String(stage >= 0 ? stage + 1 : line).padStart(2, "0");
+      const sample = stage >= 0 ? window.TypeCatalog.stageText(source, stage) : source.code.split("\n")[line - 1] || "↵";
       find(".dash-sample code").textContent = sample;
       find(".dash-sample code").title = sample;
       start.querySelector("span").textContent = !next ? "复习首课" : foundation ? (continuing ? "继续" : "开始") + "第 " + round + " 轮" :

@@ -91,6 +91,59 @@ test("every course in the library opens in its language with teaching notes for 
   }
 });
 
+test("each foundation round has four distinct, reachable stages on already introduced physical keys", () => {
+  const introduced = ["fj", "asd", "kl;", "", "gh", "ei", "ru", "ty", "qw", "op", "", "cv",
+    "zxb", "nm", ",./", "12345", "67890", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "()[]{}'\"", "!=<>+-*", ""];
+  const allowed = new Set(" ");
+  const lessons = [...catalog.foundationIds];
+  assert.equal(introduced.length, lessons.length);
+  for (const [index, id] of lessons.entries()) {
+    for (const key of introduced[index]) allowed.add(key);
+    const first = catalog.getLesson("cpp", id, 1), second = catalog.getLesson("cpp", id, 2);
+    for (const lesson of [first, second]) {
+      assert.ok(lesson.code.length >= 90 && lesson.code.length <= 145, id);
+      assert.equal(lesson.stages.length, 4, id);
+      assert.equal(lesson.stages[0].start, 0, id);
+      assert.ok([...lesson.code].every(ch => allowed.has(ch)), id + " must only use taught keys");
+      assert.equal(catalog.stageText(lesson, 0), lesson.legacyText.replaceAll("\n", " "), id);
+      const segments = lesson.stages.map((step, i) => {
+        assert.ok(step.title && step.body && lesson.code[step.start] !== " ", id);
+        assert.equal(catalog.stageIndex(lesson, step.start), i, id);
+        if (i) {
+          assert.equal(lesson.code[step.start - 1], " ", id);
+          assert.equal(catalog.stageIndex(lesson, step.start - 1), i - 1, id);
+        }
+        return catalog.stageText(lesson, i);
+      });
+      assert.equal(new Set(segments).size, segments.length, id);
+      assert.equal(segments.join(" "), lesson.code, id);
+    }
+    for (let i = 0; i < first.stages.length; i++) {
+      assert.notEqual(catalog.stageText(first, i), catalog.stageText(second, i), id + " stage " + i);
+    }
+  }
+  assert.equal(catalog.getLesson("python", "home-left").legacyText, "fd fd df fdd\nfs sf fa af asdf\nsad fad add");
+});
+
+test("short keyword and code extensions retain their original spelling example and line numbering", () => {
+  for (const {id: lang} of catalog.languages) {
+    for (const {id} of catalog.keywords(lang)) {
+      const drill = catalog.getLesson(lang, id);
+      assert.equal(drill.firstCodeLine, 3, id);
+      if (drill.legacyText) {
+        assert.ok(drill.code.startsWith(drill.legacyText + "\n"), id);
+        assert.equal(drill.steps.at(-1).from, drill.legacyText.split("\n").length + 1, id);
+      }
+    }
+  }
+  const python = catalog.getLesson("python", "substring");
+  assert.equal(python.legacyText, 'word = "coding"\npart = word[1:4]');
+  assert.ok(python.code.startsWith(python.legacyText + "\n"));
+  const java = catalog.getLesson("java", "kw-int");
+  assert.equal(java.legacyText, "i n t\nint int int\nint count = 0;");
+  assert.ok(java.code.includes("int total = count + skipped;"));
+});
+
 test("mastery requires two distinct passing rounds and uses unrounded accuracy across languages and old saves", () => {
   const base = {language:"cpp", lessonId:"home-anchors", errors:0, misses:{}};
   const old = { ...base, accuracy:91 };
@@ -111,7 +164,13 @@ test("mastery requires two distinct passing rounds and uses unrounded accuracy a
   const letter = source.code.trim()[0];
   const id = catalog.reviewId({ ...exact, misses:{[letter]: 2} });
   const review = catalog.getLesson("cpp", id);
-  assert.ok(review.code.split("\n").every(line => source.code.split("\n").includes(line)), "A second-round review uses the second-round text");
+  assert.ok(review.code.split("\n").every(line => source.legacyText.split("\n").includes(line)),
+    "A second-round review from an older record uses its original second-round text");
+  const revisedId = catalog.reviewId({ ...exact, materialVersion: 2, misses:{[letter]: 2} });
+  const revised = catalog.getLesson("cpp", revisedId);
+  assert.equal(revised.stages.length, 1);
+  assert.ok(source.stages.some((_, i) => catalog.stageText(source, i) === revised.code),
+    "A current review selects a practiced stage from the same round");
 });
 
 test("weak-key reviews keep source lines and reproduce the same lesson after reopening", () => {

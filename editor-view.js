@@ -10,7 +10,7 @@
     return node;
   }
 
-  function create({ code, scroll, field, highlight }) {
+  function create({ code, scroll, field }) {
     const caret = element("span", "editor-caret");
     const annotation = element("span", "editor-annotation");
     const annotationLabel = element("span", "annotation-label");
@@ -27,46 +27,57 @@
     let target = null;
     let activeRow = null;
     let activeWord = null;
+    let activeStage = null;
     let previous = null;
     let lastX, lastY;
 
-    function load(lesson) {
+    function load(material) {
       glyphs = [];
       lastIndex = -1;
-      previous = target = activeRow = activeWord = null;
+      previous = target = activeRow = activeWord = activeStage = null;
       lastX = lastY = undefined;
       caret.hidden = annotation.hidden = true;
       caret.classList.remove("can-glide");
       const fragment = document.createDocumentFragment();
-      const lines = lesson.code.replace(/\r\n?/g, "\n").split("\n");
+      const lines = material.text.replace(/\r\n?/g, "\n").split("\n");
+      const stageStarts = lines.length === 1 && material.stages?.length > 1
+        ? new Set(material.stages.map(stage => stage.start)) : null;
       lines.forEach((line, lineIndex) => {
         const row = element("div", "code-line");
         const number = element("span", "ln");
         number.textContent = lineIndex + 1;
         const source = element("span", "source");
-        const types = highlight(line, lineIndex);
+        const types = material.highlightLine?.(line, lineIndex) || [];
         let offset = 0;
         let word = null;
+        let passage = source;
         for (const char of line) {
+          if (stageStarts && (offset === 0 || stageStarts.has(offset))) {
+            passage = element("span", "practice-stage");
+            passage.hidden = offset !== 0;
+            if (offset === 0) activeStage = passage;
+            source.append(passage);
+            word = null;
+          }
           const glyph = element("span", types[offset] || "");
           glyph.textContent = char;
           if (whitespaceMarks[char]) glyph.dataset.cue = whitespaceMarks[char];
           if (wordCharacter.test(char)) {
             if (!word) {
               word = element("span", "code-word");
-              source.append(word);
+              passage.append(word);
             }
           } else {
             word = null;
           }
-          (word || source).append(glyph);
+          (word || passage).append(glyph);
           // The engine exposes UTF-16 offsets; a supplementary character has one visual cell.
           for (let i = 0; i < char.length; i++) glyphs.push(glyph);
           offset += char.length;
         }
         const end = element("span", "eol");
         if (lineIndex < lines.length - 1) end.dataset.cue = whitespaceMarks["\n"];
-        source.append(end);
+        passage.append(end);
         glyphs.push(end);
         row.append(number, source);
         fragment.append(row);
@@ -82,6 +93,12 @@
         target?.classList.add("here");
         const row = target?.closest(".code-line") || null;
         const word = target?.closest(".code-word") || null;
+        const stage = activeStage && target?.closest(".practice-stage");
+        if (stage && stage !== activeStage) {
+          activeStage.hidden = true;
+          stage.hidden = false;
+          activeStage = stage;
+        }
         if (activeRow !== row) {
           activeRow?.classList.remove("active-line");
           row?.classList.add("active-line");
@@ -157,8 +174,13 @@
         const pad = 12;
         if (y < oldTop + 2) scroll.scrollTop = Math.max(0, y - pad);
         else if (y + height > oldTop + scroll.clientHeight - 2) scroll.scrollTop = y + height + pad - scroll.clientHeight;
+        // A drill may exceed the width of a phone even one stage at a time.
+        // Leave a few upcoming letters visible while the learner is moving right.
+        const lookahead = activeStage ? Math.min(scroll.clientWidth / 4, width * 4) : 4;
         if (x < oldLeft + 2) scroll.scrollLeft = Math.max(0, x - 40);
-        else if (x + width > oldLeft + scroll.clientWidth - 4) scroll.scrollLeft = x + width + pad - scroll.clientWidth;
+        else if (x + width > oldLeft + scroll.clientWidth - lookahead) {
+          scroll.scrollLeft = x + width + Math.max(pad, lookahead) - scroll.clientWidth;
+        }
       }
 
       caret.hidden = false;
@@ -184,6 +206,7 @@
       scroll.dataset.inputState = status;
       scroll.classList.toggle("has-typing-error", Boolean(wrong));
       const oldRow = activeRow;
+      const oldStage = activeStage;
       const rangeStart = Math.max(0, Math.min(lastIndex, index));
       const rangeEnd = Math.max(lastIndex, index);
       for (let i = rangeStart; i < rangeEnd; i++) glyphs[i].classList.toggle("typed", i < index);
@@ -191,7 +214,7 @@
       setAnnotation(wrong, composing, compositionText);
       const moved = index !== lastIndex;
       const reveal = moved || wrong !== previous?.wrong || compositionText !== previous?.compositionText;
-      const glide = moved && oldRow === activeRow && Math.abs(index - lastIndex) <= 4 &&
+      const glide = moved && oldRow === activeRow && oldStage === activeStage && Math.abs(index - lastIndex) <= 4 &&
         status === "running" && !composing && !previous?.composing;
       lastIndex = index;
       previous = { wrong, status, composing, compositionText };

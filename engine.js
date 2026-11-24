@@ -2,11 +2,12 @@
   'use strict';
 
   const checkpointVersion = 1;
-  const normalize = value => String(value ?? '').replace(/\r\n?/g, '\n');
+  const normalize = material => String((typeof material === 'string' ? material : material?.text) ?? '').replace(/\r\n?/g, '\n');
   const countCharacters = value => Array.from(value).length;
   const isCount = value => Number.isSafeInteger(value) && value >= 0;
 
-  function validCheckpoint(text, saved) {
+  function validCheckpoint(material, saved) {
+    const text = normalize(material);
     if (!text || !saved || saved.version !== checkpointVersion || saved.text !== text ||
         !['running', 'paused'].includes(saved.status) || typeof saved.wrong !== 'string') return false;
     const { index, attempts, correct, errors, backspaces, replacedErrors = 0, elapsedMs, misses } = saved;
@@ -30,9 +31,10 @@
     return true;
   }
 
-  function create({ onChange = () => {}, onComplete = () => {}, correctionMode = 'backspace' } = {}) {
+  function create({ onChange = () => {}, onComplete = () => {}, onFeedback = () => {}, correctionMode = 'backspace' } = {}) {
     if (correctionMode !== 'retry') correctionMode = 'backspace';
     let text = '';
+    let indentWithTab = false;
     let index = 0;
     let characters = 0;
     let wrong = '';
@@ -97,9 +99,15 @@
       }
     }
 
-    function start(newText) {
+    function useMaterial(material) {
+      text = normalize(material);
+      // The original string API used code indentation. Plain documents opt in.
+      indentWithTab = typeof material === 'string' || material?.indentWithTab === true;
+    }
+
+    function start(material) {
       stopClock();
-      text = normalize(newText);
+      useMaterial(material);
       index = characters = attempts = correct = errors = backspaces = replacedErrors = accumulated = 0;
       wrong = pausedBy = '';
       misses = Object.create(null);
@@ -110,14 +118,13 @@
       notify();
     }
 
-    function restore(newText, saved) {
-      const normalized = normalize(newText);
-      if (!validCheckpoint(normalized, saved)) {
-        start(normalized);
+    function restore(material, saved) {
+      if (!validCheckpoint(material, saved)) {
+        start(material);
         return false;
       }
       stopClock();
-      text = normalized;
+      useMaterial(material);
       ({ index, wrong, attempts, correct, errors, backspaces } = saved);
       replacedErrors = saved.replacedErrors ?? 0;
       characters = countCharacters(text.slice(0, index));
@@ -160,7 +167,7 @@
       notify();
     }
 
-    function changedBuffer() {
+    function changedBuffer(feedback) {
       syncField();
       if (index === text.length && !wrong) {
         stopClock();
@@ -172,13 +179,19 @@
           finishedAt: new Date().toISOString()
         };
         onChange(state);
+        onFeedback('complete');
         onComplete(result, state);
-      } else notify();
+      } else {
+        notify();
+        onFeedback(feedback);
+      }
     }
 
     function append(value, finishComposition = false) {
       if (!editable(finishComposition) || !value) return;
       if (status === 'ready') startClock();
+      const priorErrors = errors;
+      const priorReplaced = replacedErrors;
       for (const character of value) {
         const target = index < text.length ? String.fromCodePoint(text.codePointAt(index)) : '';
         attempts++;
@@ -196,7 +209,7 @@
           if (target) misses[target] = (misses[target] || 0) + 1;
         }
       }
-      changedBuffer();
+      changedBuffer(errors > priorErrors ? 'error' : replacedErrors > priorReplaced ? 'correct' : 'type');
     }
 
     function removeLast() {
@@ -226,8 +239,9 @@
         return;
       }
       if (previous.startsWith(value)) {
+        const feedback = wrong ? 'correct' : 'type';
         for (const _ of previous.slice(value.length)) removeLast();
-        changedBuffer();
+        changedBuffer(feedback);
         return;
       }
       // The exercise has a single writing position. Ignore edits to earlier text.
@@ -242,7 +256,7 @@
       if (!editable() || composing || event.isComposing || event.keyCode === 229) return;
       if (event.key === 'Tab' && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
         const prefix = text.slice(text.lastIndexOf('\n', index - 1) + 1, index);
-        const indentation = /^[ \t]*$/.test(prefix) && text.slice(index).match(/^ {1,4}/);
+        const indentation = indentWithTab && /^[ \t]*$/.test(prefix) && text.slice(index).match(/^ {1,4}/);
         const inserted = text[index] === '\t' ? '\t' : indentation && indentation[0];
         if (inserted) {
           event.preventDefault();
@@ -251,8 +265,9 @@
       } else if (event.key === 'Backspace' && !event.altKey && !event.ctrlKey && !event.metaKey) {
         event.preventDefault();
         if (wrong || index) {
+          const feedback = wrong ? 'correct' : 'type';
           removeLast();
-          changedBuffer();
+          changedBuffer(feedback);
         }
       }
     }
@@ -329,7 +344,7 @@
       syncField();
     }
 
-    return { start, restore, reset: () => start(text), bind, pause, resume, snapshot, setCorrectionMode };
+    return { start, restore, reset: () => start({ text, indentWithTab }), bind, pause, resume, snapshot, setCorrectionMode };
   }
 
   window.TypeEngine = { create, validCheckpoint };

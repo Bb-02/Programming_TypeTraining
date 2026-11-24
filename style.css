@@ -542,13 +542,6 @@ main:has(#practice[hidden]) .stats { display: none; }
   border-radius: 11px;
   background: var(--surface);
 }
-.work-row {
-  display: grid;
-  grid-template-columns: minmax(0, 2.63fr) minmax(240px, 1fr);
-  gap: clamp(18px, 2vw, 30px);
-  align-items: stretch;
-}
-
 .panel {
   min-width: 0;
   overflow: hidden;
@@ -761,9 +754,9 @@ main:has(#practice[hidden]) .stats { display: none; }
 
 .editor-scroll {
   position: relative;
-  height: clamp(222px, 31.8vh, 380px);
-  min-height: 180px;
-  flex: 1 1 auto;
+  max-height: var(--editor-limit, clamp(218px, 32vh, 390px));
+  min-height: 0;
+  flex: none;
   overflow: auto;
   cursor: text;
   scrollbar-width: thin;
@@ -989,17 +982,6 @@ main:has(#practice[hidden]) .stats { display: none; }
   }
 }
 
-.guide {
-  padding: 5px 0 0 clamp(15px, 1.5vw, 25px);
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
-  gap: 11px;
-  border: 0;
-  border-left: 1px solid var(--border);
-  border-radius: 0;
-  contain: size;
-  background: transparent;
-}
 .panel-title { gap: 8px; }
 .panel-title i { height: 17px; width: 17px; color: var(--muted); }
 h2 { font-size: 17px; line-height: 1.4; font-weight: 550; letter-spacing: -.02em; }
@@ -1012,12 +994,7 @@ h2 { font-size: 17px; line-height: 1.4; font-weight: 550; letter-spacing: -.02em
   white-space: nowrap;
 }
 .guide-body {
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
-  padding-top: 6px;
+  padding-top: 12px;
 }
 .guide-route { display: flex; align-items: center; gap: 11px; margin-bottom: 8px; }
 .guide-steps { display: flex; gap: 3px; align-items: center; width: min(34%, 90px); }
@@ -1072,13 +1049,6 @@ h2 { font-size: 17px; line-height: 1.4; font-weight: 550; letter-spacing: -.02em
   content: "";
   transform: translateY(-1px) rotate(45deg);
   pointer-events: none;
-}
-
-.mapping {
-  margin-top: clamp(18px, 2.6vh, 32px);
-  padding: 0 clamp(14px, 1.4vw, 24px) 16px;
-  background: var(--surface);
-  border-color: #343b40;
 }
 
 .library-tools {
@@ -1241,16 +1211,8 @@ dialog::backdrop {
   font-size: 14px;
 }
 
-body.wide .work-row {
-  grid-template-columns: 1fr;
-}
-
 body.wide .guide {
   display: none;
-}
-
-body.wide .editor-scroll {
-  height: min(46vh, 520px);
 }
 
 body.wide #code {
@@ -1404,22 +1366,17 @@ body.wide #expand::after {
   .topbar { min-height: 50px; }
   main { padding-block: 23px 12px; }
   .page-head { margin-bottom: 22px; }
-  .editor-scroll { height: clamp(190px, 29.4vh, 250px); }
+  #practice { --editor-limit: clamp(190px, 29.4vh, 250px); }
   #code { padding: 14px 0; --ed-leading: 1.62; }
-  .mapping { margin-top: 17px; padding-bottom: 12px; }
-  .mapping .tk-key { height: clamp(28px, 3.95vh, 33px); }
 }
 
 @media (min-width: 901px) and (max-height: 740px) {
   main { padding-top: 17px; }
   .page-head { margin-bottom: 17px; }
   .page-head h1 { font-size: 33px; }
-  .editor-scroll { height: clamp(166px, 27.7vh, 204px); min-height: 156px; }
-  .guide { gap: 6px; }
+  #practice { --editor-limit: clamp(166px, 27.7vh, 204px); }
   .guide-route { margin-bottom: 4px; }
-  .guide-body { padding-top: 2px; }
   .guide-body p { line-height: 1.65; margin-top: 4px; }
-  .mapping { margin-top: 14px; }
 }
 
 @media (min-width: 901px) and (max-height: 650px) {
@@ -1434,22 +1391,15 @@ body.wide #expand::after {
   main:has(#practice:not([hidden])) .page-heading { gap: 2px; }
   .editor-head { height: 36px; }
   .editor-footer { min-height: 27px; padding-block: 3px; }
-  .guide { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto; }
-  .guide > .panel-title, .guide-body { grid-column: 1 / -1; }
+  #practice { --editor-limit: clamp(120px, 24vh, 154px); }
   .guide h3 { font-size: 18px; }
-  .correction-control { flex-direction: column; align-items: end; justify-content: center; gap: 1px; }
-  .correction-control::after { bottom: 11px; }
-  .mapping .tk-key { height: 27px; }
   .mapping .tk-keyboard { padding: 5px; }
   body.wide main { padding-top: 12px; }
-  body.wide .editor-scroll { height: clamp(160px, 40vh, 260px); }
 }
 
 @media (max-width: 1160px) {
   :root { --rail: 184px; --page-gutter: 24px; }
   .sidebar { padding-inline: 9px; }
-  .work-row { grid-template-columns: minmax(0, 2.15fr) minmax(218px, 1fr); gap: 18px; }
-  .guide { padding-left: 14px; }
   .stat { padding-inline: 13px; }
 }
 
@@ -1476,29 +1426,10 @@ body.wide #expand::after {
   .stat-value strong { font-size: 23px; }
   .stat-value span { font-size: 11px; }
   .stat-value { margin-top: 4px; }
-  #practice { display: grid; gap: 15px; }
-  .work-row { display: contents; }
-  .editor { order: 0; }
-  .mapping { order: 1; padding: 0 10px 10px; margin: 0; }
-  .guide {
-    order: 2;
-    display: grid;
-    contain: none;
-    border: 0;
-    border-top: 1px solid var(--border);
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto auto auto;
-    padding: 14px 2px 0;
-    gap: 8px 16px;
-  }
-  .guide > .panel-title { grid-column: 1 / -1; }
-  .guide-body { grid-column: 1 / -1; grid-row: 2; overflow: visible; padding: 0; }
   .guide-route { margin-bottom: 3px; }
   .guide h3 { font-size: 18px; }
   .guide-body p { margin-top: 4px; line-height: 1.65; }
-  .correction-control { grid-column: 2; grid-row: 3; align-self: center; }
-  .correction-control label { position: absolute; clip-path: inset(50%); }
-  .editor-scroll { height: clamp(175px, 26vh, 236px); min-height: 140px; }
+  #practice { --editor-limit: clamp(154px, 25vh, 222px); }
   #code { padding: 12px 0; font-size: 17px; --ed-leading: 1.6; }
   .ln { flex-basis: 34px; }
   .library-tools { flex-wrap: wrap; }
@@ -1509,9 +1440,7 @@ body.wide #expand::after {
   .topbar { padding-inline: 10px; gap: 6px; }
   main { padding-top: 16px; }
   .page-head { gap: 11px; margin-bottom: 13px; }
-  #practice { gap: 12px; }
   .editor-head { height: 39px; }
-  .editor-scroll { height: clamp(167px, 24vh, 211px); }
   .crumbs, .top-actions { gap: 6px; }
   .crumbs > span { display: none; }
   .head-actions { gap: 4px; }

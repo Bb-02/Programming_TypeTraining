@@ -31,6 +31,10 @@
     return { completed, rounds };
   }
   const labels = { "\n": "换行", "\t": "Tab", " ": "空格" };
+  const stageIndex = (lesson, offset) => lesson.stages?.findLastIndex(stage => offset >= stage.start) ?? -1;
+  function stageText(lesson, index) {
+    return lesson.code.slice(lesson.stages[index].start, lesson.stages[index + 1]?.start).trimEnd();
+  }
 
   function originalLesson(language, id) {
     return core.getLesson(language, id) || development.getLesson(language, id) || keywords.getLesson(language, id);
@@ -45,7 +49,8 @@
       .slice(0, 3)
       .map(([key]) => key.codePointAt(0).toString(16));
     const isSecondRound = record.round === 2 || record.lessonId.split("~")[3] === "2";
-    return missed.length ? ["review", originalId, missed.join("-")].join("~") + (isSecondRound ? "~2" : "") : null;
+    const currentText = record.materialVersion === 2 || record.lessonId.endsWith("~v2");
+    return missed.length ? ["review", originalId, missed.join("-")].join("~") + (isSecondRound ? "~2" : "") + (currentText ? "~v2" : "") : null;
   }
 
   function reviewLesson(language, id) {
@@ -56,9 +61,13 @@
     if (!original) return null;
     const codes = encoded.split("-").map(value => parseInt(value, 16));
     if (codes.some(code => code > 0x10ffff)) return null;
-    const keys = codes.map(code => String.fromCodePoint(code)).filter(key => original.code.includes(key));
+    const revised = id.endsWith("~v2");
+    // Existing review ids must still resolve to the exact text of their saved drafts.
+    const source = revised ? original.code : original.legacyText || original.code;
+    const keys = codes.map(code => String.fromCodePoint(code)).filter(key => source.includes(key));
     if (!keys.length) return null;
-    const lines = original.code.split("\n");
+    const stages = revised && original.stages;
+    const lines = stages ? stages.map((_, i) => stageText(original, i)) : source.split("\n");
     const chosen = new Set();
     keys.forEach(key => {
       if (key === "\n") {
@@ -72,12 +81,28 @@
       if (candidates.length) chosen.add(candidates[0].line);
     });
     const selected = [...chosen].sort((a, b) => a - b);
+    const codeStart = original.firstCodeLine ? selected.findIndex(line => line + 1 >= original.firstCodeLine) : -1;
     const keyNames = keys.map(key => labels[key] || key).join("、");
+    const fragments = selected.map(line => lines[line]);
+    if (stages) {
+      let start = 0;
+      const notes = selected.map((section, i) => {
+        const stage = { start, title:stages[section].title, body:stages[section].body };
+        start += fragments[i].length + 1;
+        return stage;
+      });
+      return {
+        id, originalId, title:"易错片段 · " + original.title, kind:"keys", filename:original.filename,
+        description:"重练包含 " + keyNames + " 的指法组合。", code:fragments.join(" "), stages:notes,
+        steps:[{ from:1, to:1, title:notes[0].title, body:notes[0].body }]
+      };
+    }
     return {
       id, originalId, title: "易错片段 · " + original.title, kind: original.kind,
+      firstCodeLine: codeStart >= 0 ? codeStart + 1 : undefined,
       description: "回到刚才的代码行，重练 " + keyNames + "。",
       filename: original.filename,
-      code: selected.map(line => lines[line]).join("\n"),
+      code: fragments.join("\n"),
       steps: selected.map((line, i) => ({
         from: i + 1, to: i + 1, title: "原课第 " + (line + 1) + " 行",
         body: "本轮针对 " + keyNames + "。按原行输入，经过这些字符时，确认目标手指落位再击键。"
@@ -91,5 +116,5 @@
     return id.startsWith("review~") ? reviewLesson(language, id) : originalLesson(language, id);
   }
   window.TypeCatalog = { languages: core.languages, units, getLesson, reviewId, keywords: keywords.list,
-    foundationIds, minAccuracy, requiredRounds, qualifies, learningProgress };
+    foundationIds, minAccuracy, requiredRounds, qualifies, learningProgress, stageIndex, stageText };
 })();

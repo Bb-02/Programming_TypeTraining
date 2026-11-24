@@ -64,7 +64,7 @@ foreach ($notice in @('LICENSE.txt', 'NOTICE.txt')) {
     $flags += "/resource:$file,notice.$notice"
 }
 foreach ($asset in @('index.html', 'style.css', 'keyboard.css', 'editor-view.css', 'typography.css', 'collections.css',
-    'dashboard.css', 'dashboard.js', 'completion.js', 'practice-flow.css',
+    'dashboard.css', 'dashboard.js', 'completion.js', 'practice-flow.css', 'sound.js', 'programming-material.js', 'practice-store.js',
     'fonts/NotoSansSC.woff2', 'fonts/JetBrainsMono.woff2', 'fonts/OFL-NotoSansSC.txt', 'fonts/OFL-JetBrainsMono.txt',
     'courses.js', 'development-courses.js', 'keywords.js', 'catalog.js', 'engine.js', 'editor-view.js', 'keyboard.js', 'app.js', 'mark.svg')) {
     $file = Join-Path $root $asset

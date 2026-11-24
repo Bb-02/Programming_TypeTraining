@@ -531,6 +531,160 @@
     }
   ];
 
+  // Each row teaches one motion, with separate material for the locating and
+  // consolidation rounds. The opening stage comes from the original lesson.
+  const drillStage = (title, body, locating, consolidation) => ({ title, body, rounds: [locating, consolidation] });
+  const drillStages = {
+    "home-anchors": [
+      drillStage("辨认连续的同一键", "先看一组里有几个相同的字母。ff 由左食指连敲两次，jj 由右食指连敲两次。", "ff jj ffj jjf jff fjj ff jj", "jj ff jffj fjjf jjf fff jjj"),
+      drillStage("听节奏换手", "从每组首字母认出起手的食指。左右交替时让下一根食指提前靠近自己的凸点。", "fjf jfj fjfj jfjf ffjj jjff", "jfjf fjfj jffj fjjf jfj fjf"),
+      drillStage("把一组连起来", "先读完整组，再一口气打完。组内不加空格，遇到间隔再让拇指落下。", "fjff jfjf jjfj ffjf fjjff jffjj", "jffjf fjfjj ffjfj jjfjf fjjf jffj")
+    ],
+    "home-left": [
+      drillStage("由内向外再回来", "F 到 D、S、A 依次换食指、中指、无名指、小指。顺序反过来时也用同一组手指。", "fds dsa asd sdf fdsa asdf", "afd dfs saf fsa asdf fdsa"),
+      drillStage("分辨叠字母", "先看清重复的是 d、s 还是 f，同一根手指轻敲两次，再交给下一根。", "add sass fads dads fadd sass", "adds sass dada fads dads adds"),
+      drillStage("用左手读短词", "把起手指留给不同的首字母。每个词只在末尾空一格。", "sad fad dad ads fads sass adds", "dad fad as sad ads adds fads")
+    ],
+    "home-right": [
+      drillStage("小指接住分号", "从不同的手指移交给右小指，再由食指回到 J。分号是一个独立按键。", "j; k; l; ;j ;k ;l jk; kl;", ";k ;l ;j k; l; j; lk; kj;"),
+      drillStage("读准重复键", "kk 和 ll 分别由中指和无名指连敲。J 和分号出现时再换指。", "jkk jll kkj llj kll; jkk;", "llk kkl jkk; llj; kjj lkk"),
+      drillStage("让四指轮流起手", "有些组由外侧的小指起手。先读首键再打整组，空格交给拇指。", "jkl; ;lkj lk;j kjl; ;jkl lkj;", "kl;j ;jlk lj;k j;lk ;klj kjl;")
+    ],
+    "home-row": [
+      drillStage("成对交换左右手", "先左后右，再试先右后左。两个指尖可以在空格前后分别预备。", "fj jf dk kd sl ls a; ;a", "f; ;f aj ja sk ks dl ld"),
+      drillStage("在四个键间交接", "读出每组里由哪只手开始。右边碰到分号时用小指。", "fjdk skla jadf f;da skdj", "alks jfds kafka sljd dak;"),
+      drillStage("从两键连成词", "保持单词内部的节奏；末尾有分号就先敲分号再空格。", "ask lad flask; fall salad; all", "flask; add; falls sad; salad lad;")
+    ],
+    "home-center": [
+      drillStage("伸向中央再回位", "G 和 F 共用左食指，H 和 J 共用右食指。打完内侧键再寻找凸点。", "fgf ghg jhj hgh fgg jhh", "gfg hjh ghg hgh ggff hhjj"),
+      drillStage("食指接力", "gh 与 hg 把动作交给另一只手。重复同一个字母则保持同一根食指。", "fgh jhg ghfj hgjf fggh jhhg", "ghhg hggf hjfg jghf ghjh fghg"),
+      drillStage("在名称里找到内侧键", "读到 g 就让左食指向内，读到 h 就让右食指向内。", "flag hash glass half shag flash", "dash flags shall ash gash flash")
+    ],
+    "upper-ei": [
+      drillStage("分别找 E 和 I", "左中指从 D 向上找 E，右中指从 K 向上找 I。先短距离往返。", "ded ede kik iki de ik ed ki", "ede iki dee kii ed ik de ki"),
+      drillStage("在上下两排间交替", "读到 e、i 后看紧跟的是上排还是主键区，再换回相应的手指。", "id if die lid fed hid isle", "ie ei kid gel side life hide"),
+      drillStage("把新键带入完整单词", "注意词中两个中指何时交接。读通一组后再按空格。", "seed idle field file else glide", "seek slide filed ideal shelf idea")
+    ],
+    "upper-ru": [
+      drillStage("两根食指向上探", "从 F 敲 R，从 J 敲 U。注意同一只手返回基准位的动作。", "frf juj rfr uju fr ju ru ur", "rfr uju frr juu ur ru rf uj"),
+      drillStage("由一侧起手", "先读第一个字母，再跟着词形换手；遇到 rr 或 ss 时只需要同指连敲。", "rug fur sure rush user rules", "rude urge rural users glass"),
+      drillStage("看清词根与词尾", "逐个输入短名称，保留复数末尾的 s。遇到 r 或 u 时找准上一排。", "user users rule rules flag flags", "gear gears field fields user rule")
+    ],
+    "upper-ty": [
+      drillStage("斜向伸指再返回", "T 和 Y 靠中央。左食指和右食指分别从自己的凸点上探。", "ftf jyj tft yjy ty yt fty jyt", "tft yjy fft jjy yt ty yft tjy"),
+      drillStage("区分相邻的上排键", "t 和 r 都交给左食指，y 和 u 都交给右食指，换键时先看方向。", "try yet stay tray tidy rusty", "yet try duty trust stray tidy"),
+      drillStage("在词尾换手", "先读完词尾，再处理 t 或 y。词与词之间让拇指打空格。", "test tests style retry yield true", "retry result state trusty styles")
+    ],
+    "upper-left": [
+      drillStage("从主排找到 Q 和 W", "A 到 Q 用小指，S 到 W 用无名指。一个字母一落键。", "aqa sws qaq wsw aq sw qu we", "qaq wsw aqq sww qu wa qw wq"),
+      drillStage("准备 Q 后面的 U", "q 交给左小指，u 交给右食指。遇到 w 起手时改用无名指。", "quit quite quest wait west", "quid query queue wise wear"),
+      drillStage("在名称里接续", "queue 里的 ue 出现两次，write 从 w 开始；读准词尾再换组。", "queue query write while wrist", "quiet quest writes where width")
+    ],
+    "upper-right": [
+      drillStage("从主排伸到 O、P", "右无名指从 L 找 O，右小指从分号找 P，两根手指轮流起手。", "lol ;p; olo p;p op po oop", "olo p;p loo ;pp po op pop"),
+      drillStage("遇到两个相同字母", "oo 用右无名指连敲，pp 则由小指完成。词内不用按空格。", "loop pool spool apple upper", "pool loops prop appear poppy"),
+      drillStage("把词组成名称组", "从不同的首字母开始。看清末尾的 p、t 或 s 再进入下一组。", "port ports group groups output", "props output report reports loop")
+    ],
+    "upper-words": [
+      drillStage("短词之间换手", "看到下一组前先打完上一组的末键。用空格把连续的动作分开。", "get put set let hit read write", "try if else use sort skip wait"),
+      drillStage("识别同一个词干", "读到结尾再决定有没有 s。复数名称末尾多一次左无名指击键。", "user users role roles key keys", "file files group groups row rows"),
+      drillStage("组合已学名称", "先读一个完整词，再开始敲它。注意 query 和 result 的起手指。", "request query filter result output", "style width height query target")
+    ],
+    "lower-cv": [
+      drillStage("沿左手两条键列往返", "C 和 D 共用中指，V 和 F 共用食指。V 比 C 靠近键盘中央。", "dcd fvf cdc vfv cv vc cvc", "cdc vfv dcc fvv vc cv vcv"),
+      drillStage("让 C 与 V 轮流起手", "看清是中指先下探还是食指先下探。敲完后准备后一键。", "case cast copy void vote value", "core cost city view vast valid"),
+      drillStage("在词内重新定位", "有的名称由上排转向下排。先找 c 或 v 所在的位置再连打。", "service active vector device slice", "scalar scope voice class validate")
+    ],
+    "lower-zxb": [
+      drillStage("向左下方定位", "用小指打 Z、无名指打 X；遇到 B 时由左食指向中央够一格。", "aza sxs fbf zx xz vb bv bz", "zaz xsx bfb az sx fb xb bx"),
+      drillStage("改变新键的位置", "z、x、b 会出现在词首、词中或词尾。每组先找出这些字母。", "zero size axis exit box byte", "lazy zip extra text bias box"),
+      drillStage("输入完整词形", "byte 和 bytes 末尾不同。x 后面有无字母也会改变换指时机。", "bytes exact box boxes fuzzy extra", "buffer bytes proxy execute zebra")
+    ],
+    "lower-nm": [
+      drillStage("同一食指找两个落点", "N 偏向中央，M 更靠右。隔一组摸一下 J，确认右手的落点。", "jnj jmj njn mjm nm mn nn mm", "njn mjm jnn jmm mn nm mm nn"),
+      drillStage("在元音两侧换位", "m 和 n 都由右食指敲。相隔一个元音时先看清下一次伸指方向。", "min man men main moon name", "menu mint noon memo mine mean"),
+      drillStage("认出代码里的名称", "先读名称再打。minimum 里 m 与 n 多次交替，末尾仍是 m。", "minimum maximum index enum number", "name names count amount minimum")
+    ],
+    "lower-punctuation": [
+      drillStage("分辨标点和主排位置", "逗号与 K 共用中指，句点与 L 共用无名指，斜杠与分号共用小指。", "k,k l.l ;/; ,., ./, /./", "l.l ;/; k,k .,. /,/ ./,"),
+      drillStage("读出分隔位置", "把逗号两边看作两个名字。扩展名的点号和路径斜杠都不留空格。", "x,y row,col main.c log.csv", "a,b left,right file.py app.c"),
+      drillStage("连写带目录的文件名", "每个路径先用斜杠连接目录，再由句点连接扩展名。", "src/io.c lib/read.py data/log.csv", "bin/app.c src/map.py test/log.txt")
+    ],
+    "number-left": [
+      drillStage("从小指走到食指", "1、2、3 依次用左小指、无名指、中指。4 和 5 都用左食指。", "a1 s2 d3 f4 f5 12 23 34 45", "f5 f4 d3 s2 a1 54 43 32 21"),
+      drillStage("改变数字的次序", "同一食指在 4 和 5 之间移动。其他数字可以交给各自的手指预备。", "14 25 31 42 53 145 352 451", "51 24 13 35 42 254 513 435"),
+      drillStage("读完整个编号", "名称末尾直接接数字；只有编号与编号之间用空格分开。", "row12 row34 col5 id14 line25", "step12 part35 row4 id52 col41")
+    ],
+    "number-right": [
+      drillStage("从中央找到两端", "6 和 7 共用右食指，8、9、0 依次用中指、无名指、小指。", "j6 j7 k8 l9 ;0 67 78 89 90", "j7 j6 k8 ;0 l9 76 87 98 09"),
+      drillStage("读出跨手数字组", "把两到三个数字作为一组。留意从左手数字切到右手数字的位置。", "16 27 38 49 50 128 256 640", "60 79 08 91 76 512 480 960"),
+      drillStage("把数值连到名称后", "名称的最后一个字母后直接上探数字行，再由拇指分开下一组。", "port80 page10 buf64 limit128", "page96 size48 port8080 row72")
+    ],
+    "shift-keys": [
+      drillStage("轮换两侧的 Shift", "每一对先敲大写再松开 Shift 敲小写。由字母所在手的另一只小指按 Shift。", "Aa Dd Ff Gg Hh Jj Kk Pp", "Qq Ww Rr Tt Yy Uu Ii Oo"),
+      drillStage("把大写放在词中", "看到新单词的开头才按 Shift。大写字母之后立刻松开，再打小写。", "rowCount filePath hasValue", "maxWidth nodeId userName"),
+      drillStage("改变词边界的位置", "留意名称是一开始就大写，还是第一个词过后才大写。", "UserId userId FileName fileName", "NodeKey nodeKey RowSize rowSize")
+    ],
+    "symbol-pairs": [
+      drillStage("配对后再向内阅读", "先读外面是哪种括号，按开、闭次序输入；不要漏掉引号的另一半。", "() [] {} (a) [b] {c} 'x' \"y\"", "[] {} () [i] {n} (v) \"k\" 'q'"),
+      drillStage("把索引放进参数", "先打函数名和圆括号，再输入内层索引，最后由内向外闭合。", "get(a[i]) put(b[j]) len(row)", "set(v[k]) read(a[n]) sum(xs)"),
+      drillStage("交替写索引和引号", "比较三个参数的形式。引号在圆括号之内，方括号紧跟数组名。", "put('a') put(\"b\") get(row[i])", "get(\"x\") set('y') put(col[j])")
+    ],
+    "operator-keys": [
+      drillStage("符号按固定次序成对", "先读第一个符号，再确认第二个是否是等号。两字符之间不空格。", "== != <= >= += -= *= /= ==", ">= <= != == /= *= -= += !="),
+      drillStage("比较两个操作数", "左右名称与比较符之间各有一个空格。一个比较写完再进入下一组。", "row <= end low >= min x != y", "a >= b left <= right n == m"),
+      drillStage("在更新和判断间切换", "比较符与复合赋值都由两个字符组成。留心前一个字符发生了什么变化。", "sum += x i -= 1 x *= 2 i == n", "n /= 2 k += 1 y -= x k != max")
+    ],
+    "string-keys": [
+      drillStage("找到左右手的交接点", "str 的三个字母由左手完成，遇到 i 时右中指接手，g 再返回左手。", "str ing stri ring sting string", "st ri ng str ing ring strings"),
+      drillStage("改变单词的起止位置", "看清是整个 string，还是只出现 ring。复数词的最后一个 s 也要打。", "ring string strings substring", "strings substring ring string"),
+      drillStage("连接成实际名称", "把已经熟悉的 string 放进一个更长的名称，单词边界处留意大小写。", "stringValue stringSize readString", "stringList stringKey inputString")
+    ]
+  };
+
+  const codeExtensions = {
+    variables: block("多走一步再求距离", "沿用同一个步长再向前走一次，从终点减去起点得到移动距离 4。",
+      "int end = next + step;\nint distance = end - start;", "int end = next + step;\nint distance = end - start;",
+      "end = next_pos + step\ndistance = end - start", "int end = next + step;\nint distance = end - start;"),
+    "integer-math": braces("还原分钟数", "把整小时乘以 60，再加上余下的分钟。核对 reconstructed 是否等于最初的 75。",
+      "int reconstructed = hour * 60 + minute;", "reconstructed = hour * 60 + minute"),
+    "for-count": block("用公式核对循环", "1 到 5 的和也可以用首尾配对得到。最后用两个等号与循环结果比较。",
+      "int expected = 5 * (1 + 5) / 2;\nbool matches = total == expected;",
+      "int expected = 5 * (1 + 5) / 2;\nint matches = total == expected;",
+      "expected = 5 * (1 + 5) // 2\nmatches = total == expected",
+      "int expected = 5 * (1 + 5) / 2;\nboolean matches = total == expected;"),
+    "function-square": block("在另一个函数中调用", "分别计算两个参数的平方，再将两个返回值相加。传入 3 和 4 时，总和是 25。",
+      "int squared_sum(int a, int b) {\n    return square(a) + square(b);\n}",
+      "int squared_sum(int a, int b) {\n    return square(a) + square(b);\n}",
+      "def squared_sum(a, b):\n    return square(a) + square(b)",
+      "static int squaredSum(int a, int b) {\n    return square(a) + square(b);\n}"),
+    "array-index": braces("补读中间一项", "数组还有下标 1。取出中间的 5，再把首、中、末三项加起来，得到 16。",
+      "int middle = a[1];\nint total = first + middle + last;", "middle = a[1]\ntotal = first + middle + last"),
+    "array-update": braces("读回并撤销更新", "先保存更新后的值 7，再对同一下标减去 2。最后数组里的元素恢复为 5。",
+      "int updated = a[pos];\na[pos] -= 2;\nint original = a[pos];",
+      "updated = a[pos]\na[pos] -= 2\noriginal = a[pos]"),
+    "word-length": block("比较首尾字符", "取出首字符 c，再比较它与末字符 e。注意比较用两个等号。",
+      "char first = word[0];\nbool same = first == last;", "char first = word[0];\nint same = first == last;",
+      "first = word[0]\nsame = first == last", "char first = word.charAt(0);\nboolean same = first == last;"),
+    substring: block("再取末尾两个字符", "尾部的下标是 4、5，结果为 ng。注意区分长度和右端点。",
+      "auto ending = word.substr(4, 2);", "char ending[3] = {0};\nmemcpy(ending, word + 4, 2);",
+      "ending = word[4:6]\nassert ending == \"ng\"", "String ending = word.substring(4, 6);"),
+    "bubble-compare": block("换成相等的一对", "让右值等于左值，再用同一条件比较一次。相等的元素无需交换。",
+      "a[j + 1] = a[j];\nreversed = a[j] > a[j + 1];", "a[j + 1] = a[j];\nreversed = a[j] > a[j + 1];",
+      "a[j + 1] = a[j]\nreversed_pair = a[j] > a[j + 1]", "a[j + 1] = a[j];\nreversed = a[j] > a[j + 1];"),
+    "bubble-swap": block("核对交换结果", "再次访问两个下标，确认左值小于等于右值。写全比较符号的两个字符。",
+      "bool ordered = a[0] <= a[1];", "int ordered = a[0] <= a[1];", "ordered = a[0] <= a[1]", "boolean ordered = a[0] <= a[1];"),
+    "comment-switch": braces("再经历一次中英交接", "先用中文说明每轮增量，确认候选词，再用英文写出三轮的合计。total 最终为 6。",
+      "// 每轮增加两个\nint step = 2;\nint rounds = 3;\ntotal += step * rounds;",
+      "# 每轮增加两个\nstep = 2\nrounds = 3\ntotal += step * rounds"),
+    "inline-comment": braces("解释区间长度", "端点的差是 8。先用英文输入表达式，在同一行切成中文，说明区间为何不加一。",
+      "int width = right - left; // 不含右端点", "width = right - left  # 不含右端点"),
+    halfwidth: braces("把余数用回表达式", "先输入中文逗号和句号，下一行换回英文。把 17 减去余数之后得到 15。",
+      "// 减去余数，得到整倍数。\nint multiple = 17 - rest;", "# 减去余数，得到整倍数。\nmultiple = 17 - rest"),
+    "mixed-identifier": braces("让标识符回到注释里", "用中文解释英文变量 i，再换到英文减去 i 的当前位置，得到向左移动的步数 1。",
+      "// 记录 i 移动的步数\nint moved = n - 1 - i;", "# 记录 i 移动的步数\nmoved = n - 1 - i")
+  };
+
   const units = curriculum.map(({ id, title, description, lessons }) => ({
     id, title, description, lessons: lessons.map(({ id, title }) => ({ id, title }))
   }));
@@ -550,12 +704,32 @@
         body: typeof part.body === "string" ? part.body : part.body[languageId]
       };
     });
-    return {
+    const legacyText = lines.join("\n");
+    const result = {
       id: item.id, title: item.title, description: item.description, kind: item.kind,
       round, roundTitle: item.kind === "keys" ? (round === 1 ? "定位练习" : "巩固练习") : "",
       filename: item.id.replace(/-/g, "_") + "." + (item.kind === "keys" ? "txt" : language.extension),
-      code: lines.join("\n"), steps
+      code: legacyText, steps
     };
+    if (item.kind === "keys") {
+      result.legacyText = legacyText;
+      result.code = legacyText.replace(/\n/g, " ");
+      result.stages = [{ start: 0, title: steps[0].title, body: item.description + " " + steps[0].body }];
+      for (const stage of drillStages[item.id]) {
+        const start = result.code.length + 1;
+        result.code += " " + stage.rounds[round - 1];
+        result.stages.push({ start, title: stage.title, body: stage.body });
+      }
+      result.steps = [{ from: 1, to: 1, title: steps[0].title, body: steps[0].body }];
+    } else if (Object.hasOwn(codeExtensions, item.id)) {
+      const extra = codeExtensions[item.id];
+      const addition = extra.text[languageId];
+      result.legacyText = legacyText;
+      result.code += "\n" + addition;
+      steps.push({ from: lines.length + 1, to: lines.length + addition.split("\n").length,
+        title: extra.title, body: extra.body });
+    }
+    return result;
   }
 
   function getLesson(languageId, lessonId) {

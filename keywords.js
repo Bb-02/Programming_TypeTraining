@@ -235,6 +235,86 @@
     python: { version: "Python 3.12", extension: "py", rows: python },
   };
 
+  // Continue the short declarations and expressions with an operation on the
+  // same value. Shared spellings can have different meanings in each language.
+  const nextUse = (body, text) => ({ body, text });
+  const statementUses = {
+    if: nextUse("保持同一个 best，遇到更大的备选值就更新。", "if (other > best) {\n    best = other;\n}"),
+    while: nextUse("前一段不断折半；这一段每轮加倍，直到重新达到 16 或更大。这里 n 的初值取正整数。", "while (n > 0 && n < 16) {\n    n *= 2;\n}"),
+    do: nextUse("上一段先递减再检查。这一段从零开始，先递增，再在 n 达到 3 时结束。", "n = 0;\ndo {\n    n++;\n} while (n < 3);"),
+    int: nextUse("把成功和跳过的项分开计数，再用另一个 int 记录总量。", "int skipped = 2;\nint total = count + skipped;"),
+    char: nextUse("让第二个字符变量读取第一个的值，再用新的字符字面量更新原变量。", "char previous = grade;\ngrade = 'B';"),
+    short: nextUse("声明另一个短整型。参与加法后由 int 保存计算结果。", "short stride = 3;\nint next = offset + stride;"),
+    long: nextUse("把一段额外的距离加进长整型，两个字面量都用 L 作后缀。", "long extra = 250L;\nlong total = distance + extra;"),
+    float: nextUse("用单精度数表示总量，再乘上原来的比例。", "float total = 8.0f;\nfloat part = total * ratio;"),
+    double: nextUse("sum 是两次观测值的和，用原来的均值乘次数即可得到。", "double samples = 2.0;\ndouble sum = mean * samples;")
+  };
+  const nativeUses = {
+    const: nextUse("再声明一个常量，原来的 limit 只参与读取。", "const int first = 0;\nconst int last = limit - 1;"),
+    enum: nextUse("用声明过的枚举类型给当前位置命名，并与另一个枚举值比较。", "enum Color current = Green;\nint is_blue = current == Blue;"),
+    extern: nextUse("在读取函数中引用外部的 total。链接程序时需要在别处提供其定义。", "int current_total(void) {\n    return total;\n}"),
+    signed: nextUse("从带符号的变化量算出反方向的值，注意负号紧贴操作数。", "signed int reverse = -delta;\nint balance = delta + reverse;")
+  };
+  const followups = {
+    c: {
+      ...statementUses, ...nativeUses,
+      auto: nextUse("在同一局部作用域内声明自动变量 step，再用它更新 count。", "auto int step = 2;\ncount += step;"),
+      _Bool: nextUse("把前一项取反，再用两个布尔值组成条件。", "_Bool has_items = !empty;\n_Bool one = has_items && count == 1;")
+    },
+    cpp: {
+      ...statementUses, ...nativeUses,
+      asm: nextUse("空字符串是这个 asm 声明的模板。用注释说明它没有写入任何指令。", '// This asm declaration has an empty template.'),
+      auto: nextUse("从右侧表达式推导 next 的类型，再把它赋给 index。", "auto next = index + 1;\nindex = next;"),
+      bool: nextUse("对原来用 bool 表示的 empty 取反，再检查元素数是否刚好等于一。", "bool has_items = !empty;\nbool single = has_items && count == 1;"),
+      false: nextUse("用 false 初始化另一个标记。发现匹配项时再改变状态。", "bool done = false;\nif (found) done = true;"),
+      true: nextUse("发现逆序时将 sorted 改为 false，保留初始值 true 的含义。", "if (left > right) {\n    sorted = false;\n}"),
+      new: nextUse("数组形式的 new 需要搭配 delete[]。方括号写在 delete 与指针之间。", "int* pair = new int[2]{};\ndelete[] pair;"),
+      nullptr: nextUse("让另一个指针保存 head，并和 nullptr 比较。", "int* tail = head;\nbool empty = tail == nullptr;"),
+      throw: nextUse("在另一个分支里检查负数，把保留出错值的异常对象交给调用者。", "if (count < 0) {\n    throw count;\n}"),
+      using: nextUse("在新的声明中使用类型别名，为起始位置和下一位置取名。", "Index first = 0;\nIndex next = first + 1;"),
+      final: nextUse("final 阻止继承；仍可以照常创建、复制具体类型的对象。", "Leaf first{};\nLeaf copy = first;"),
+      and: nextUse("对 ready 再追加一个条件，操作数两侧留空格。", "bool usable = ready and count > 0;"),
+      and_eq: nextUse("再保留最低一位，并用同样的替代拼写更新结果。", "unsigned low = mask;\nlow and_eq 1u;"),
+      bitor: nextUse("和第三组标志作按位或，使其中的位也进入结果。", "unsigned merged = flags bitor 4u;"),
+      compl: nextUse("对各位再取反一次，结果回到原来的无符号值。", "unsigned restored = compl inverted;"),
+      not: nextUse("对 missing 再取反，把结果保存在表示存在性的名字中。", "bool present = not missing;"),
+      or: nextUse("把另外一个结束条件并入 stop，操作数之间写英文小写 or。", "bool finished = stop or count == 0;"),
+      or_eq: nextUse("按位或赋值会保留原有的标志位。继续把另一位设为 1。", "unsigned active = flags;\nactive or_eq 8u;"),
+      xor: nextUse("用相同的掩码再异或一次，结果等于 old_mask。", "unsigned restored = changed xor mask;"),
+      xor_eq: nextUse("保存翻转一次的结果，再用同一掩码翻转以恢复原位。", "unsigned flipped = mask;\nmask xor_eq 1u;")
+    },
+    java: {
+      ...statementUses,
+      byte: nextUse("把 level 提升到 int 参与加法，保留原来的 byte 值。", "byte step = 3;\nint nextLevel = level + step;"),
+      enum: nextUse("以一个类字段记录初始方向，用带类型名的枚举常量初始化。", "Direction direction = Direction.LEFT;"),
+      final: nextUse("使用已确定的上界推导最后一个下标，两个变量都只初始化一次。", "final int first = 0;\nfinal int last = limit - 1;"),
+      new: nextUse("向刚创建的构建器追加文本，再提取 String 结果。", "text.append(\"ready\");\nString label = text.toString();"),
+      void: nextUse("给类再加一个原地更新方法。这两个 void 方法都只更新字段。", "void add(int amount) {\n    count += amount;\n}"),
+      _: nextUse("把下划线放在完整的标识符内部，再读取前一个下标。", "int next_index = first_index + 1;"),
+      open: nextUse("在 module-info.java 的注释里写明 open 对模块中各包的作用。", "// All packages in app.model are open for reflection."),
+      var: nextUse("再从 String 变量和方法调用推导局部变量的类型。", "var copy = label;\nvar length = copy.length();"),
+      true: nextUse("出现逆序时把原来的标记改为 false，回顾两个布尔字面量。", "if (left > right) {\n    sorted = false;\n}"),
+      false: nextUse("用 false 初始化另一个标记，在找到了目标时改写它。", "boolean done = false;\nif (found) done = true;"),
+      null: nextUse("先比较是否为 null，再给缺少内容的标签填入默认字符串。", "if (label == null) {\n    label = \"unknown\";\n}")
+    },
+    python: {
+      for: nextUse("这次把值加入 total。缩进的赋值语句会为每个元素执行一次。", "total = 0\nfor value in [2, 4, 6]:\n    total += value"),
+      if: nextUse("再处理零值。注意比较运算符是两个等号，行末留半角冒号。", "if count == 0:\n    print('empty')"),
+      while: nextUse("折半结束后，从正数重新加倍到 16。链式比较保证 n 为正。", "while 0 < n < 16:\n    n *= 2"),
+      def: nextUse("在另一个函数中调用 square，两份平方值相加。", "def squared_sum(a, b):\n    return square(a) + square(b)"),
+      True: nextUse("在逆序时把初始标记改为 False，两个布尔字面量首字母均大写。", "if left > right:\n    sorted_ok = False"),
+      False: nextUse("检测目标值时把布尔标记从 False 改为 True。", "if target in values:\n    found = True"),
+      as: nextUse("再给导入的函数取一个局部别名。用这个别名向下取整。", "from math import floor as lower\nwhole = lower(root)"),
+      del: nextUse("删除后还剩元素 4。先读取它，再用切片一次清空列表。", "last = items[0]\ndel items[:]"),
+      in: nextUse("把成员测试的真假值单独保存，随后再判断。", "present = target in values\nif present:\n    print('found')"),
+      is: nextUse("经过缺省处理后再次检查对象身份，留意 is not 中间的空格。", "available = result is not None"),
+      or: nextUse("为另一个可能为空的值选择 label 作为后备文本。", "caption = title or label\nprint(caption)"),
+      pass: nextUse("定义一个暂时没有实现的函数，函数体同样可用 pass 占位。", "def on_empty():\n    pass"),
+      _: nextUse("把同样的通配模式用在两项组成的序列中，只取第一项。", "match value:\n    case [first, _]:\n        print(first)"),
+      type: nextUse("在类型标注中使用新建的 Pair 别名，并填入两个整数。", "point: Pair = (3, 4)\nx, y = point")
+    }
+  };
+
   function metadata(catalog, row) {
     const [word, note, , category = "关键字"] = row;
     return {
@@ -259,9 +339,12 @@
     const [word, note, example] = row;
     const letters = Array.from(word);
     const source = [letters.join(" "), [word, word, word].join(" "), example].join("\n");
-    return {
+    const extra = followups[language][word];
+    const lastLine = 2 + example.split("\n").length;
+    const lesson = {
       ...metadata(catalog, row),
       kind: "keys",
+      firstCodeLine: 3,
       filename: word + "." + catalog.extension,
       code: source,
       steps: [
@@ -269,9 +352,16 @@
           ? "看键位提示，用对应手指输入 " + word + "，然后按 Enter 换行。"
           : "用键位图定位 " + word + " 的各字符。每输入一个字符，用拇指敲空格分隔；词尾直接换行。" },
         { from: 2, to: 2, title: "连贯拼写", body: "完整拼写 " + word + " 三次，用一个半角空格分隔每次输入。保持均匀节奏。" },
-        { from: 3, to: 2 + example.split("\n").length, title: row[3] === "保留未用" ? "辨识保留拼写" : "输入代码片段", body: note },
+        { from: 3, to: lastLine, title: row[3] === "保留未用" ? "辨识保留拼写" : "输入代码片段", body: note },
       ],
     };
+    if (extra) {
+      lesson.legacyText = source;
+      lesson.code += "\n" + extra.text;
+      lesson.steps.push({ from: lastLine + 1, to: lastLine + extra.text.split("\n").length,
+        title: "继续应用", body: extra.body });
+    }
+    return lesson;
   }
 
   window.TypeKeywords = { list, getLesson };

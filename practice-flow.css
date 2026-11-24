@@ -1,13 +1,107 @@
-.reading-head, .reading-strip {
-  max-width: 860px;
-  margin-inline: auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+/* Keep the source and its keyboard on one axis. The guide sizes to its text. */
+.practice-brand { display: none; }
+main:has(#practice:not([hidden])) { max-width: 1660px; }
+#practice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(215px, 18vw, 275px);
+  align-items: start;
+  gap: clamp(20px, 2vw, 32px);
 }
-.reading-head { min-height: 40px; }
-.reading-head h2 { font-size: 15px; }
+.practice-surface {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.practice-surface .editor { border: 0; border-radius: 0; }
+.guide {
+  padding: 6px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.guide > .panel-title { padding: 0 0 11px; border-bottom: 1px solid var(--border); }
+.guide-options {
+  display: grid;
+  gap: 9px;
+  margin-top: 17px;
+  padding-top: 14px;
+  border-top: 1px solid var(--faint);
+}
+#practice[data-layout="single"] :is(.ln, #reading-line),
+#practice[data-layout="single"] .guide:has(.guide-steps > :only-child) :is(.guide-route, .lesson-no) { display: none; }
+#practice[data-layout="single"] #code {
+  padding-block: clamp(18px, 2.5vh, 32px);
+  font-size: clamp(22px, 1.9vw, 30px);
+  --ed-leading: 1.6;
+}
+[data-code-size="large"] #practice[data-layout="single"] #code { font-size: clamp(26px, 2.2vw, 34px); }
+#practice[data-layout="single"] .code-line {
+  justify-content: center;
+  padding-inline: clamp(14px, 2vw, 32px);
+  background: transparent;
+  box-shadow: none;
+}
+body.wide #practice { grid-template-columns: minmax(0, 1fr); --editor-limit: min(45vh, 485px); }
+body.wide main:has(#practice:not([hidden])) { max-width: 1430px; }
+
+.practice-surface .tk-training { width: 100%; }
+.mapping {
+  padding: 4px clamp(8px, 1.1vw, 18px) clamp(8px, 1.1vw, 18px);
+  border-top: 1px solid var(--border);
+  container: mapping / inline-size;
+}
+.keyboard-inner {
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title tools" "strip strip" "keyboard keyboard";
+  gap: 4px 9px;
+}
+@media (min-width: 901px) {
+  /* The navigation drawer is shared with narrow windows and keeps the full
+     desktop width available while the learner is typing. */
+  body:has(#practice:not([hidden])) .sidebar {
+    width: 228px;
+    transform: translateX(-100%);
+    transition: transform var(--enter) var(--ease);
+  }
+  body.nav-open:has(#practice:not([hidden])) .sidebar { transform: translateX(0); }
+  body:has(#practice:not([hidden])) .shell { margin-left: 0; }
+  body:has(#practice:not([hidden])) :is(#menu, #close-menu) { display: inline-grid; }
+  body:has(#practice:not([hidden])) .scrim { display: block; position: fixed; inset: 0; z-index: 3; background: #0b0f13bc; }
+  body:has(#practice:not([hidden])) .crumbs > :is(.desktop-only, .practice-brand + span) { display: none !important; }
+  body:has(#practice:not([hidden])) .practice-brand { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); font-weight: 600; }
+  body:has(#practice:not([hidden])) .topbar { min-height: 44px; }
+  main:has(#practice:not([hidden])) { padding-top: clamp(10px, 1.9vh, 22px); }
+  main:has(#practice:not([hidden])) .page-head { margin-bottom: clamp(10px, 1.8vh, 22px); }
+  main:has(#practice:not([hidden])) .page-heading { gap: 3px; }
+  main:has(#practice:not([hidden])) h1 { font-size: clamp(26px, 2.3vw, 38px); }
+  .mapping .tk-key { height: clamp(31px, min(5cqi, 5.45vh), 56px); }
+  #practice[data-layout="single"] .tk-key { height: clamp(34px, min(6.2cqi, 7.5vh), 70px); }
+}
+.reading-head { display: contents; }
+.reading-head .panel-title { grid-area: title; color: var(--muted); }
+.reading-head h2 { font-size: 13px; font-weight: 500; }
+.mapping-tools { grid-area: tools; display: flex; align-items: center; gap: 12px; }
+.sound-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sound-control select {
+  cursor: pointer;
+  min-height: 28px;
+  border: 0;
+  border-radius: 4px;
+  padding: 0 2px;
+  color: var(--ink);
+  background: var(--surface);
+  font: inherit;
+}
 .hand-switch {
   display: inline-flex;
   align-items: center;
@@ -36,9 +130,14 @@
 .hand-switch[aria-pressed="true"] span { background: #263e36; border-color: #608f7e; }
 .hand-switch[aria-pressed="true"] span::after { transform: translateX(8px); background: var(--accent); }
 .reading-strip {
+  grid-area: strip;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   container-type: inline-size;
   min-height: 45px;
-  margin-bottom: 8px;
+  margin-bottom: 3px;
   border-block: 1px solid var(--faint);
   background: var(--well);
   padding: 5px 12px;
@@ -52,6 +151,29 @@
   white-space: pre;
   font: 450 clamp(16px, 1.45vw, 21px)/1.5 var(--mono);
   font-variant-ligatures: none;
+}
+.reading-strip .reading-finger { flex: none; }
+#keyboard { grid-area: keyboard; min-width: 0; }
+#practice[data-layout="single"] .keyboard-inner {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "title cue tools" "keyboard keyboard keyboard";
+}
+/* A one-line exercise already puts the real caret immediately above the keys. */
+#practice[data-layout="single"] .reading-strip { display: contents; }
+#practice[data-layout="single"] .reading-finger { grid-area: cue; justify-content: start; }
+#practice[data-layout="single"] .reading-finger small { display: none; }
+#practice[data-layout="single"] .reading-strip:is(.has-error, [data-language="en"], [data-language="zh"]) .reading-finger small { display: inline; }
+@container mapping (min-width: 610px) {
+  #practice[data-layout="multiline"] .keyboard-inner { grid-template-areas: "strip tools" "keyboard keyboard"; }
+  #practice[data-layout="multiline"] .reading-head .panel-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  #practice[data-layout="multiline"] .reading-strip { margin: 0; border: 0; padding-inline: 7px; background: transparent; }
+  #practice[data-layout="multiline"] .mapping-tools { align-self: center; padding-left: 10px; border-left: 1px solid var(--faint); }
 }
 .read-prefix { display: flex; flex: 0 0 clamp(6ch, 36cqi, 310px); justify-content: flex-end; overflow: hidden; color: var(--dim); }
 .read-prefix > span { flex: none; }
@@ -85,27 +207,65 @@
 .finish-options select { color-scheme: dark; padding: 4px; background: var(--well); border: 1px solid var(--border); border-radius: 4px; }
 .finish-options button, #finish-countdown { color: var(--muted); }
 #finish-countdown { display: block; width: 100%; margin-top: 10px; font-size: 12px; color: var(--accent); }
-@media (max-height: 740px) and (min-width: 901px) {
-  .reading-head { min-height: 29px; }
-  .reading-strip { min-height: 32px; padding-block: 2px; margin-bottom: 4px; }
-  .guide .correction-control { flex-direction: row; align-items: center; justify-content: space-between; }
-  .guide { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto auto; }
+@media (max-width: 1090px) {
+  #practice { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .guide {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(180px, .45fr);
+    column-gap: 24px;
+    align-items: start;
+    padding: 0 2px;
+  }
+  .guide > .panel-title { grid-column: 1 / -1; }
+  .guide-options { border: 0; margin: 0; padding-top: 12px; }
 }
-@media (max-height: 650px) and (min-width: 901px) {
-  body:not(.wide) .editor-scroll { height: clamp(120px, 24vh, 154px); min-height: 120px; }
-  .mapping { margin-top: 9px; }
+@media (max-width: 560px) {
+  main:has(#practice:not([hidden])) { padding-top: 11px; }
+  main:has(#practice:not([hidden])) .page-heading { gap: 2px; }
+  main:has(#practice:not([hidden])) .page-head { gap: 7px; margin-bottom: 10px; }
+  main:has(#practice:not([hidden])) h1 { font-size: 27px; }
+  .practice-surface { margin-inline: calc(4px - var(--page-gutter)); border-radius: 8px; }
+  .guide { grid-template-columns: minmax(0, 1fr); }
+  .guide-options { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+  .guide-options .correction-control { gap: 6px; }
+  .guide > .panel-title { padding-bottom: 8px; }
+  .guide-body { padding-top: 8px; }
 }
-@media (max-width: 740px) {
-  .guide .correction-control { grid-column: auto; grid-row: auto; justify-content: start; flex-wrap: wrap; }
-  .guide .correction-control label { position: static; clip-path: none; }
-  .guide .correction-control::after { display: none; }
-  .guide .correction-control select { appearance: auto; padding: 3px; }
+@container mapping (max-width: 540px) {
+  #practice[data-layout="single"] .keyboard-inner { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "cue tools" "keyboard keyboard"; }
+  #practice[data-layout="single"] .reading-head .panel-title { display: none; }
+  #practice[data-layout="multiline"] .keyboard-inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "cue tools" "line line" "keyboard keyboard";
+  }
+  #practice[data-layout="multiline"] .reading-head .panel-title { display: none; }
+  #practice[data-layout="multiline"] .reading-strip { display: contents; }
+  #practice[data-layout="multiline"] #reading-line {
+    grid-area: line;
+    padding: 3px 6px;
+    border-block: 1px solid var(--faint);
+    background: var(--well);
+  }
+  #practice[data-layout="multiline"] .reading-finger { grid-area: cue; flex-wrap: wrap; gap: 0 4px; }
+  .mapping .tk-keyboard { --tk-gap: 2px; }
+  .mapping-tools { gap: 6px; }
   .reading-strip { display: grid; grid-template-columns: 1fr; gap: 2px; padding: 4px 8px; }
   .reading-finger { justify-content: start; gap: 6px; font-size: 12px; }
+  #practice[data-layout="single"] .reading-finger { flex-wrap: wrap; column-gap: 4px; row-gap: 0; }
   .reading-finger kbd { padding-block: 0; }
-  .reading-head { min-height: 34px; }
   .read-prefix { flex-basis: 30cqi; }
+}
+@media (max-width: 740px) {
   #editor-footer:has(#ime-badge:is([data-mode="en"],[data-mode="zh"])) #position { display: none; }
+}
+@media (max-height: 740px) and (min-width: 901px) {
+  .mapping { padding-block: 2px 8px; }
+  .reading-strip { min-height: 32px; padding-block: 2px; margin: 0; }
+}
+@media (max-height: 650px) and (min-width: 901px) {
+  body:has(#practice:not([hidden])) .topbar { min-height: 39px; }
+  main:has(#practice:not([hidden])) :is(.stat-label, .page-heading p) { font-size: 12px; }
+  main:has(#practice:not([hidden])) h1 { font-size: 26px; }
 }
 @media (forced-colors: active) {
   #read-current { forced-color-adjust: none; background: Highlight; color: HighlightText; }

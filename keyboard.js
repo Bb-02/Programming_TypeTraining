@@ -80,6 +80,7 @@
 
   const svgNS = "http://www.w3.org/2000/svg";
   let handsVisible = true;
+  let drawingId = 0;
 
   function svg(tag, attributes = {}) {
     const node = document.createElementNS(svgNS, tag);
@@ -87,8 +88,15 @@
     return node;
   }
 
-  function createHand(side) {
+  function createHand(side, defs) {
     const group = svg("g", {class:"tk-hand"});
+    const gradientId = "tk-fingertip-" + drawingId + "-" + side;
+    const ink = svg("linearGradient", {id:gradientId, gradientUnits:"userSpaceOnUse"});
+    for (const [offset, opacity] of [[0, 1], [.26, .88], [.67, .32], [1, .02]]) {
+      ink.append(svg("stop", {offset, "stop-opacity":opacity}));
+    }
+    defs.append(ink);
+    group.style.setProperty("--tk-finger-ink", "url(#" + gradientId + ")");
     const skin = svg("path", {class:"tk-skin"});
     const tendons = svg("path", {class:"tk-tendons"});
     group.append(skin, tendons);
@@ -103,12 +111,18 @@
       group.append(finger);
       return { finger, region, edge, crease, contact };
     });
-    return { group, skin, tendons, digits, lastCode:null };
+    return { group, skin, tendons, digits, ink, lastCode:null };
   }
 
   const point = (x, y) => ({ x, y });
   const coords = p => p.x.toFixed(2) + " " + p.y.toFixed(2);
   const mix = (a, b, amount) => point(a.x + (b.x - a.x) * amount, a.y + (b.y - a.y) * amount);
+  // Resting knuckles and finger widths are measured in key pitches or palm depth.
+  const knuckleX = [.35, 1.15, 1.98, 2.76, 2.96];
+  const knuckleY = [.39, .51, .54, .47, .84];
+  const fingerRadius = [.225, .255, .263, .26, .275];
+  const fingerBend = [.65, .48, .34, .15, -.38];
+  const fingerTravel = [.32, .36, .40, .49, .35];
 
   // Describe the two sides of a tapered finger, a rounded fingertip, and two
   // knuckle creases. All distances are derived from the live key pitch.
@@ -145,6 +159,17 @@
     return point(side ? width - x : x, key.y);
   }
 
+  // A near key can be reached by a finger alone. Past its comfortable sweep
+  // the entire hand travels, keeping the resting fingers and the wrist together.
+  function handTravel(home, base, target, digit) {
+    const dx = target.x - home.x;
+    const dy = target.y - home.y;
+    const distance = Math.hypot(dx, dy);
+    const restLength = Math.hypot(base.x - home.x, base.y - home.y);
+    const remaining = distance ? Math.max(0, 1 - restLength * fingerTravel[digit] / distance) : 0;
+    return point(dx * remaining, dy * remaining);
+  }
+
   function paintHand(side, active) {
     if (!board.geometry) return;
     const hand = board.hands[side];
@@ -152,23 +177,26 @@
     if (target === hand.lastCode) return;
     hand.lastCode = target;
 
-    const { height, pitchX, pitchY } = board.geometry;
+    const { width, height, pitchX, pitchY } = board.geometry;
     const resting = homeCodes[side].map(code => capPoint(code, side));
     const rest = resting[0];
     const depth = height - rest.y;
     const reach = active ? capPoint(active.code, side) : null;
-    // The palm follows long reaches slightly; resting fingers stay on their own keys.
-    const leanX = active ? (reach.x - resting[active.digit].x) * .27 : 0;
-    const leanY = active ? (reach.y - resting[active.digit].y) * .15 : 0;
-    const basesX = [.35, 1.15, 1.98, 2.76, 2.96];
-    const basesY = [.39, .51, .54, .47, .84];
-    const radii = [.225, .255, .263, .26, .275];
+    const bases = knuckleX.map((x, digit) => point(rest.x + pitchX * x, rest.y + depth * knuckleY[digit]));
+    const travel = active ? handTravel(resting[active.digit], bases[active.digit], reach, active.digit) : point(0, 0);
+    const mirror = side ? "translate(" + width + " 0) scale(-1 1) " : "";
+    hand.group.setAttribute("transform", mirror + "translate(" + coords(travel) + ")");
     const scale = Math.min(pitchX, pitchY * 1.45);
     const shapes = resting.map((home, digit) => {
-      const tip = active?.digit === digit ? reach : home;
-      const base = point(rest.x + pitchX * basesX[digit] + leanX, rest.y + depth * basesY[digit] + leanY);
-      if (digit < 4) base.y = Math.max(base.y, tip.y + pitchY * .65);
-      const shape = fingerContour(base, tip, radii[digit] * scale, [.65, .48, .34, .15, -.38][digit]);
+      const tip = active?.digit === digit ? point(reach.x - travel.x, reach.y - travel.y) : home;
+      const base = bases[digit];
+      if (digit === active?.digit) {
+        hand.ink.setAttribute("x1", tip.x);
+        hand.ink.setAttribute("y1", tip.y);
+        hand.ink.setAttribute("x2", base.x);
+        hand.ink.setAttribute("y2", base.y);
+      }
+      const shape = fingerContour(base, tip, fingerRadius[digit] * scale, fingerBend[digit]);
       const {finger, region, edge, crease, contact} = hand.digits[digit];
       finger.dataset.code = active?.digit === digit ? active.code : homeCodes[side][digit];
       const path = "M" + coords(shape.outer) + shape.edges;
@@ -181,10 +209,10 @@
       return shape;
     });
 
-    const outerWrist = point(rest.x + pitchX * .72 + leanX, height + pitchY * .12);
-    const innerWrist = point(rest.x + pitchX * 2.48 + leanX, height + pitchY * .12);
+    const outerWrist = point(rest.x + pitchX * .72, height + pitchY * .12);
+    const innerWrist = point(rest.x + pitchX * 2.48, outerWrist.y);
     let outline = "M" + coords(outerWrist) + "Q" +
-      coords(point(rest.x + pitchX * .04 + leanX, rest.y + depth * .73 + leanY)) + " " + coords(shapes[0].outer);
+      coords(point(rest.x + pitchX * .04, rest.y + depth * .73)) + " " + coords(shapes[0].outer);
     for (let i = 0; i < shapes.length; i++) {
       outline += shapes[i].edges;
       if (i + 1 < shapes.length) {
@@ -193,7 +221,13 @@
         outline += "Q" + coords(web) + " " + coords(shapes[i+1].outer);
       }
     }
-    outline += "Q" + coords(point(innerWrist.x + pitchX * .10, height)) + " " + coords(innerWrist) + "Z";
+    // Reaching toward the number row reveals the wrist. Extend the forearm
+    // through the bottom of the board instead of drawing a cut edge in midair.
+    const forearmDepth = Math.max(0, -travel.y);
+    const forearmLean = -travel.x * Math.min(.38, forearmDepth / height);
+    outline += "Q" + coords(point(innerWrist.x + pitchX * .10, height)) + " " + coords(innerWrist) +
+      "l" + coords(point(forearmLean, forearmDepth)) + "h" + (outerWrist.x - innerWrist.x).toFixed(2) +
+      "l" + coords(point(-forearmLean, -forearmDepth)) + "Z";
     hand.skin.setAttribute("d", outline);
     hand.tendons.setAttribute("d", [1, 2, 3].map(digit => {
       const base = mix(shapes[digit].outer, shapes[digit].inner, .5);
@@ -226,7 +260,6 @@
     const height = keys.clientHeight;
     board.geometry = { centers, width, height, pitchX, pitchY };
     overlay.setAttribute("viewBox", "0 0 " + width + " " + height);
-    board.hands[1].group.setAttribute("transform", "translate(" + width + " 0) scale(-1 1)");
     for (const hand of board.hands) hand.lastCode = null;
     drawPose();
   }
@@ -235,6 +268,7 @@
     handsVisible = Boolean(visible);
     if (!board) return;
     board.overlay.toggleAttribute("hidden", !handsVisible);
+    board.host.classList.toggle("has-hand-guide", handsVisible);
     if (handsVisible) {
       if (board.geometry) drawPose();
       else measure();
@@ -295,8 +329,10 @@
       class:"tk-overlay tk-drawing", "aria-hidden":"true", focusable:"false",
       preserveAspectRatio:"none"
     });
-    const handNodes = [createHand(0), createHand(1)];
-    overlay.append(handNodes[0].group, handNodes[1].group);
+    drawingId++;
+    const defs = svg("defs");
+    const handNodes = [createHand(0, defs), createHand(1, defs)];
+    overlay.append(defs, handNodes[0].group, handNodes[1].group);
     keys.append(overlay);
     graphics.append(keys);
     graphics.setAttribute("role", "img");

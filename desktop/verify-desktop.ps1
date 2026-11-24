@@ -66,6 +66,8 @@ $query = @'
             document.activeElement === document.querySelector('#typing') &&
             document.querySelector('#filename').textContent === 'home_anchors.txt'),
         handOverlay: Boolean(document.querySelector('.tk-keyboard > .tk-overlay')),
+        soundLevels: window.TypeSound && document.querySelectorAll('#sound-level option').length,
+        practiceStages: window.TypeCatalog.getLesson('cpp', 'home-anchors').stages?.length,
         loadedFaces: Array.from(document.fonts).filter(face => face.status === 'loaded' &&
             (face.family.includes('Typecraft Sans') || face.family.includes('Typecraft Mono'))).length,
         ready: Boolean(window.TypeEngine && document.querySelector('#code').textContent.length)
@@ -87,7 +89,7 @@ $timer.Add_Tick({
                 if ($state.ready -and $state.languages -eq 4 -and $state.lessons -eq 64 -and
                     $state.javaKeywords -ge 51 -and $state.keyboard -gt 0 -and $state.editorThemes -eq 4 -and
                     $state.inputView -and $state.correctionModes -eq 2 -and $state.loadedFaces -eq 2 -and
-                    $state.guidedStart -and $state.handOverlay) {
+                    $state.guidedStart -and $state.handOverlay -and $state.soundLevels -eq 3 -and $state.practiceStages -eq 4) {
                     $script:status = $state
                     $timer.Stop()
                     $form.Close()
