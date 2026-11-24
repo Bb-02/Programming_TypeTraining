@@ -168,12 +168,13 @@ function exerciseBrowser() {
   function checkLongDrill() {
     const catalog = window.TypeCatalog;
     const passages = [...catalog.foundationIds].flatMap(id => {
-      const lesson = catalog.getLesson('java', id);
+      const lesson = catalog.getLesson('keyboard', id);
       return lesson.stages.map((stage, n) => ({ lesson, n, text:catalog.stageText(lesson, n), start:stage.start }));
     });
     const longest = passages.sort((a, b) => b.text.length - a.text.length)[0];
-    click('#choose');
-    setValue('#unit-filter', 'keyboard', 'change');
+    click('[data-page="dashboard"]');
+    click('#home-keyboard');
+    click('#hub-directory');
     click('#course-list [data-lesson="' + longest.lesson.id + '"]');
     type(longest.lesson.code.slice(0, longest.start + longest.text.length - 1));
     checkStage(longest.lesson, longest.n);
@@ -304,6 +305,7 @@ function exerciseBrowser() {
       'Active finger ink fades toward the palm');
   }
   function openStringLesson() {
+    click('#home-programming');
     setValue('#dashboard-unit', '', 'change');
     click('#dashboard-browse');
     click('#course-list [data-lesson="string-basics"]');
@@ -373,16 +375,18 @@ function exerciseBrowser() {
       'Exactly one score includes the time and corrections from all four passages');
   }
   async function checkLearningFlow() {
-    expect(get('#dashboard-language').options.length === 4, 'Dashboard offers all four languages');
-    expect(get('#dashboard-rounds').textContent.includes('90') && get('#dashboard-progress').max === 64,
-      'The learning route sets expectations for mastery and overall progress');
+    expect(get('#home-keyboard').getAttribute('aria-selected') === 'true' && !get('#sidebar').offsetWidth &&
+      !get('#dashboard-language').offsetWidth && get('#dashboard').querySelectorAll('[role="tab"]').length === 4,
+      'The home screen starts with language-independent keyboard foundations');
+    expect(get('#dashboard-rounds').textContent.includes('90') && get('#dashboard-progress').max === 21,
+      'The foundation track sets expectations for mastery and its own progress');
     click('#dashboard-start');
     const course = window.TypeCatalog;
-    const home = course.getLesson('cpp', 'home-anchors');
-    const second = course.getLesson('cpp', 'home-anchors', 2);
-    const pairs = course.getLesson('cpp', 'home-left');
-    const records = () => Object.keys(localStorage).filter(k => k.startsWith('typecraft.record.'))
-      .map(k => JSON.parse(localStorage.getItem(k))).filter(r => r.lessonId === 'home-anchors' && r.language === 'cpp');
+    const home = course.getLesson('keyboard', 'home-anchors');
+    const second = course.getLesson('keyboard', 'home-anchors', 2);
+    const pairs = course.getLesson('keyboard', 'home-left');
+    const records = () => Object.keys(localStorage).filter(k => k.startsWith('typecraft.activity.keyboard.record.'))
+      .map(k => JSON.parse(localStorage.getItem(k))).filter(r => r.lessonId === 'home-anchors' && r.language === 'keyboard');
     checkStage(home, 0);
     expect(get('#page-title').textContent === home.title && document.activeElement === input(),
       'A new learner begins with F and J, first-round material and an active input');
@@ -446,9 +450,11 @@ function exerciseBrowser() {
     expect(result.open, 'Space keeps the results on screen past the automatic transition');
     shortcut('Escape', 'Escape');
     expect(!result.open && !get('#dashboard').hidden, 'Escape returns from the result to the dashboard');
-    expect(get('#dashboard-progress').value === 1, 'A completed two-round foundation counts once in the selected language');
+    expect(get('#dashboard-progress').value === 1, 'A completed two-round foundation counts once in keyboard training');
+    click('#home-programming');
+    expect(get('#dashboard-language').options.length === 4, 'The programming track offers all four languages');
     setValue('#dashboard-language', 'java', 'change');
-    expect(get('#dashboard-progress').value === 0, 'The same track has separate language progress');
+    expect(get('#dashboard-progress').value === 0, 'Keyboard practice does not add progress to Java');
     setValue('#dashboard-unit', 'development', 'change');
     click('#dashboard-browse');
     expect(!get('#library').hidden && get('#language').value === 'java' && get('#unit-filter').value === 'development' &&
@@ -464,44 +470,48 @@ function exerciseBrowser() {
     await wait(3300);
     expect(!result.open && get('#page-title').textContent !== word.title && document.activeElement === input(),
       'Automatic next enters a new keyword lesson and gives it typing focus');
-    click('#choose');
-    setValue('#unit-filter', 'keyboard', 'change');
+    click('[data-page="dashboard"]');
+    click('#home-keyboard');
+    expect(get('#dashboard-progress').value === 1, 'Choosing a programming language leaves the shared keyboard progress intact');
+    click('#hub-directory');
     click('#course-list [data-lesson="home-anchors"]');
     setValue('#after-lesson', 'ask', 'change');
-    type('xxxxxxx');
-    for (let i = 0; i < 7; i++) backspace();
-    type(course.getLesson('java', 'home-anchors').code);
+    const missCount = Math.ceil(home.code.length / 5);
+    type('x'.repeat(missCount));
+    for (let i = 0; i < missCount; i++) backspace();
+    type(home.code);
     shortcut('Enter', 'Enter');
     expect(get('#page-title').textContent === pairs.title, 'Targeted practice can advance on one low-accuracy pass');
     click('#choose');
     setValue('#unit-filter', 'keyboard', 'change');
-    const lastId = course.units.find(unit => unit.id === 'keyboard').lessons.at(-1).id;
+    const lastId = course.unitsFor('keyboard')[0].lessons.at(-1).id;
     click('#course-list [data-lesson="' + lastId + '"]');
     setValue('#after-lesson', 'next', 'change');
-    type(course.getLesson('java', lastId).code);
+    type(course.getLesson('keyboard', lastId).code);
     await wait(3300);
     expect(result.open && get('#finish-countdown').hidden, 'Directed auto-next stops after the last course in the chosen chapter');
     shortcut('Enter', 'Enter');
     expect(!result.open && !get('#library').hidden && get('#unit-filter').value === 'keyboard',
       'Enter at the chapter boundary returns to the chosen unit instead of changing subjects');
     click('[data-page="dashboard"]');
-    setValue('#dashboard-language', 'c', 'change');
     click('#dashboard-start');
     setValue('#after-lesson', 'ask', 'change');
-    type(course.getLesson('c', 'home-anchors').code);
-    shortcut('Enter', 'Enter');
-    type(course.getLesson('c', 'home-anchors', 2).code.slice(0, 2));
+    const pending = course.getLesson('keyboard', 'home-left', 2);
+    expect(get('#page-title').textContent === pending.title && get('#page-sub').textContent.includes('第 2 / 2 轮'),
+      'The guided keyboard route selects its next unfinished consolidation');
+    type(pending.code.slice(0, 2));
     type('x');
     click('[data-page="dashboard"]');
     return 'two-round accuracy gating, distinct materials, exact resume, keyboard replay / next / home, automatic next and loop, paused countdown, directed chapter and keyword freedom';
   }
   async function checkLegacyData(seed) {
-    const lesson = window.TypeCatalog.getLesson('cpp', 'home-left');
+    const lesson = window.TypeCatalog.getLesson('keyboard', 'home-left');
     const original = lesson.legacyText;
     const cursor = original.lastIndexOf('\n');
     expect(original.indexOf('\n') >= 0 && cursor > original.indexOf('\n') && lesson.code[cursor] === ' ',
       'The published old left-hand drill contains both a completed line break and a pending one');
     const draftKey = 'typecraft.draft.cpp.home-left';
+    const sharedKey = 'typecraft.activity.keyboard.draft.keyboard.home-left';
     const recordKey = 'typecraft.record.legacy-smoke';
     const record = { id:recordKey, language:'cpp', lessonId:'home-anchors', wpm:37, accuracy:96, errors:1,
       backspaces:1, elapsedMs:8450, misses:{ f:1 }, finishedAt:'2025-01-10T08:00:00.000Z' };
@@ -513,9 +523,10 @@ function exerciseBrowser() {
       }));
       return 'legacy score and existing multiline draft seeded in an isolated offline profile';
     }
-    expect(get('.dash-round-count').textContent.includes('1 / 2') && get('#dashboard-progress').value === 0 &&
-      !get('#dashboard-resume').hidden, 'An older score retains its first-round credit and the old draft appears on the dashboard');
-    click('#dashboard-resume');
+    expect(get('#dashboard-start').textContent.includes('继续') && get('#dashboard-progress').value === 0 &&
+      window.TypeCatalog.learningProgress([JSON.parse(localStorage.getItem(recordKey))], 'keyboard').rounds['home-anchors'] === 1,
+      'An older score retains its first-round credit and the pre-upgrade draft becomes the shared recommendation');
+    click('#dashboard-start');
     const stage = window.TypeCatalog.stageIndex(lesson, cursor);
     checkStage(lesson, stage);
     expect(document.activeElement === input() && input().value === original.slice(0, cursor).replace(/\n/g, ' ') + '?' &&
@@ -527,17 +538,18 @@ function exerciseBrowser() {
     type(' ');
     click('[data-page="dashboard"]');
     await wait(750); // The draft writer coalesces changes before updating localStorage.
-    const saved = JSON.parse(localStorage.getItem(draftKey));
+    const saved = JSON.parse(localStorage.getItem(sharedKey));
     expect(saved.text === lesson.code && saved.index === cursor + 1 && saved.errors === 1 &&
       saved.backspaces === 1 && saved.misses[' '] === 1 && !('\n' in saved.misses) && saved.elapsedMs >= 7300,
-      'Continuing writes the expanded passage and translates old missed line-break counts under the original key');
-    click('#dashboard-resume');
+      'Continuing writes the expanded passage and translates old missed line-break counts to the keyboard scope');
+    click('#dashboard-start');
     type(lesson.code.slice(saved.index));
-    expect(get('#completion').open && localStorage.getItem(draftKey) === null, 'The migrated round can finish and clears its draft');
+    expect(get('#completion').open && localStorage.getItem(sharedKey) === null &&
+      JSON.parse(localStorage.getItem(draftKey)).text === original, 'The migrated round finishes and clears its shared draft, preserving the legacy source');
     shortcut('Escape', 'Escape');
-    click('[data-page="history"]');
+    click('#home-history');
     const rows = Array.from(get('#history-content').querySelectorAll('.history-row'));
-    const oldRow = rows.find(row => row.textContent.includes(window.TypeCatalog.getLesson('cpp', record.lessonId).title));
+    const oldRow = rows.find(row => row.textContent.includes(window.TypeCatalog.getLesson('keyboard', record.lessonId).title));
     expect(rows.length === 2 && oldRow && localStorage.getItem(recordKey) === JSON.stringify(record),
       'The new score and the untouched historical result coexist');
     oldRow.click();
@@ -551,9 +563,8 @@ function exerciseBrowser() {
     if (phase === 'legacy-seed' || phase === 'legacy-reload') return checkLegacyData(phase === 'legacy-seed');
     if (phase === 'learning-flow') return checkLearningFlow();
     if (phase === 'round-reload') {
-      setValue('#dashboard-language', 'c', 'change');
-      const lesson = window.TypeCatalog.getLesson('c', 'home-anchors', 2);
-      const saved = JSON.parse(localStorage.getItem('typecraft.draft.c.home-anchors@2'));
+      const lesson = window.TypeCatalog.getLesson('keyboard', 'home-left', 2);
+      const saved = JSON.parse(localStorage.getItem('typecraft.activity.keyboard.draft.keyboard.home-left@2'));
       expect(saved?.round === 2 && saved.text === lesson.code && saved.index === 2 && saved.wrong === 'x',
         'Second-round data persists with its own source and key');
       click('#dashboard-start');
@@ -735,7 +746,7 @@ function exerciseBrowser() {
     expect(get('.history-empty').textContent.includes('Python') && !get('#history').querySelector('.summary-card'),
       'Empty language history presents a starting action without zero-filled statistics');
     click('#first-practice');
-    expect(get('#language').value === 'python' && get('#page-title').textContent === window.TypeCatalog.getLesson('python', 'home-anchors').title,
+    expect(get('#language').value === 'python' && get('#page-title').textContent === window.TypeCatalog.getLesson('python', 'program-entry').title,
       'Starting from empty history falls back from a Java-only keyword to the first Python lesson');
     click('#choose');
     setValue('#unit-filter', 'development', 'change');

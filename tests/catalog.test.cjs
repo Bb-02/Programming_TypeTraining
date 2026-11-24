@@ -5,31 +5,30 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const context = vm.createContext({ window: {} });
-for (const file of ["courses.js", "development-courses.js", "keywords.js", "catalog.js", "dashboard.js"]) {
+for (const file of ["courses.js", "development-courses.js", "programming-courses.js", "keywords.js", "catalog.js"]) {
   const source = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
   vm.runInContext(source, context, { filename: file });
 }
 const catalog = context.window.TypeCatalog;
 
-test("guided training visits every path lesson once, skips past completions and fills earlier gaps", () => {
-  const { guidedPath, nextGuided } = context.window.TypeDashboard;
-  const catalogIds = catalog.units.flatMap(unit => unit.lessons.map(lesson => lesson.id));
-  const routeIds = Array.from(guidedPath, lesson => lesson.id);
-  assert.equal(routeIds[0], "home-anchors");
-  assert.equal(routeIds[1], "home-left");
-  assert.deepEqual(routeIds, Array.from(catalogIds), "The dashboard and library share one progressive ordering");
-  assert.equal(new Set(routeIds).size, catalogIds.length);
-  const done = new Set();
-  let id = routeIds[0];
-  while (id) {
-    assert.ok(!done.has(id), "A completed lesson must not loop back in a guided run");
-    if (catalog.foundationIds.has(id)) assert.equal(nextGuided(id, done).id, id, "An unfinished foundation stays in place");
-    done.add(id);
-    id = nextGuided(id, done)?.id;
+test("guided routes stay in the chosen activity and language, visit each lesson, and fill earlier gaps", () => {
+  for (const track of ["keyboard", "cpp", "c", "java", "python"]) {
+    const ids = catalog.unitsFor(track).flatMap(unit => unit.lessons.map(lesson => lesson.id));
+    assert.equal(ids[0], track === "keyboard" ? "home-anchors" : "program-entry");
+    assert.equal(new Set(ids).size, ids.length);
+    const done = new Set();
+    let id = catalog.nextGuided(track, null, done)?.id;
+    while (id) {
+      assert.ok(!done.has(id), "A completed lesson must not loop back");
+      if (track === "keyboard") assert.equal(catalog.nextGuided(track, id, done).id, id);
+      done.add(id);
+      id = catalog.nextGuided(track, id, done)?.id;
+    }
+    assert.deepEqual(Array.from(done), Array.from(ids));
+    done.delete(ids[1]);
+    assert.equal(catalog.nextGuided(track, ids.at(-1), done).id, ids[1]);
   }
-  assert.deepEqual([...done].sort(), Array.from(catalogIds).sort());
-  done.delete(routeIds[1]);
-  assert.equal(nextGuided(routeIds.at(-1), done).id, routeIds[1]);
+  assert.equal(catalog.nextGuided("unavailable", null), null);
 });
 
 test("the two foundation rounds introduce all 26 letters in stages and preserve the exercise text in every language", () => {
@@ -41,9 +40,9 @@ test("the two foundation rounds introduce all 26 letters in stages and preserve 
   ];
   assert.equal(catalog.foundationIds.size, 21);
   const keyboard = catalog.units.find(unit => unit.id === "keyboard");
-  assert.equal(keyboard.lessons.length, 22);
+  assert.equal(keyboard.lessons.length, 21);
   assert.deepEqual(Array.from(keyboard.lessons.slice(0, stages.length), l => l.id), stages.map(([id]) => id));
-  assert.equal(keyboard.lessons.at(-1).id, "string-basics");
+  assert.equal(keyboard.lessons.at(-1).id, "string-keys");
   for (const {id: language} of catalog.languages) {
     const allowed = new Set();
     for (const [id, introduced] of stages) {
@@ -60,6 +59,8 @@ test("the two foundation rounds introduce all 26 letters in stages and preserve 
       const getRound = number => context.window.TypeCourses.practiceVariant(language, id, number);
       const first = getRound(1), next = getRound(2);
       assert.equal(first.code, catalog.getLesson(language, id).code);
+      assert.equal(first.code, catalog.getLesson("keyboard", id).code);
+      assert.equal(next.code, catalog.getLesson("keyboard", id, 2).code);
       assert.notEqual(first.code, next.code, "The second round must offer fresh combinations: " + id);
       assert.equal(first.round, 1);
       assert.equal(next.round, 2);
@@ -71,10 +72,13 @@ test("the two foundation rounds introduce all 26 letters in stages and preserve 
 
 test("every course in the library opens in its language with teaching notes for every line", () => {
   const pathLessons = catalog.units.flatMap(unit => unit.lessons);
-  assert.equal(catalog.units.length, 8);
-  assert.equal(pathLessons.length, 64);
-  for (const { id: language } of catalog.languages) {
-    const listed = [...pathLessons, ...catalog.keywords(language)];
+  assert.equal(catalog.units.length, 10);
+  assert.equal(pathLessons.length, 81);
+  for (const language of ["keyboard", ...catalog.languages.map(entry => entry.id)]) {
+    const localLessons = catalog.unitsFor(language).flatMap(unit => unit.lessons);
+    const expectedCount = language === "keyboard" ? 21 : language === "cpp" ? 60 : 48;
+    assert.equal(localLessons.length, expectedCount);
+    const listed = [...localLessons, ...catalog.keywords(language)];
     assert.equal(new Set(listed.map(item => item.id)).size, listed.length);
     for (const item of listed) {
       const lesson = catalog.getLesson(language, item.id);
@@ -153,13 +157,15 @@ test("mastery requires two distinct passing rounds and uses unrounded accuracy a
   assert.equal(catalog.qualifies(roundedUp), false);
   assert.equal(catalog.qualifies(exact), true);
   const records = [old, { ...old }, free, roundedUp, { ...exact, language:"java" }];
-  const unfinished = catalog.learningProgress(records, "cpp");
+  const unfinished = catalog.learningProgress([old, roundedUp, free], "keyboard");
   assert.equal(unfinished.rounds["home-anchors"], 1);
   assert.ok(!unfinished.completed.has("home-anchors"));
-  const passed = catalog.learningProgress([...records, exact], "cpp");
+  const passed = catalog.learningProgress(records, "keyboard");
   assert.equal(passed.rounds["home-anchors"], 2);
   assert.ok(passed.completed.has("home-anchors"));
   assert.ok(!catalog.learningProgress(records, "c").completed.has("home-anchors"));
+  assert.ok(!catalog.learningProgress(records, "cpp").completed.has("home-anchors"));
+  assert.equal(catalog.learningProgress([old, {...exact, language:"keyboard"}], "keyboard").rounds["home-anchors"], 2);
   const source = catalog.getLesson("cpp", base.lessonId, 2);
   const letter = source.code.trim()[0];
   const id = catalog.reviewId({ ...exact, misses:{[letter]: 2} });
@@ -191,4 +197,26 @@ test("language-only keywords stay in the correct library", () => {
   assert.ok(catalog.getLesson("python", "kw-elif"));
   assert.equal(catalog.getLesson("c", "kw-throws"), null);
   assert.equal(catalog.getLesson("java", "kw-elif"), null);
+});
+
+test("complete program templates expose language-specific teaching and C++ STL remains scoped to C++", () => {
+  for (const {id: language} of catalog.languages) {
+    const chapters = catalog.unitsFor(language);
+    assert.equal(chapters[0].id, "program-frames");
+    assert.ok(chapters.every(unit => unit.id !== "keyboard"));
+    assert.ok(chapters.find(unit => unit.id === "sequences").lessons.some(lesson => lesson.id === "string-basics"));
+    assert.equal(chapters.some(unit => unit.id === "stl"), language === "cpp");
+    assert.equal(Boolean(catalog.getLesson(language, "stl-bounds")), language === "cpp");
+    const executable = chapters.filter(unit => ["program-frames", "stl"].includes(unit.id)).flatMap(unit => unit.lessons);
+    for (const {id} of executable) {
+      const lesson = catalog.getLesson(language, id);
+      assert.ok(lesson.example.output.endsWith("\n") && typeof lesson.example.input === "string");
+      assert.ok(lesson.steps.length >= 2);
+      if (language === "java") assert.equal(lesson.filename, "Main.java");
+    }
+  }
+  assert.equal(catalog.getLesson("keyboard", "program-entry"), null);
+  assert.equal(catalog.getLesson("keyboard", "review~program-entry~61"), null);
+  const legacy = catalog.getLesson("cpp", "review~home-left~64");
+  assert.equal(catalog.getLesson("keyboard", legacy.id).code, legacy.code);
 });

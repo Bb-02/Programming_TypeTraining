@@ -59,7 +59,7 @@ test("only an exact legacy checkpoint migrates, preserving the cursor, error buf
 });
 
 test("new reviews select short practice stages and old review ids still open their original lines", () => {
-  const { TypeCatalog: catalog } = load(["courses.js", "development-courses.js", "keywords.js", "catalog.js"]);
+  const { TypeCatalog: catalog } = load(["courses.js", "development-courses.js", "programming-courses.js", "keywords.js", "catalog.js"]);
   const source = catalog.getLesson("cpp", "home-left", 2);
   const result = { lessonId:"home-left", round:2, materialVersion:2, misses:{ f:3 } };
   const id = catalog.reviewId(result);

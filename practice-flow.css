@@ -1,5 +1,12 @@
 /* Keep the source and its keyboard on one axis. The guide sizes to its text. */
 .practice-brand { display: none; }
+#io-example { margin-top: 13px; border-top: 1px solid var(--faint); padding-top: 9px; }
+#io-example summary { width: fit-content; color: var(--muted); font-size: 13px; cursor: pointer; }
+#io-example small { display: block; margin-top: 8px; color: var(--muted); }
+#io-example pre { margin: 4px 0 0; padding: 6px 9px; background: var(--well); color: var(--ink); border-radius: 4px; font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  body:has(#practice:not([hidden])) #workspace-home { display: inline-flex; align-items: center; font-size: 0; padding: 3px; }
+}
 main:has(#practice:not([hidden])) { max-width: 1660px; }
 #practice {
   display: grid;

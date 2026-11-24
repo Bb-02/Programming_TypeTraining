@@ -38,14 +38,30 @@
       lastX = lastY = undefined;
       caret.hidden = annotation.hidden = true;
       caret.classList.remove("can-glide");
+      const isArticle = material.kind === "article";
+      scroll.classList.toggle("article-reader", isArticle);
+      if (isArticle) {
+        reflowObserver.observe(code);
+        code.lang = material.locale === "zh" ? "zh-CN" : "en";
+        code.removeAttribute("aria-hidden");
+        field.setAttribute("aria-details", code.id);
+      } else {
+        reflowObserver.unobserve(code);
+        code.removeAttribute("lang");
+        code.setAttribute("aria-hidden", "true");
+        field.removeAttribute("aria-details");
+      }
       const fragment = document.createDocumentFragment();
       const lines = material.text.replace(/\r\n?/g, "\n").split("\n");
       const stageStarts = lines.length === 1 && material.stages?.length > 1
         ? new Set(material.stages.map(stage => stage.start)) : null;
       lines.forEach((line, lineIndex) => {
-        const row = element("div", "code-line");
-        const number = element("span", "ln");
-        number.textContent = lineIndex + 1;
+        const row = isArticle ? element("p", "code-line article-paragraph") : element("div", "code-line");
+        if (!isArticle) {
+          const number = element("span", "ln");
+          number.textContent = lineIndex + 1;
+          row.append(number);
+        }
         const source = element("span", "source");
         const types = material.highlightLine?.(line, lineIndex) || [];
         let offset = 0;
@@ -62,7 +78,8 @@
           const glyph = element("span", types[offset] || "");
           glyph.textContent = char;
           if (whitespaceMarks[char]) glyph.dataset.cue = whitespaceMarks[char];
-          if (wordCharacter.test(char)) {
+          // Chinese text wraps between characters according to native punctuation rules.
+          if ((!isArticle || material.locale !== "zh") && wordCharacter.test(char)) {
             if (!word) {
               word = element("span", "code-word");
               passage.append(word);
@@ -79,7 +96,7 @@
         if (lineIndex < lines.length - 1) end.dataset.cue = whitespaceMarks["\n"];
         passage.append(end);
         glyphs.push(end);
-        row.append(number, source);
+        row.append(source);
         fragment.append(row);
       });
       code.replaceChildren(fragment);
@@ -172,8 +189,11 @@
       field.style.top = y + "px";
       if (reveal) {
         const pad = 12;
+        const verticalPreview = scroll.classList.contains("article-reader") ? Math.min(height + 6, scroll.clientHeight / 5) : 2;
         if (y < oldTop + 2) scroll.scrollTop = Math.max(0, y - pad);
-        else if (y + height > oldTop + scroll.clientHeight - 2) scroll.scrollTop = y + height + pad - scroll.clientHeight;
+        else if (y + height > oldTop + scroll.clientHeight - verticalPreview) {
+          scroll.scrollTop = y + height + Math.max(pad, verticalPreview) - scroll.clientHeight;
+        }
         // A drill may exceed the width of a phone even one stage at a time.
         // Leave a few upcoming letters visible while the learner is moving right.
         const lookahead = activeStage ? Math.min(scroll.clientWidth / 4, width * 4) : 4;
@@ -229,8 +249,10 @@
     scroll.addEventListener("scroll", () => {
       if (!annotation.hidden) locate();
     }, { passive: true });
-    new ResizeObserver(() => locate()).observe(scroll);
-    document.fonts?.ready.then(() => locate());
+    const followReflow = () => locate(scroll.classList.contains("article-reader") && document.activeElement === field);
+    const reflowObserver = new ResizeObserver(followReflow);
+    reflowObserver.observe(scroll);
+    document.fonts?.ready.then(followReflow);
     return { load, render, locate };
   }
 

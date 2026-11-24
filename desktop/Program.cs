@@ -8,14 +8,14 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Typecraft")]
 [assembly: AssemblyProduct("Typecraft")]
-[assembly: AssemblyDescription("Offline programming typing trainer")]
+[assembly: AssemblyDescription("Offline typing practice")]
 [assembly: AssemblyVersion("1.0.0.0")]
 
 namespace Typecraft
 {
     internal static class Program
     {
-        internal const string Title = "Typecraft · 编程打字训练";
+        internal const string Title = "Typecraft · 打字练习";
         private static readonly Assembly Package = typeof(Program).Assembly;
 
         [STAThread]

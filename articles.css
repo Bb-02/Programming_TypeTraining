@@ -1,0 +1,96 @@
+/* The width of the reading column follows the script. Reflow never adds an
+   exercise character; each paragraph boundary in the material is one Enter. */
+.article-reader {
+  scrollbar-gutter: stable;
+  max-height: var(--editor-limit, clamp(200px, 34vh, 370px));
+}
+.article-reader #code {
+  --ed-leading: 1.78;
+  --passage-measure: 63ch;
+  min-width: 0;
+  width: 100%;
+  padding: clamp(18px, 2.2vw, 32px) clamp(22px, 4.5cqi, 62px);
+  color: var(--ed-ghost);
+  font: 420 clamp(18px, 1.5vw, 23px)/var(--ed-leading) var(--ui);
+}
+.article-reader #code:lang(zh) {
+  --ed-leading: 1.9;
+  --passage-measure: 34em;
+}
+[data-code-size="large"] .article-reader #code {
+  font-size: clamp(23px, 1.85vw, 28px);
+}
+.article-reader .article-paragraph {
+  display: block;
+  max-inline-size: var(--passage-measure);
+  margin: 0 auto;
+  padding: 0;
+  min-height: 1lh;
+}
+.article-reader .article-paragraph + .article-paragraph { margin-block-start: .65em; }
+.article-reader .article-paragraph.active-line {
+  background: transparent;
+  box-shadow: none;
+}
+.article-reader .article-paragraph.active-line::before {
+  content: "";
+  position: absolute;
+  top: .45em;
+  left: -.67em;
+  width: 2px;
+  height: .95em;
+  border-radius: 2px;
+  background: var(--ed-accent);
+}
+.article-reader .source {
+  white-space: break-spaces;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  line-break: strict;
+}
+.article-reader .eol { padding-inline-end: .75em; }
+.article-reader .here { border-radius: 3px; }
+.article-reader .editor-annotation { font-size: 13px; }
+
+/* Both input hints and auxiliary controls stay near the actual keyboard. */
+#practice[data-layout="article"] .keyboard-inner {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "cue tools" "keyboard keyboard";
+}
+#practice[data-layout="article"] .reading-head .panel-title,
+#practice[data-layout="article"] #reading-line { display: none; }
+#practice[data-layout="article"] .reading-strip { display: contents; }
+#practice[data-layout="article"] .reading-finger {
+  grid-area: cue;
+  flex-wrap: wrap;
+  justify-content: start;
+  row-gap: 0;
+}
+#toggle-article-keys {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font: 500 12px var(--ui);
+  padding: 0 5px;
+}
+#toggle-article-keys:hover, #toggle-article-keys:focus-visible { color: var(--ink); }
+#toggle-article-keys[aria-expanded="true"] { color: var(--accent); }
+#practice[data-layout="article"][data-keys="hidden"] .article-reader {
+  max-height: clamp(220px, 53vh, 550px);
+}
+#practice[data-layout="article"][data-keys="hidden"] :is(.reading-strip, #keyboard, #toggle-hands) { display: none; }
+#practice[data-layout="article"][data-keys="hidden"] .keyboard-inner {
+  display: flex;
+  justify-content: flex-end;
+}
+#practice[data-layout="article"][data-keys="hidden"] .mapping { padding-block: 3px; }
+
+@media (max-width: 560px) {
+  .article-reader #code { padding: 14px 21px; }
+  .article-reader .article-paragraph + .article-paragraph { margin-block-start: .55em; }
+}
+@media (forced-colors: active) {
+  .article-reader .article-paragraph.active-line::before { background: Highlight; }
+}

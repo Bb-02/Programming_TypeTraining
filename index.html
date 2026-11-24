@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="theme-color" content="#15191d">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' file: data:; connect-src 'none'; object-src 'none'; base-uri 'none'">
-    <title>Typecraft · 编程打字训练</title>
+    <title>Typecraft · 离线打字练习</title>
     <link rel="icon" href="mark.svg" type="image/svg+xml">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="keyboard.css">
@@ -14,9 +14,11 @@
     <link rel="stylesheet" href="collections.css">
     <link rel="stylesheet" href="dashboard.css">
     <link rel="stylesheet" href="practice-flow.css">
+    <link rel="stylesheet" href="articles.css">
     <script defer src="courses.js"></script>
     <script defer src="development-courses.js"></script>
     <script defer src="keywords.js"></script>
+    <script defer src="programming-courses.js"></script>
     <script defer src="catalog.js"></script>
     <script defer src="programming-material.js"></script>
     <script defer src="dashboard.js"></script>
@@ -26,6 +28,8 @@
     <script defer src="sound.js"></script>
     <script defer src="editor-view.js"></script>
     <script defer src="completion.js"></script>
+    <script defer src="articles.js"></script>
+    <script defer src="activities.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body>
@@ -35,7 +39,7 @@
         <img src="mark.svg" width="38" height="38" alt="">
         <div>
           <span>Typecraft</span>
-          <small>编程打字训练</small>
+          <small>离线打字练习</small>
         </div>
         <button class="icon-btn" id="close-menu" aria-label="关闭导航"><i data-icon="x"></i></button>
       </div>
@@ -67,12 +71,13 @@
             <i data-icon="menu"></i>
           </button>
           <i data-icon="panel" class="desktop-only"></i>
-          <span class="practice-brand"><img src="mark.svg" width="22" height="22" alt="">Typecraft</span>
+          <button type="button" id="workspace-home" class="practice-brand" aria-label="返回练习大厅" title="返回练习大厅"><img src="mark.svg" width="22" height="22" alt="">Typecraft</button>
           <span>训练空间</span>
           <span class="slash">/</span>
           <strong id="crumb">学习首页</strong>
         </div>
         <div class="top-actions">
+          <button type="button" id="home-history"><i data-icon="bars"></i><span>训练记录</span></button>
           <span class="offline"><span></span>离线模式</span>
           <b class="vr"></b>
           <div class="head-actions">
@@ -88,7 +93,7 @@
             <summary aria-label="练习显示设置"><i data-icon="sliders"></i><span>显示</span></summary>
             <div class="display-sheet">
               <fieldset>
-                <legend>代码字号</legend>
+                <legend>练习字号</legend>
                 <div class="display-choices">
                   <label><input type="radio" name="codeSize" value="standard" checked><span>标准</span></label>
                   <label><input type="radio" name="codeSize" value="large"><span>大字</span></label>
@@ -111,15 +116,15 @@
       <main>
         <div class="page-head">
           <div class="page-heading">
-            <h1 id="page-title">学习首页</h1>
-            <p id="page-sub">选择编程语言，沿学习路线开始，或直接进入想练的章节。</p>
+            <h1 id="page-title">练习大厅</h1>
+            <p id="page-sub">选择一种练习，从当前进度开始。</p>
           </div>
           <div class="stats" role="group" aria-label="本次练习数据">
             <div class="stat">
               <div class="stat-label">打字速度</div>
               <div class="stat-value">
                 <strong id="wpm">0</strong>
-                <span>WPM</span>
+                <span id="speed-unit">WPM</span>
               </div>
             </div>
             <div class="stat">
@@ -195,6 +200,7 @@
                 <div class="reading-head">
                   <div class="panel-title"><i data-icon="keyboard"></i><h2 id="mapping-title">键位引导</h2></div>
                   <div class="mapping-tools">
+                    <button id="toggle-article-keys" type="button" aria-expanded="false" aria-controls="keyboard" hidden>显示键盘</button>
                     <label class="sound-control"><span>音效</span><select id="sound-level" aria-label="练习音效"><option value="off">关闭</option><option value="soft">轻声</option><option value="normal">标准</option></select></label>
                     <button id="toggle-hands" class="hand-switch" type="button" aria-pressed="true" aria-label="键盘手影">手影<span aria-hidden="true"></span></button>
                   </div>
@@ -222,6 +228,11 @@
               </div>
               <h3 id="lesson-title"></h3>
               <p id="step-body"></p>
+              <details id="io-example" hidden>
+                <summary>运行样例</summary>
+                <small>输入</small><pre id="example-in"></pre>
+                <small>输出</small><pre id="example-out"></pre>
+              </details>
             </div>
             <div class="guide-options">
               <div class="correction-control">

@@ -23,7 +23,7 @@
 
   const curriculum = [
     {
-      id: "keyboard", title: "键位与指法", description: "从 F、J 的凸点起步，逐排认识字母、数字和编程符号，最后连成一段代码。",
+      id: "keyboard", title: "键位与指法", description: "从 F、J 的凸点起步，逐排熟悉字母、数字与标点，最后将击键动作连成短词。",
       lessons: [
         keys("home-anchors", "F、J 与空格", "用两个食指找到凸点，再用拇指分开每组。",
           [
@@ -252,25 +252,6 @@
             common("练习交接处", "str 的三个字母都由左手开始处理；遇到 i 时让右中指接过去。", "str stri ing ring"),
             common("从短词扩展到完整词", "先写 ring，再写含同一结尾的 string。名字 strings 还需要左无名指收尾。", "ring string strings")
           ]
-        ),
-        lesson("string-basics", "字符串基础", "用字符串变量保存一段问候，再把它拼接并输出。跟随亮起的键位逐字输入。",
-          block("声明字符串", variants(
-            "std::string 是 C++ 标准库的字符串类型。s 用左手无名指，t、r 用左手食指，i 用右手中指，n 用右手食指，g 用左手食指。",
-            "char word[32] 预留 32 个字节。双引号括起初始文本，末尾自动补上结束符。",
-            "变量名 word 后面输入空格、等号、空格，再用一对英文双引号写下 hello。",
-            "String 的首字母需要大写。右手小指按 Shift，左手无名指敲 S，松开 Shift 再继续。"),
-          'std::string word = "hello";', 'char word[32] = "hello";', 'word = "hello"', 'String word = "hello";'),
-          block("保存后半句", "引号内的前导空格也是字符串的一部分。用拇指输入空格，再继续敲 world。",
-            'std::string suffix = " world";', 'char suffix[] = " world";', 'suffix = " world"', 'String suffix = " world";'),
-          braces("加入中文注释", "用英文输入注释标记和空格，再切到中文输入“拼接字符串”。确认候选词后换行，回到英文输入。",
-            "\n// 拼接字符串", "\n# 拼接字符串"),
-          block("拼接字符串", variants("连续输入 + 和 =，把 suffix 加到 word 末尾。", "strcat 把 suffix 追加到 word。上面预留的数组容量足够容纳结果和结束符。",
-            "输入 +=，让 word 保存拼接后的字符串。", "输入 +=，让 word 引用拼接后的字符串。"),
-            "word += suffix;", "strcat(word, suffix);", "word += suffix", "word += suffix;"),
-          block("输出问候", variants("两个小于号组成输出运算符。最后的反斜杠和字母 n 表示换行。本片段使用 <string> 和 <iostream>。",
-            "puts 会在输出后换行。本片段用到 <string.h> 和 <stdio.h>。", "函数名 print 后紧跟圆括号。把 word 作为参数，输出 hello world。",
-            "System 和 String 一样以大写字母开头。两个英文句点把调用连接起来。"),
-            "std::cout << word << '\\n';", "puts(word);", "print(word)", "System.out.println(word);")
         )
       ]
     },
@@ -326,6 +307,25 @@
     {
       id: "sequences", title: "字符串与数组", description: "练习索引、切片和遍历，把边界写准确。",
       lessons: [
+        lesson("string-basics", "字符串基础", "用字符串变量保存一段问候，再把它拼接并输出。跟随亮起的键位逐字输入。",
+          block("声明字符串", variants(
+            "std::string 是 C++ 标准库的字符串类型。s 用左手无名指，t、r 用左手食指，i 用右手中指，n 用右手食指，g 用左手食指。",
+            "char word[32] 预留 32 个字节。双引号括起初始文本，末尾自动补上结束符。",
+            "变量名 word 后面输入空格、等号、空格，再用一对英文双引号写下 hello。",
+            "String 的首字母需要大写。右手小指按 Shift，左手无名指敲 S，松开 Shift 再继续。"),
+          'std::string word = "hello";', 'char word[32] = "hello";', 'word = "hello"', 'String word = "hello";'),
+          block("保存后半句", "引号内的前导空格也是字符串的一部分。用拇指输入空格，再继续敲 world。",
+            'std::string suffix = " world";', 'char suffix[] = " world";', 'suffix = " world"', 'String suffix = " world";'),
+          braces("加入中文注释", "用英文输入注释标记和空格，再切到中文输入“拼接字符串”。确认候选词后换行，回到英文输入。",
+            "\n// 拼接字符串", "\n# 拼接字符串"),
+          block("拼接字符串", variants("连续输入 + 和 =，把 suffix 加到 word 末尾。", "strcat 把 suffix 追加到 word。上面预留的数组容量足够容纳结果和结束符。",
+            "输入 +=，让 word 保存拼接后的字符串。", "输入 +=，让 word 引用拼接后的字符串。"),
+            "word += suffix;", "strcat(word, suffix);", "word += suffix", "word += suffix;"),
+          block("输出问候", variants("两个小于号组成输出运算符。最后的反斜杠和字母 n 表示换行。本片段使用 <string> 和 <iostream>。",
+            "puts 会在输出后换行。本片段用到 <string.h> 和 <stdio.h>。", "函数名 print 后紧跟圆括号。把 word 作为参数，输出 hello world。",
+            "System 和 String 一样以大写字母开头。两个英文句点把调用连接起来。"),
+            "std::cout << word << '\\n';", "puts(word);", "print(word)", "System.out.println(word);")
+        ),
         lesson("array-index", "读取索引", "从一个三元素序列取出第一个和最后一个数。",
           numbers("建立序列", "三个元素按输入顺序排列，逗号后各留一个空格。", "8, 5, 3"),
           braces("读取两端", "索引从 0 开始。长度为 3 的序列，最后一个有效索引是 2。",
@@ -691,6 +691,9 @@
   const lessonsById = new Map(curriculum.flatMap(unit => unit.lessons.map(item => [item.id, item])));
   function practiceVariant(languageId, lessonId, round = 1) {
     const item = lessonsById.get(lessonId);
+    // Every physical drill has the same text for all languages. "keyboard" is
+    // its current home; existing language-specific bookmarks still resolve.
+    if (languageId === "keyboard" && item?.kind === "keys") languageId = "cpp";
     const language = languages.find(entry => entry.id === languageId);
     if (!item || !language) return null;
     const blocks = round === 1 ? item.blocks : round === 2 ? item.reinforcement : null;

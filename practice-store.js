@@ -13,8 +13,8 @@
       catch { return null; }
     }
     function write(key, value) {
-      try { localStorage.setItem(key, JSON.stringify(value)); }
-      catch { onWriteError(); }
+      try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+      catch { onWriteError(); return false; }
     }
     function entries(prefix, skip) {
       const found = [];
@@ -41,7 +41,7 @@
         return record;
       },
       readDraft(group, id) { return read(draftPrefix(group) + id); },
-      saveDraft(group, id, snapshot) { write(draftPrefix(group) + id, snapshot); },
+      saveDraft(group, id, snapshot) { return write(draftPrefix(group) + id, snapshot); },
       removeDraft(group, id) {
         try { localStorage.removeItem(draftPrefix(group) + id); } catch { /* No stored draft. */ }
       },

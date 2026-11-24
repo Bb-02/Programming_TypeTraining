@@ -1,0 +1,68 @@
+(() => {
+  "use strict";
+
+  const catalog = window.TypeCatalog;
+  const articles = window.TypeArticles;
+  const programming = TypeProgrammingMaterial.createAdapter(catalog.keywords);
+  const programs = catalog.languages.map(item => item.id);
+  const labels = { keyboard:"键盘基础", zh:"中文文章", en:"英文文章",
+    ...Object.fromEntries(catalog.languages.map(item => [item.id, item.label])) };
+  const scopes = Object.keys(labels);
+  const isArticle = scope => scope === "zh" || scope === "en";
+  const modeFor = scope => ({ keyboard:"keyboard", zh:"chinese", en:"english" })[scope] || "programming";
+  const scopeFor = (mode, program) => ({ keyboard:"keyboard", chinese:"zh", english:"en", programming:program })[mode] || "keyboard";
+  function recordScope(record) {
+    const original = record.lessonId?.split("~");
+    const id = original?.[0] === "review" ? original[1] : record.lessonId;
+    return catalog.foundationIds.has(id) ? "keyboard" : record.language;
+  }
+  function unitsFor(scope) {
+    return isArticle(scope) ? [{id:"articles", title:labels[scope], description:"按自然段练习阅读和输入。", lessons:articles.list(scope)}] : catalog.unitsFor(scope);
+  }
+  function getLesson(scope, id, round = 1) {
+    if (typeof id !== "string") return null;
+    return isArticle(scope) ? articles.getLesson(scope, id) : catalog.getLesson(scope, id, round);
+  }
+  function progress(records, scope) {
+    if (!isArticle(scope)) return catalog.learningProgress(records, scope);
+    return {completed:new Set(records.filter(r => r.language === scope).map(r => r.lessonId)), rounds:{}};
+  }
+  function materialFor(lesson, scope) {
+    if (isArticle(scope)) return lesson;
+    return programming.fromLesson(lesson, scope);
+  }
+  function compatibleDraft(lesson, saved) {
+    if (lesson.kind === "article") return TypeEngine.validCheckpoint(lesson.text, saved) ? saved : null;
+    return TypeProgrammingMaterial.compatibleDraft(lesson, saved);
+  }
+  function createStores(onWriteError) {
+    const stores = new Map(["programming", "keyboard", "articles"].map(id => [id, TypePracticeStore.create(id, onWriteError)]));
+    const forScope = scope => stores.get(isArticle(scope) ? "articles" : scope === "keyboard" ? "keyboard" : "programming");
+    return { all:[...stores.values()], forScope };
+  }
+  function importKeyboardDrafts(stores, imported) {
+    const shared = stores.forScope("keyboard");
+    const changed = { ...imported };
+    let updated = false;
+    for (const lang of programs) {
+      for (const {id, value} of stores.forScope(lang).drafts(lang)) {
+        const round = id.endsWith("@2") ? 2 : 1;
+        const lessonId = round === 2 ? id.slice(0, -2) : id;
+        if (recordScope({lessonId, language:lang}) !== "keyboard") continue;
+        const stamp = Number(value.savedAt) || 0;
+        const key = lang + "." + id;
+        if (changed[key] === stamp) continue;
+        const lesson = getLesson("keyboard", lessonId, round);
+        const draft = lesson && compatibleDraft(lesson, value);
+        if (!draft) continue;
+        const existing = shared.readDraft("keyboard", id);
+        if ((!existing || stamp > (Number(existing.savedAt) || 0)) && !shared.saveDraft("keyboard", id, draft)) continue;
+        changed[key] = stamp;
+        updated = true;
+      }
+    }
+    return updated ? changed : null;
+  }
+  window.TypeActivities = { labels, scopes, programs, isArticle, modeFor, scopeFor, recordScope, unitsFor, getLesson,
+    progress, materialFor, compatibleDraft, createStores, importKeyboardDrafts };
+})();

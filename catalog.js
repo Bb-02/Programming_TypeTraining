@@ -3,10 +3,22 @@
   const core = window.TypeCourses;
   const development = window.TypeDevelopment;
   const keywords = window.TypeKeywords;
-  const units = [...core.units, ...development.units];
-  const foundationIds = new Set(units.find(unit => unit.id === "keyboard").lessons
-    .filter(item => core.getLesson("cpp", item.id).kind === "keys").map(item => item.id));
-  const pathIds = new Set(units.flatMap(unit => unit.lessons.map(item => item.id)));
+  const programs = window.TypeProgrammingCourses;
+  const languageIds = new Set(core.languages.map(item => item.id));
+  const keyboardUnit = core.units.find(unit => unit.id === "keyboard");
+  const foundationIds = new Set(keyboardUnit.lessons.map(item => item.id));
+  const framesUnit = programs.units.find(unit => unit.id === "program-frames");
+  const stlUnit = programs.units.find(unit => unit.id === "stl");
+  const commonUnits = [framesUnit, ...core.units.filter(unit => unit !== keyboardUnit), ...development.units];
+  const cppUnits = commonUnits.flatMap(unit => unit.id === "sequences" ? [unit, stlUnit] : [unit]);
+  const units = [keyboardUnit, ...cppUnits];
+  const tracks = new Map([["keyboard", [keyboardUnit]]]);
+  for (const language of languageIds) tracks.set(language, language === "cpp" ? cppUnits : commonUnits);
+  const unitsFor = language => tracks.get(language) || [];
+  const paths = new Map([...tracks].map(([language, chapters]) =>
+    [language, chapters.flatMap(unit => unit.lessons)]));
+  const availableIds = new Map([...paths].map(([language, lessons]) =>
+    [language, new Set(lessons.map(lesson => lesson.id))]));
   const minAccuracy = 90;
   const requiredRounds = 2;
   function qualifies(record) {
@@ -16,9 +28,14 @@
   function learningProgress(records, language) {
     const completed = new Set();
     const earned = new Map();
+    const visibleIds = availableIds.get(language);
     for (const record of records) {
-      if (record.language !== language || !pathIds.has(record.lessonId)) continue;
-      if (!foundationIds.has(record.lessonId)) { completed.add(record.lessonId); continue; }
+      if (!visibleIds?.has(record.lessonId)) continue;
+      if (language !== "keyboard") {
+        if (record.language === language) completed.add(record.lessonId);
+        continue;
+      }
+      if (record.language !== "keyboard" && !languageIds.has(record.language)) continue;
       if (!qualifies(record)) continue;
       const credit = record.round === 2 ? 2 : 1; // Older records were all made on the first text.
       earned.set(record.lessonId, (earned.get(record.lessonId) || 0) | credit);
@@ -30,6 +47,17 @@
     }
     return { completed, rounds };
   }
+  function nextGuided(language, id, completed = new Set()) {
+    const path = paths.get(language) || [];
+    const index = path.findIndex(lesson => lesson.id === id);
+    if (index < 0) return path.find(lesson => !completed.has(lesson.id)) || null;
+    if (language === "keyboard" && !completed.has(id)) return path[index];
+    for (let offset = 1; offset < path.length; offset++) {
+      const next = path[(index + offset) % path.length];
+      if (!completed.has(next.id)) return next;
+    }
+    return null;
+  }
   const labels = { "\n": "换行", "\t": "Tab", " ": "空格" };
   const stageIndex = (lesson, offset) => lesson.stages?.findLastIndex(stage => offset >= stage.start) ?? -1;
   function stageText(lesson, index) {
@@ -37,7 +65,9 @@
   }
 
   function originalLesson(language, id) {
-    return core.getLesson(language, id) || development.getLesson(language, id) || keywords.getLesson(language, id);
+    if (language === "keyboard") return foundationIds.has(id) ? core.getLesson(language, id) : null;
+    return programs.getLesson(language, id) || core.getLesson(language, id) ||
+      development.getLesson(language, id) || keywords.getLesson(language, id);
   }
 
   // The lesson and Unicode code points in this id reproduce a review after reopening.
@@ -111,10 +141,10 @@
   }
 
   function getLesson(language, id, round = 1) {
-    if (typeof id !== "string" || !core.languages.some(entry => entry.id === language)) return null;
+    if (typeof id !== "string" || !tracks.has(language)) return null;
     if (round === 2 && foundationIds.has(id)) return core.practiceVariant(language, id, round);
     return id.startsWith("review~") ? reviewLesson(language, id) : originalLesson(language, id);
   }
-  window.TypeCatalog = { languages: core.languages, units, getLesson, reviewId, keywords: keywords.list,
+  window.TypeCatalog = { languages: core.languages, units, unitsFor, nextGuided, getLesson, reviewId, keywords: keywords.list,
     foundationIds, minAccuracy, requiredRounds, qualifies, learningProgress, stageIndex, stageText };
 })();

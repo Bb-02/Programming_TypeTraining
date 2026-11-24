@@ -57,6 +57,9 @@ $query = @'
         url: location.href,
         languages: document.querySelectorAll('#language option').length,
         lessons: window.TypeCatalog.units.reduce((sum, u) => sum + u.lessons.length, 0),
+        activities: document.querySelectorAll('#dashboard [role=tab]').length,
+        articles: window.TypeArticles.list().length,
+        stl: window.TypeCatalog.unitsFor('cpp').find(unit => unit.id === 'stl')?.lessons.length,
         javaKeywords: window.TypeCatalog.keywords('java').length,
         keyboard: document.querySelector('#keyboard').childElementCount,
         editorThemes: document.querySelectorAll('#editor-theme option').length,
@@ -86,7 +89,8 @@ $timer.Add_Tick({
             $script:probe = $null
             if ($reply -ne 'null') {
                 $state = $reply | ConvertFrom-Json | ConvertFrom-Json
-                if ($state.ready -and $state.languages -eq 4 -and $state.lessons -eq 64 -and
+                if ($state.ready -and $state.languages -eq 4 -and $state.lessons -eq 81 -and
+                    $state.activities -eq 4 -and $state.articles -eq 2 -and $state.stl -eq 12 -and
                     $state.javaKeywords -ge 51 -and $state.keyboard -gt 0 -and $state.editorThemes -eq 4 -and
                     $state.inputView -and $state.correctionModes -eq 2 -and $state.loadedFaces -eq 2 -and
                     $state.guidedStart -and $state.handOverlay -and $state.soundLevels -eq 3 -and $state.practiceStages -eq 4) {

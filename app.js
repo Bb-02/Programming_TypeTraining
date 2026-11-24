@@ -2,9 +2,10 @@
   "use strict";
 
   const $ = id => document.getElementById(id);
-  const { languages, units, getLesson, reviewId, keywords, foundationIds, minAccuracy, requiredRounds, qualifies, learningProgress } = window.TypeCatalog;
-  const allLessons = units.flatMap(unit => unit.lessons);
-  const materials = TypeProgrammingMaterial.createAdapter(keywords);
+  const { languages, reviewId, keywords, foundationIds, minAccuracy, requiredRounds, qualifies } = window.TypeCatalog;
+  const activities = window.TypeActivities;
+  const { unitsFor, getLesson, isArticle, progress:learningProgress, recordScope } = activities;
+  const pathFor = scope => unitsFor(scope).flatMap(unit => unit.lessons);
   const pageNames = { dashboard: "学习首页", practice: "练习工作台", library: "课程库", history: "训练记录" };
   const paths = {
     home: "m3 10 9-7 9 7v10H3z M9 20v-7h6v7",
@@ -37,7 +38,7 @@
     language: "M2 5h12M8 2v3m-5 4c1.5 4 4 6 8 8m1-11c-1 5-4 9-10 12m11 3 4-11 5 11m-7-4h5",
     check: "m4 12 5 5L20 6"
   };
-  const unitIcons = ["keyboard", "braces", "branch", "sort", "layers", "language", "code-file", "terminal"];
+  const unitIcon = unit => ({keyboard:"keyboard", "program-frames":"terminal", stl:"layers", articles:"book", naming:"code-file", development:"terminal"})[unit.id] || "braces";
   const escape = value => String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   const icon = name => '<i data-icon="' + name + '" aria-hidden="true"></i>';
   function drawIcons(parent = document) {
@@ -61,12 +62,15 @@
     try { localStorage.setItem("typecraft." + key, JSON.stringify(value)); }
     catch { notice("本地存储不可用，本次记录仅在当前窗口保留。"); }
   }
-  const practiceStore = TypePracticeStore.create("programming", () => notice("本地存储不可用，本次记录仅在当前窗口保留。"));
+  const stores = activities.createStores(() => notice("本地存储不可用，本次记录仅在当前窗口保留。"));
+  const imported = activities.importKeyboardDrafts(stores, read("keyboardDraftImport", {}));
+  if (imported) write("keyboardDraftImport", imported);
 
   const themeControl = $("editor-theme");
-  const availableThemes = new Set(Array.from(themeControl.options, option => option.value));
+  const editorThemeNames = new Map(Array.from(themeControl.options, option => [option.value, option.textContent]));
+  const readingThemeNames = { vscode:"夜读", darcula:"暖灰", monokai:"橄榄", "github-light":"日光" };
   function applyTheme(preference) {
-    const theme = availableThemes.has(preference) ? preference : "vscode";
+    const theme = editorThemeNames.has(preference) ? preference : "vscode";
     $("practice-editor").dataset.theme = theme;
     themeControl.value = theme;
   }
@@ -75,12 +79,33 @@
     applyTheme(themeControl.value);
     write("editorTheme", themeControl.value);
   });
+  function updateWorkspaceToolbar(lesson) {
+    const article = lesson.kind === "article";
+    const themeLabel = article ? "阅读配色" : "编辑器配色主题";
+    themeControl.setAttribute("aria-label", themeLabel);
+    themeControl.closest("label").title = themeLabel;
+    for (const option of themeControl.options) {
+      textIfChanged(option, article ? readingThemeNames[option.value] : editorThemeNames.get(option.value));
+    }
+    const filename = $("filename");
+    filename.textContent = article ? "Typecraft 原创" : lesson.filename;
+    const symbol = filename.previousElementSibling;
+    const symbolName = article ? "book" : "code-file";
+    if (symbol.dataset.icon !== symbolName) {
+      symbol.dataset.icon = symbolName;
+      symbol.replaceChildren();
+      drawIcons(filename.parentElement);
+    }
+  }
 
   const prefs = read("selection", {});
-  let language = languages.some(lang => lang.id === prefs?.language) ? prefs.language : "cpp";
-  const homeLanguage = read("homeLanguage", language);
-  let browseLanguage = languages.some(item => item.id === homeLanguage) ? homeLanguage : language;
-  let lessonId = getLesson(language, prefs?.lessonId) ? prefs.lessonId : TypeDashboard.guidedPath[0].id;
+  const priorScope = recordScope({ language:prefs.language, lessonId:prefs.lessonId });
+  let language = activities.scopes.includes(priorScope) ? priorScope : "keyboard";
+  const lastProgram = read("homeLanguage", prefs.language);
+  let programLanguage = activities.programs.includes(lastProgram) ? lastProgram : "cpp";
+  const homeMode = read("homeMode", activities.modeFor(language));
+  let browseLanguage = activities.scopeFor(homeMode, programLanguage);
+  let lessonId = getLesson(language, prefs.lessonId) ? prefs.lessonId : pathFor(language)[0].id;
   let route = "guided";
   let round = 1;
   let lesson;
@@ -89,13 +114,15 @@
   let collection = "path";
   const history = [];
   function validRecord(record) {
-    return record && getLesson(record.language, record.lessonId) && typeof record.finishedAt === "string" &&
+    return record && getLesson(recordScope(record), record.lessonId) && typeof record.finishedAt === "string" &&
       ["wpm","accuracy","elapsedMs","errors","backspaces"].every(key => Number.isFinite(record[key]) && record[key] >= 0);
   }
   function readRecords() {
     const seen = new Set(history.map(item => item.id));
-    for (const record of practiceStore.records(seen)) {
-      if (validRecord(record)) history.push(record);
+    for (const store of stores.all) {
+      for (const record of store.records(seen)) {
+        if (validRecord(record)) history.push(record);
+      }
     }
   }
   readRecords();
@@ -107,8 +134,8 @@
     const seconds = Math.floor(Math.max(0, ms) / 1000);
     return String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
   };
-  const finished = (id, lang) => history.some(item => item.lessonId === id && item.language === lang);
-  const langLabel = lang => languages.find(entry => entry.id === lang)?.label || lang;
+  const finished = (id, lang) => history.some(item => item.lessonId === id && recordScope(item) === lang);
+  const langLabel = scope => activities.labels[scope] || scope;
   const sound = TypeSound.create(read("soundLevel", "off"));
   const engine = TypeEngine.create({
     onChange: showState,
@@ -141,6 +168,16 @@
     $("toggle-hands").setAttribute("aria-pressed", String(visible));
   }
   showHands(read("keyboardHands", true) !== false);
+  function showArticleKeys(show) {
+    $("practice").dataset.keys = show ? "shown" : "hidden";
+    $("toggle-article-keys").setAttribute("aria-expanded", String(show));
+    $("toggle-article-keys").textContent = show ? "收起键盘" : "显示键盘";
+  }
+  $("toggle-article-keys").onclick = () => {
+    const show = $("practice").dataset.keys !== "shown";
+    showArticleKeys(show);
+    write("articleKeys." + language, show);
+  };
   $("toggle-hands").onclick = () => {
     const visible = $("toggle-hands").getAttribute("aria-pressed") !== "true";
     showHands(visible);
@@ -155,20 +192,22 @@
   $("after-lesson").onchange = () => changePolicy($("after-lesson").value);
   const dashboard = TypeDashboard.create({
     host: $("dashboard"),
-    onLanguage(lang) {
-      browseLanguage = lang;
-      write("homeLanguage", lang);
-      $("language").value = lang;
+    onMode(mode) {
+      selectScope(activities.scopeFor(mode, programLanguage));
       renderDashboard();
-      updateSidebar();
     },
-    onStart(id, lang, mode) {
-      const draft = mode === "resume" ? resumeFor(lang) : null;
-      openLesson(id, lang, mode === "guided" ? "guided" : draft?.route, draft?.round);
+    onHistory() { navigate("history"); },
+    onLanguage(lang) {
+      selectScope(lang);
+      renderDashboard();
+    },
+    onStart(id, _, mode) {
+      const draft = mode === "resume" ? resumeFor(browseLanguage) : null;
+      openLesson(id, browseLanguage, mode === "guided" ? "guided" : draft?.route, draft?.round);
       focusEditor();
     },
-    onBrowse({language: selected, unit, collection: group, query}) {
-      browseLanguage = selected;
+    onBrowse({unit, collection: group, query}) {
+      updateSidebar();
       collection = group === "keywords" ? "keywords" : "path";
       $("unit-filter").value = unit || "";
       $("search").value = query || "";
@@ -217,11 +256,12 @@
   function inputLanguage(s) {
     const isChinese = char => Boolean(char) && char.charCodeAt(0) > 127;
     const at = nextCharacter(s);
+    if (language === "zh") return isChinese(at) ? "zh" : "";
     if (isChinese(at)) return "zh";
     if (s.wrong && /[^\x00-\x7f]/.test(s.wrong)) return "en";
     let before = s.index - 1;
     while (before >= 0 && /\s/.test(s.text[before])) before--;
-    if (!(before < 0 ? carryEnglish : isChinese(s.text[before]))) return "";
+    if (!pendingEnglish && !(before < 0 ? carryEnglish : isChinese(s.text[before]))) return "";
     let ahead = s.index;
     while (ahead < s.text.length && /\s/.test(s.text[ahead])) ahead++;
     // Spaces inside an otherwise Chinese phrase do not imply a mode change.
@@ -229,6 +269,9 @@
   }
   function needsBackspace(s) {
     return Boolean(s.wrong) && (s.correctionMode === "backspace" || s.index === s.text.length);
+  }
+  function chineseInputLabel(s) {
+    return language === "zh" && (s.correct > 0 || composing) ? "中文输入" : "切到中文输入法";
   }
   function textIfChanged(element, value) {
     const text = String(value);
@@ -257,7 +300,7 @@
     const ime = key === "中文输入法";
     const other = hand === "左手" ? "右" : "左";
     const mode = inputLanguage(s);
-    textIfChanged($("key-prompt"), mode === "en" ? "切回英文半角" : composing ? "正在组词" : erase ? "先退格" : s.wrong ? "原位重试" : ime ? "切到中文输入法" : char ? "下一键" : "完成");
+    textIfChanged($("key-prompt"), mode === "en" ? "切回英文半角" : composing ? "正在组词" : erase ? "先退格" : s.wrong ? "原位重试" : ime ? chineseInputLabel(s) : char ? "下一键" : "完成");
     textIfChanged($("next-key"), visibleKeys[char] || (ime || shift ? char : key) || "✓");
     textIfChanged($("next-finger"), ime ? "中文输入法 · 确认候选词" : char ? hand + " · " + finger + (shift ? " ＋ " + other + " Shift" : "") : "本课已完成");
 
@@ -273,7 +316,7 @@
   }
   function inputHint(s) {
     const mode = inputLanguage(s);
-    if (s.status === "paused") return mode === "en" ? "已暂停，继续前切回英文半角" : "已暂停，点击原文继续";
+    if (s.status === "paused") return mode === "en" ? "已暂停，继续前切回英文半角" : "已暂停，点击练习区继续";
     if (s.status === "complete") return "本课已完成";
     if (mode === "en") {
       if (composing) return "此处使用英文半角，取消组词后切回英文";
@@ -285,8 +328,8 @@
     const target = nextCharacter(s);
     if (needsBackspace(s)) return target ? "按 Backspace 删除错字，再输入「" + (spokenKeys[target] || target) + "」" : "按 Backspace 删除多出的字符";
     if (s.wrong) return "重新输入「" + (spokenKeys[target] || target) + "」即可继续";
-    if (s.status === "ready" && document.activeElement !== field) return "点击原文，从光标处开始跟打";
-    if (target === "\n") return "按 Enter 换行，继续下一行";
+    if (s.status === "ready" && document.activeElement !== field) return "点击练习区，即可从光标处跟打";
+    if (target === "\n") return isArticle(language) ? "按 Enter，开始下一段" : "按 Enter 换行，继续下一行";
     if (target === "\t") return "按 Tab 输入制表符";
     if (target === " ") {
       const lineStart = s.text.lastIndexOf("\n", s.index - 1) + 1;
@@ -296,7 +339,10 @@
       }
       return "按空格键输入光标处的空格";
     }
-    if (/[^\x00-\x7f]/.test(target)) return "切到中文输入法，选词后继续";
+    if (/[^\x00-\x7f]/.test(target)) {
+      if (language === "zh" && /\p{P}/u.test(target)) return "输入中文标点「" + target + "」";
+      return chineseInputLabel(s) + "，选词后继续";
+    }
     if (s.status === "ready") return "从「" + target + "」开始，照着虚字输入";
     return "正在跟打";
   }
@@ -304,13 +350,22 @@
     const previous = state;
     state = s;
     if (!lesson) return;
+    if (previous && s.index > previous.index) {
+      const committed = s.text.slice(previous.index, s.index).trimEnd().at(-1);
+      if (committed && pendingEnglish !== (committed.charCodeAt(0) > 127)) {
+        pendingEnglish = committed.charCodeAt(0) > 127;
+        write("returnEnglish", pendingEnglish);
+      }
+    }
     if (s.attempts && s.status !== "complete" && !draftTimer &&
         (!previous || previous.attempts !== s.attempts || previous.backspaces !== s.backspaces || previous.status !== s.status)) {
       draftTimer = setTimeout(saveDraft, 650);
     }
-    textIfChanged($("wpm"), s.wpm);
+    const article = isArticle(language);
+    const visibleChars = article ? s.characters - (s.text.slice(0, s.index).split("\n").length - 1) : s.characters;
+    textIfChanged($("wpm"), language === "zh" ? Math.round(visibleChars * 60000 / Math.max(1000, s.elapsedMs)) : s.wpm);
     textIfChanged($("accuracy"), s.accuracy);
-    textIfChanged($("progress"), s.characters);
+    textIfChanged($("progress"), article ? visibleChars : s.characters);
     textIfChanged($("elapsed"), duration(s.elapsedMs));
     const paused = s.status === "paused";
     const pauseLabel = paused ? "继续练习" : "暂停练习";
@@ -325,29 +380,26 @@
     $("editor-footer").classList.toggle("error", Boolean(s.wrong));
     textIfChanged($("input-hint"), inputHint(s));
     const mode = inputLanguage(s);
-    textIfChanged($("ime-badge").firstElementChild, mode === "en" ? "切回英文半角" : mode === "zh" ? "切到中文输入法" : "");
+    textIfChanged($("ime-badge").firstElementChild, mode === "en" ? "切回英文半角" : mode === "zh" ? chineseInputLabel(s) : "");
     $("ime-badge").dataset.mode = mode;
     $("reading-strip").dataset.language = mode;
-    if (s.characters > 0 && pendingEnglish && mode !== "en" && !composing && /[!-~]/.test(s.text.charAt(s.index - 1))) {
-      pendingEnglish = false;
-      write("returnEnglish", false);
-    }
     editorView.render(s, { composing, compositionText });
     if (previous && previous.index === s.index && previous.wrong === s.wrong &&
         previous.correctionMode === s.correctionMode && previous.status === s.status) return;
 
     const lines = s.text.slice(0, s.index).split("\n");
     const line = lines.length;
-    textIfChanged($("position"), "行 " + line + "，列 " + ([...lines.at(-1)].length + 1));
+    textIfChanged($("position"), article ? "第 " + line + " 段" : "行 " + line + "，列 " + ([...lines.at(-1)].length + 1));
     const notes = lesson.stages || lesson.steps;
     const stepIndex = lesson.stages ? TypeCatalog.stageIndex(lesson, s.index) :
       Math.max(0, notes.findIndex(step => line >= step.from && line <= step.to));
     if (stepIndex !== displayedStep || s.status === "complete") {
       const step = notes[stepIndex];
-      $("step-label").textContent = (lesson.stages ? "练习段 " : "步骤 ") + (stepIndex + 1) + " / " + notes.length;
+      $("step-label").textContent = (article ? "段落 " : lesson.stages ? "练习段 " : "步骤 ") + (stepIndex + 1) + " / " + notes.length;
       $("lesson-title").textContent = step.title;
-      $("lesson-no").textContent = lesson.stages ? "" : "第 " + step.from + (step.to === step.from ? "" : "–" + step.to) + " 行";
-      showTeachingNote(step.body);
+      $("lesson-no").textContent = lesson.stages || article ? "" : "第 " + step.from + (step.to === step.from ? "" : "–" + step.to) + " 行";
+      if (article) $("step-body").textContent = step.body;
+      else showTeachingNote(step.body);
       Array.from($("guide-steps").children).forEach((segment, i) => {
         segment.classList.toggle("done", i < stepIndex || s.status === "complete");
         segment.classList.toggle("current", i === stepIndex && s.status !== "complete");
@@ -355,17 +407,17 @@
       displayedStep = stepIndex;
     }
     followKey(s);
-    field.setAttribute("aria-description", "第 " + line + " 行，" + $("next-finger").textContent + "，目标 " + $("next-key").textContent);
+    field.setAttribute("aria-description", "第 " + line + (article ? " 段，" : " 行，") + $("next-finger").textContent + "，目标 " + $("next-key").textContent);
   }
   const draftId = (id, variant) => id + (variant === 2 ? "@2" : "");
   function saveDraft() {
     clearTimeout(draftTimer);
     draftTimer = null;
     if (!lesson || !state?.attempts || state.status === "complete") return;
-    practiceStore.saveDraft(language, draftId(lessonId, round), { ...engine.snapshot(), savedAt:Date.now(), route, round, carryEnglish });
+    stores.forScope(language).saveDraft(language, draftId(lessonId, round), { ...engine.snapshot(), savedAt:Date.now(), route, round, carryEnglish });
   }
   function clearDraft(id, lang, variant) {
-    practiceStore.removeDraft(lang, draftId(id, variant));
+    stores.forScope(lang).removeDraft(lang, draftId(id, variant));
   }
   function resolveRoute(value, id) {
     if (value === "guided" || value === "unit" || value === "keywords") return value;
@@ -385,20 +437,33 @@
     lessonId = id;
     language = lang;
     lesson = next;
-    material = materials.fromLesson(next, lang);
-    field.setAttribute("aria-label", material.highlightLine ? "代码打字练习输入框" : "指法跟打输入框");
-    $("practice").dataset.layout = material.text.includes("\n") ? "multiline" : "single";
+    material = activities.materialFor(next, lang);
+    const article = isArticle(lang);
+    field.setAttribute("aria-label", article ? langLabel(lang) + "跟打输入框" : material.highlightLine ? "代码打字练习输入框" : "指法跟打输入框");
+    $("practice-editor").setAttribute("aria-label", article ? "文章阅读区" : "练习输入区");
+    $("practice").dataset.layout = article ? "article" : material.text.includes("\n") ? "multiline" : "single";
+    $("practice").dataset.locale = lang;
+    $("toggle-article-keys").hidden = !article;
+    showArticleKeys(article ? read("articleKeys." + lang, lang === "en") : true);
+    $("speed-unit").textContent = lang === "zh" ? "字/分" : "WPM";
+    $("guide-title").textContent = article ? "阅读指引" : "课程指引";
+    $("io-example").hidden = !next.example;
+    $("io-example").open = false;
+    if (next.example) {
+      $("example-in").textContent = next.example.input || "无需输入";
+      $("example-out").textContent = next.example.output || "无输出";
+    }
     composing = false;
     compositionText = "";
     displayedStep = -1;
     state = null;
     $("language").value = lang;
-    $("filename").textContent = next.filename;
+    updateWorkspaceToolbar(next);
     $("guide-steps").replaceChildren(...(next.stages || next.steps).map(() => document.createElement("span")));
-    $("progress-total").textContent = "/ " + [...material.text].length;
+    $("progress-total").textContent = "/ " + (article ? next.characterCount : [...material.text].length);
     editorView.load(material);
     if (restart) clearDraft(id, lang, round);
-    const draft = TypeProgrammingMaterial.compatibleDraft(next, practiceStore.readDraft(lang, draftId(id, round)));
+    const draft = activities.compatibleDraft(next, stores.forScope(lang).readDraft(lang, draftId(id, round)));
     route = resolveRoute(requestedRoute || draft?.route, id);
     carryEnglish = draft?.carryEnglish === true || pendingEnglish;
     if (draft) engine.restore(material, draft);
@@ -441,6 +506,14 @@
   }
   function updateSidebar() {
     const selected = page === "practice" ? language : browseLanguage;
+    const units = unitsFor(selected);
+    if ($("unit-nav").dataset.scope !== selected) {
+      $("unit-nav").dataset.scope = selected;
+      $("unit-filter").innerHTML = '<option value="">全部单元</option>' + units.map(unit => '<option value="' + unit.id + '">' + escape(unit.title) + '</option>').join("");
+      $("unit-nav").innerHTML = units.map(unit => '<button class="unit-link" data-unit="' + unit.id + '">' + icon(unitIcon(unit)) + escape(unit.title) + '<small>' + unit.lessons.length + ' 课</small></button>').join("");
+      drawIcons($("unit-nav"));
+    }
+    const allLessons = units.flatMap(unit => unit.lessons);
     const count = learningProgress(history, selected).completed.size;
     $("side-count").textContent = count + " / " + allLessons.length;
     $("side-fill").style.width = (100 * count / allLessons.length) + "%";
@@ -450,27 +523,53 @@
     });
   }
   function resumeFor(lang) {
-    if (lang === language && state.attempts && state.status !== "complete") return { id:lessonId, index:state.index, round, route };
+    if (lang === language && state?.attempts && state.status !== "complete") return { id:lessonId, index:state.index, round, route };
     let latest = null;
-    for (const {id: suffix, value: saved} of practiceStore.drafts(lang)) {
+    for (const {id: suffix, value: saved} of stores.forScope(lang).drafts(lang)) {
       const variant = suffix.endsWith("@2") ? 2 : 1;
       const id = variant === 2 ? suffix.slice(0, -2) : suffix;
       const course = getLesson(lang, id, variant);
-      if (!course || !TypeProgrammingMaterial.compatibleDraft(course, saved)) continue;
+      if (recordScope({language:lang,lessonId:id}) !== lang || !course || !activities.compatibleDraft(course, saved)) continue;
       const stamp = Number.isFinite(saved.savedAt) ? saved.savedAt : 0;
       if (!latest || stamp > latest.stamp) latest = { id, index:saved.index, stamp, round:variant, route:saved.route };
     }
     return latest;
   }
   function renderDashboard() {
-    dashboard.render({ language:browseLanguage, ...learningProgress(history, browseLanguage), draft:resumeFor(browseLanguage) });
+    const scope = browseLanguage;
+    const { completed, rounds } = learningProgress(history, scope);
+    const path = pathFor(scope);
+    const draft = resumeFor(scope);
+    const id = draft?.id || (path.find(item => !completed.has(item.id)) || path[0]).id;
+    const variant = draft?.round || roundFor(id, scope, "guided");
+    dashboard.render({ mode:activities.modeFor(scope), language:programLanguage, units:unitsFor(scope),
+      lesson:getLesson(scope, id, variant), round:variant, roundsCompleted:rounds[id] || 0,
+      completedCount:completed.size, total:path.length, draft });
   }
-  function navigate(next) {
+  function selectScope(scope) {
+    browseLanguage = scope;
+    const mode = activities.modeFor(scope);
+    if (mode === "programming") {
+      programLanguage = scope;
+      write("homeLanguage", scope);
+    }
+    write("homeMode", mode);
+    updateSidebar();
+  }
+  function navigate(next, requestedScope) {
     if (next !== "practice" && state.status === "running") engine.pause("blur");
     if (next !== "practice") setWide(false);
-    if (page === "practice") browseLanguage = language;
+    if (page === "practice" || next === "practice") selectScope(requestedScope || language);
     page = next;
-    $("language").value = page === "practice" ? language : browseLanguage;
+    const scope = page === "practice" ? language : browseLanguage;
+    const units = unitsFor(scope);
+    const allLessons = pathFor(scope);
+    const programming = activities.modeFor(scope) === "programming";
+    $("language").innerHTML = (page === "history" ? activities.scopes.map(id => ({id,label:langLabel(id)})) : languages)
+      .map(item => '<option value="' + item.id + '">' + escape(item.label) + '</option>').join("");
+    $("language").value = scope;
+    $("language").setAttribute("aria-label", page === "history" ? "训练记录类别" : "编程语言");
+    $("language").closest("label").hidden = !programming && page !== "history";
     $("language").closest(".head-actions").hidden = page === "dashboard";
     for (const name of Object.keys(pageNames)) $(name).hidden = name !== page;
     $("crumb").textContent = pageNames[page];
@@ -479,28 +578,33 @@
       const unit = units.find(unit => unit.lessons.some(item => item.id === lessonId));
       const path = unit ? unit.title + " · 第 " + (unit.lessons.findIndex(item => item.id === lessonId) + 1) + " / " + unit.lessons.length + " 课" :
         (lessonId.startsWith("review~") ? "易错片段复练" : langLabel(language) + " · 关键字专练");
-      const position = TypeDashboard.guidedPath.findIndex(item => item.id === lessonId);
-      $("page-sub").textContent = route === "guided" && position >= 0 ?
-        "跟课练习 · 第 " + (position + 1) + " / " + TypeDashboard.guidedPath.length + " 课 · " + unit.title +
+      const position = allLessons.findIndex(item => item.id === lessonId);
+      $("page-sub").textContent = isArticle(scope) ? langLabel(scope) + " · " + lesson.paragraphCount + " 段 · " +
+        (scope === "zh" ? lesson.characterCount + " 字符" : lesson.wordCount + " 词") : route === "guided" && position >= 0 ?
+        "跟课练习 · 第 " + (position + 1) + " / " + allLessons.length + " 课 · " + unit.title +
         (foundationIds.has(lessonId) ? " · 第 " + round + " / " + requiredRounds + " 轮" : "") : path;
     } else if (page === "dashboard") {
-      $("page-sub").textContent = "选择编程语言，沿学习路线开始，或直接进入想练的章节。";
+      $("page-title").textContent = "练习大厅";
+      $("page-sub").textContent = "初次练习可以从键盘基础开始，各类练习分别保存进度。";
     } else {
-      $("page-sub").textContent = page === "library" ? units.length + " 个单元 · " + allLessons.length + " 门路径课程，另可逐词练习当前语言的关键字。" : "回看每次练习的速度、准确率和易错字符。";
+      $("page-sub").textContent = page === "library" ? langLabel(scope) + " · " + units.length + " 个单元 · " + allLessons.length + " 门课" : "回看每次练习的速度、准确率和易错字符。";
     }
     $("choose").hidden = page !== "practice";
     document.querySelectorAll("[data-page]").forEach(button => {
       if (button.dataset.page === page) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
     });
+    updateSidebar();
     if (page === "library") renderLibrary();
     if (page === "history") renderHistory();
     if (page === "dashboard") renderDashboard();
-    updateSidebar();
     const fromDrawer = document.body.classList.contains("nav-open");
     navMenu(false);
     window.scrollTo(0, 0);
-    if (page === "practice") focusEditor(false);
+    if (page === "practice") {
+      focusEditor(false);
+      followKey(state);
+    }
     if (page === "dashboard") dashboard.focusPrimary();
     else if (fromDrawer && document.activeElement !== field) {
       $("page-title").tabIndex = -1;
@@ -519,9 +623,14 @@
       ' ' + icon("forward") + '</span></button>';
   }
   function renderLibrary() {
+    const units = unitsFor(browseLanguage);
+    const allLessons = pathFor(browseLanguage);
+    const programming = activities.modeFor(browseLanguage) === "programming";
+    if (!programming) collection = "path";
+    $("path-tab").closest(".collection-switch").hidden = !programming;
     const query = $("search").value.trim().toLowerCase();
     const filter = $("unit-filter").value;
-    const wordList = keywords(browseLanguage);
+    const wordList = programming ? keywords(browseLanguage) : [];
     $("path-tab").setAttribute("aria-pressed", String(collection === "path"));
     $("keywords-tab").setAttribute("aria-pressed", String(collection === "keywords"));
     $("path-tab").querySelector("span").textContent = allLessons.length;
@@ -543,11 +652,11 @@
     }
     const mastery = learningProgress(history, browseLanguage);
     let html = "";
-    for (const [index, unit] of units.entries()) {
+    for (const unit of units) {
       if (filter && unit.id !== filter) continue;
       const cards = unit.lessons.flatMap(item => {
         const full = getLesson(browseLanguage, item.id);
-        if (![unit.title,item.title,full.description,full.code,item.id].join(" ").toLowerCase().includes(query)) return [];
+        if (![unit.title,item.title,full.description,full.text || full.code,item.id].join(" ").toLowerCase().includes(query)) return [];
         const number = allLessons.findIndex(other => other.id === item.id) + 1;
         const current = item.id === lessonId && language === browseLanguage;
         const done = mastery.completed.has(item.id);
@@ -559,7 +668,7 @@
           '</span>' : '<span class="course-arrow">' + icon("forward") + '</span>') + '</button>';
       });
       if (!cards.length) continue;
-      html += '<section class="unit-block"><header class="unit-intro"><div class="unit-heading">' + icon(unitIcons[index]) + '<span>' +
+      html += '<section class="unit-block"><header class="unit-intro"><div class="unit-heading">' + icon(unitIcon(unit)) + '<span>' +
         cards.length + ' 课</span></div><h2>' + escape(unit.title) + '</h2><p>' + escape(unit.description) +
         '</p></header><div class="course-grid">' + cards.join("") + '</div></section>';
     }
@@ -604,6 +713,7 @@
     } else action();
   }
   function openLesson(id, lang = language, requestedRoute = null, requestedRound = null) {
+    lang = recordScope({language:lang, lessonId:id});
     const variant = !requestedRoute && !requestedRound && id === lessonId && lang === language ?
       round : roundFor(id, lang, requestedRoute, requestedRound);
     if (id === lessonId && lang === language && variant === round && state.status !== "complete") {
@@ -614,8 +724,8 @@
     } else {
       loadLesson(id, lang, false, requestedRoute, variant);
     }
+    selectScope(lang);
     navigate("practice");
-    write("homeLanguage", lang);
   }
   function accuracyLabel(record) {
     if (record.accuracy === minAccuracy && !qualifies(record)) {
@@ -629,18 +739,20 @@
     const replaced = Number.isSafeInteger(record.replacedErrors) && record.replacedErrors > 0
       ? "，原位替换 " + record.replacedErrors + " 个误输字符" : "";
     const scoreSummary = [
-      [record.wpm, "WPM"], [accuracyLabel(record), "准确率"], [duration(record.elapsedMs), "用时"]
+      [record.cpm ?? record.wpm, record.cpm != null ? "字/分" : "WPM"], [accuracyLabel(record), "准确率"], [duration(record.elapsedMs), "用时"]
     ].map(([value, label]) => "<div><b>" + escape(value) + "</b><span>" + label + "</span></div>").join("");
     const feedback = misses.length ? "易错目标键　" + misses.map(([char,count]) => escape(readable(char)) + " × " + count).join("　") :
       record.errors ? "多输入的结尾字符也会计入错误数。" : "这次练习的每个字符都一次打对了。";
-    const heading = includeTitle ? '<p><strong>' + escape(getLesson(record.language,record.lessonId)?.title || "") + '</strong> · ' +
-      escape(langLabel(record.language)) + '</p>' : "";
+    const scope = recordScope(record);
+    const heading = includeTitle ? '<p><strong>' + escape(getLesson(scope,record.lessonId)?.title || "") + '</strong> · ' +
+      escape(langLabel(scope)) + '</p>' : "";
     return heading + '<div class="results">' + scoreSummary +
       "</div><p>误输 " + record.errors + " 次，退格 " + record.backspaces + " 次" + replaced + "。</p><p>" + feedback + "</p>";
   }
   function continuationFor(record) {
     const base = lesson.originalId || lessonId;
-    const unit = units.find(item => item.lessons.some(course => course.id === base));
+    if (isArticle(language)) return { home:true, label:"返回练习大厅", note:"全文已完成，共 " + lesson.paragraphCount + " 段。按 R 可以重读再练。" };
+    const unit = unitsFor(language).find(item => item.lessons.some(course => course.id === base));
     const mastery = learningProgress(history, language);
     const drill = route === "guided" && foundationIds.has(lessonId);
     if (drill && !mastery.completed.has(lessonId)) {
@@ -653,23 +765,23 @@
     const word = base.startsWith("kw-");
     const sequence = word ? keywords(language) : unit?.lessons || [];
     const index = sequence.findIndex(item => item.id === base);
-    const next = route === "guided" ? TypeDashboard.nextGuided(base, mastery.completed) : sequence[index + 1];
+    const next = route === "guided" ? TypeCatalog.nextGuided(language, base, mastery.completed) : sequence[index + 1];
     const prefix = drill ? "两轮已达标。" : "";
     if (next) return { id:next.id, label:"进入下一课", note:prefix + "下一课 · " + next.title };
-    if (route === "guided") return { label:"返回学习首页", note:prefix + "这门语言的跟课路线已完成。" };
+    if (route === "guided") return { label:"返回练习大厅", note:prefix + langLabel(language) + "的跟课路线已完成。" };
     return { unit:unit?.id || "", word, label:"返回课程目录", note:word ? "已练到当前语言的最后一个词条。" : "已练到本章最后一课。" };
   }
   function showCompletion(record) {
     const next = continuationFor(record);
-    const remedial = reviewId(record);
+    const remedial = isArticle(language) ? null : reviewId(record);
     const go = (id, variant) => { openLesson(id, language, route, variant); focusEditor(); };
     completion.show({
       title:lesson.title, scoreHtml:reportHtml(record, false), hasNext:Boolean(next.id),
-      note:(pendingEnglish ? "中文已输入完毕，下次写代码前请切回英文半角。" : "") + next.note,
+      note:(pendingEnglish && !isArticle(language) ? "中文已输入完毕，下次写代码前请切回英文半角。" : "") + next.note,
       nextLabel:next.label,
       next:() => {
         if (next.id) { go(next.id, next.variant); return; }
-        if (route === "guided") { navigate("dashboard"); return; }
+        if (next.home || route === "guided") { navigate("dashboard"); return; }
         setFilter(next.unit);
         if (next.word) switchCollection("keywords");
         $("search").focus({ preventScroll:true });
@@ -683,9 +795,10 @@
   function complete(result) {
     clearDraft(lessonId, language, round);
     const materialVersion = lesson.legacyText || lessonId.endsWith("~v2") ? 2 : 1;
-    lastResult = practiceStore.saveResult({ ...result, language, lessonId, round, route, materialVersion });
+    if (language === "zh") result = { ...result, cpm:Math.round(lesson.characterCount * 60000 / Math.max(1000, result.elapsedMs)) };
+    lastResult = stores.forScope(language).saveResult({ ...result, language, lessonId, round, route, materialVersion });
     history.push(lastResult);
-    pendingEnglish = inputLanguage(state) === "en";
+    pendingEnglish = language === "zh" || inputLanguage(state) === "en";
     write("returnEnglish", pendingEnglish);
     updateSidebar();
     showCompletion(lastResult);
@@ -694,14 +807,15 @@
   const historyTime = new Intl.DateTimeFormat("zh-CN", { hour:"2-digit", minute:"2-digit", hour12:false });
   function renderHistory() {
     const language = browseLanguage;
-    const items = history.filter(item => item.language === language).sort((a,b) => String(b.finishedAt).localeCompare(String(a.finishedAt)));
-    const highest = items.reduce((best,item) => Math.max(best,item.wpm),0);
+    const items = history.filter(item => recordScope(item) === language).sort((a,b) => String(b.finishedAt).localeCompare(String(a.finishedAt)));
+    const highest = items.reduce((best,item) => Math.max(best,item.cpm ?? item.wpm),0);
+    const speedUnit = language === "zh" ? "字/分" : "WPM";
     const sumTime = items.reduce((sum,item) => sum + item.elapsedMs,0);
     let html = "";
     if (!items.length) {
       html = '<div class="empty history-empty">' + icon("bars") + '<h2>还没有 ' + escape(langLabel(language)) + ' 训练记录</h2><p>完成一课后，回来查看速度和准确率，或重练刚才容易打错的片段。</p><button class="primary" id="first-practice">开始练习</button></div>';
     } else {
-      html = '<div class="summary-grid">' + [["完成练习",items.length,"次"],["累计用时",duration(sumTime),""],["最快速度",highest,"WPM"]].map(([name,value,unit]) =>
+      html = '<div class="summary-grid">' + [["完成练习",items.length,"次"],["累计用时",duration(sumTime),""],["最快速度",highest,speedUnit]].map(([name,value,unit]) =>
         '<div class="summary-card"><span>' + name + '</span><b>' + value + ' <small>' + unit + '</small></b></div>').join("") + '</div>';
       let previousDay = "";
       for (const item of items) {
@@ -715,15 +829,12 @@
         html += '<button class="history-row" data-record="' + history.indexOf(item) + '"><time>' + time + '</time><span class="record-name"><b>' +
           escape(getLesson(language,item.lessonId)?.title || item.lessonId) + '</b><small>' + langLabel(language) +
           (foundationIds.has(item.lessonId) ? ' · 第 ' + (item.round === 2 ? 2 : 1) + ' 轮' : '') + ' · ' + duration(item.elapsedMs) +
-          '</small></span><span class="record-score">' + item.wpm + ' WPM<small>准确率 ' + accuracyLabel(item) + '</small></span>' + icon("forward") + '</button>';
+          '</small></span><span class="record-score">' + (item.cpm ?? item.wpm) + ' ' + speedUnit + '<small>准确率 ' + accuracyLabel(item) + '</small></span>' + icon("forward") + '</button>';
       }
     }
     $("history-content").innerHTML = html;
     drawIcons($("history-content"));
   }
-  $("language").innerHTML = languages.map(lang => '<option value="' + lang.id + '">' + lang.label + '</option>').join("");
-  $("unit-filter").innerHTML = '<option value="">全部单元</option>' + units.map(unit => '<option value="' + unit.id + '">' + escape(unit.title) + '</option>').join("");
-  $("unit-nav").innerHTML = units.map((unit,i) => '<button class="unit-link" data-unit="' + unit.id + '">' + icon(unitIcons[i]) + escape(unit.title) + '<small>' + unit.lessons.length + ' 课</small></button>').join("");
   document.querySelectorAll("[data-page]").forEach(button => button.onclick = () => {
     if (button.dataset.page === "library") { setFilter(); return; }
     navigate(button.dataset.page);
@@ -731,6 +842,7 @@
   });
   $("unit-nav").onclick = e => { const button = e.target.closest("[data-unit]"); if (button) setFilter(button.dataset.unit); };
   $("choose").onclick = () => setFilter();
+  $("workspace-home").onclick = () => navigate("dashboard");
   function switchCollection(name) {
     collection = name;
     $("search").value = "";
@@ -752,14 +864,14 @@
   };
   $("history-content").onclick = e => {
     if (e.target.id === "first-practice") {
-      openLesson(getLesson(browseLanguage, lessonId) ? lessonId : allLessons[0].id, browseLanguage);
+      openLesson(browseLanguage === language ? lessonId : pathFor(browseLanguage)[0].id, browseLanguage, "guided");
       focusEditor();
       return;
     }
     const button = e.target.closest("[data-record]");
     if (!button) return;
     const record = history[Number(button.dataset.record)];
-    const remedial = reviewId(record);
+    const remedial = isArticle(record.language) ? null : reviewId(record);
     const actions = [{ label:"完成" },{ label:"重练本课", primary:!remedial, action:() => {
       openLesson(record.lessonId,record.language,record.route || "unit",record.round || 1);
     } }];
@@ -769,12 +881,11 @@
   $("language").onchange = () => {
     const next = $("language").value;
     if (page === "practice" && !getLesson(next, lessonId)) {
-      navigate("library");
-      browseLanguage = next;
-      $("language").value = next;
+      selectScope(next);
+      navigate("library", next);
       switchCollection(lessonId.startsWith("kw-") ? "keywords" : "path");
     } else if (page === "practice") openLesson(lessonId, next, route);
-    else { browseLanguage = next; navigate(page); }
+    else { selectScope(next); navigate(page); }
   };
   $("menu").onclick = () => navMenu(true);
   $("scrim").onclick = $("close-menu").onclick = () => navMenu(false, true);
@@ -796,7 +907,21 @@
     engine.setCorrectionMode($("correction-mode").value);
     write("correctionMode", state.correctionMode);
   };
-  $("editor-scroll").addEventListener("click", () => focusEditor());
+  function isPracticeBackground(event) {
+    return page === "practice" && state.status !== "complete" && event.button === 0 &&
+      !document.body.classList.contains("nav-open") && !document.querySelector("dialog[open]") &&
+      !event.composedPath().some(node => node instanceof Element &&
+        node.matches("button,a,input,select,textarea,label,summary,details,nav,#sidebar,[contenteditable=true],[role=button]"));
+  }
+  // A mouse click outside the textarea normally blurs it before click arrives.
+  // Keep native IME ownership through that pointer sequence.
+  document.addEventListener("pointerdown", e => {
+    if (isPracticeBackground(e) && composing && document.activeElement === field) e.preventDefault();
+  });
+  document.addEventListener("click", e => {
+    if ((isPracticeBackground(e) && !window.getSelection()?.toString()) ||
+        (e.target === field && page === "practice" && state.status === "paused")) focusEditor();
+  });
   $("pause").addEventListener("mousedown", e => e.preventDefault());
   $("pause").onclick = () => { if (state.status === "paused") focusEditor(); else engine.pause(); };
   function setWide(wide) {
@@ -817,13 +942,13 @@
   $("help").onclick = () => {
     const restore = () => { if (page === "practice") focusEditor(false); };
     const instructions = [
-      "<p><strong>照着虚字跟打。</strong> 光标标出下一个字符。打对后，它会以当前主题的语法颜色显现。光标处的 · 表示空格，↵ 表示回车换行，⇥ 表示 Tab。</p>",
+      "<p><strong>从光标处跟打。</strong> 点击练习页面的空白处也可以接着输入。· 表示空格，↵ 表示回车，⇥ 表示 Tab。</p>",
       "<p><strong>选择纠错方式。</strong> 在「退格纠错」中，按 Backspace 删完误输字符，再打原处的虚字。「原位重试」允许直接重按正确的键。两种方式都记录误触次数。</p>",
       "<p><strong>跟随指法和缩进。</strong> 下方键盘与对应手指同时亮起。大写字母和上档符号用另一只手配合 Shift。行首按 Tab 可以输入最多四个待练空格。Shift + Tab 可以移出输入框。</p>",
       "<p><strong>练习中文注释。</strong> 切换系统输入法后，组词内容显示在光标附近，确认候选词才计入进度。</p>",
       "<p><strong>回到英文代码。</strong> 汉字确认后，编辑器和键盘上方会提示切回英文半角。经过空格、缩进和换行，提示会保留到正确输入第一个英文字符或符号。</p>",
       "<p><strong>连着练。</strong> 看键盘上方的原文片段，亮起的手指和键位就在同一处。课末按 Enter 进入下一课，R 重练，F 复练易错片段，Esc 回首页。「练完本课」也可以设置自动下一课或循环，倒计时中按空格即可停留。</p>",
-      "<p><strong>查看成绩。</strong> 每 5 个保留在代码中的正确字符折算为 1 个标准词。准确率按全部输入统计。离开输入框会暂停计时。</p>",
+      "<p><strong>文章跟打。</strong> 自动折行时直接接着打，段末按 Enter。中文文章按每分钟正确输入的字符数计速，包含标点，段间回车不计入字符数。英文与代码按每 5 个正确字符折算 1 个标准词。离开输入框会暂停计时。</p>",
       "<p>编辑器顶栏可切换配色。主题偏好和学习进度保存在本机，桌面版与浏览器版各自保存。</p>"
     ].join("");
     dialog("练习说明", instructions, [{ label:"知道了", primary:true, action:restore }], restore);
@@ -864,14 +989,14 @@
     }
     if (e.key === "typecraft.afterLesson" || e.key === null) completion.setPolicy(read("afterLesson", "ask"));
     if (e.key === "typecraft.keyboardHands" || e.key === null) showHands(read("keyboardHands", true) !== false);
-    if (page === "dashboard" && e.key?.startsWith(practiceStore.draftsPrefix)) renderDashboard();
+    if (page === "dashboard" && stores.all.some(store => e.key?.startsWith(store.draftsPrefix))) renderDashboard();
     if (e.key === "typecraft.display" || e.key === null) applyDisplayOptions(read("display", {}));
     if (e.key === "typecraft.editorTheme" || e.key === null) applyTheme(read("editorTheme", "vscode"));
     if (e.key === "typecraft.correctionMode" || e.key === null) {
       engine.setCorrectionMode(read("correctionMode", "backspace") === "retry" ? "retry" : "backspace");
       $("correction-mode").value = state.correctionMode;
     }
-    if (!e.key?.startsWith(practiceStore.recordsPrefix)) return;
+    if (!stores.all.some(store => e.key?.startsWith(store.recordsPrefix))) return;
     readRecords();
     updateSidebar();
     if (page === "library") renderLibrary();

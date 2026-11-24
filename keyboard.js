@@ -75,7 +75,8 @@
     const match = lookup(char);
     if (!match) return { key: char ? "中文输入法" : "", finger: "", hand: "", shift: false };
     const { definition, shift } = match;
-    return { key: definition.label, hand: hands[definition.side], finger: digitNames[definition.digit], shift };
+    return { key: definition.label, hand: hands[definition.side], finger: digitNames[definition.digit], shift,
+      code:definition.code, modifier:shift ? (definition.side === 0 ? "ShiftRight" : "ShiftLeft") : null };
   }
 
   const svgNS = "http://www.w3.org/2000/svg";
@@ -402,5 +403,8 @@
       (reach ? reach : "按 ") + (shift ? char : definition.label) + modifier);
   }
 
-  window.TypeKeyboard = { mount, update, describe, setHandsVisible };
+  function layout() {
+    return rows.map(row => row.map(({ code, label, shortLabel, units }) => ({ code, label, shortLabel, units })));
+  }
+  window.TypeKeyboard = { mount, update, describe, layout, setHandsVisible };
 })();
