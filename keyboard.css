@@ -1,10 +1,11 @@
 .tk-training {
-  --tk-accent: var(--accent, #65dfc5);
-  --tk-muted: #a5b4c5;
+  --tk-accent: var(--accent, #86e4ca);
+  --tk-muted: #a7b7c1;
   display: grid;
-  grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2.68fr) minmax(0, 1fr);
   align-items: center;
-  gap: clamp(12px, 2vw, 30px);
+  column-gap: clamp(14px, 2.4%, 36px);
+  row-gap: 12px;
   container-type: inline-size;
   color-scheme: dark;
   user-select: none;
@@ -12,16 +13,16 @@
 }
 
 .tk-keyboard {
-  --tk-gap: clamp(3px, 0.5cqi, 5px);
+  --tk-gap: clamp(3px, .58cqi, 6px);
   display: grid;
   gap: var(--tk-gap);
   min-width: 0;
   container-type: inline-size;
-  padding: clamp(6px, .7cqi, 10px);
-  border: 1px solid #344357;
-  border-radius: 10px;
-  background: #101a29;
-  box-shadow: inset 0 1px 3px #070c164a, 0 1px #ffffff08;
+  padding: clamp(6px, .82cqi, 11px);
+  border: 1px solid #31414a;
+  border-radius: 12px;
+  background: #111b22;
+  box-shadow: inset 0 1px #c8e4f209;
 }
 
 .tk-row {
@@ -36,68 +37,83 @@
   display: grid;
   place-items: center;
   position: relative;
-  height: clamp(24px, 5.45cqi, 39px);
+  height: clamp(25px, 5.4cqi, 40px);
   min-width: 0;
   overflow: hidden;
-  border: 1px solid #415268;
-  border-bottom-color: #172334;
+  border: 1px solid #3b4952;
+  border-bottom-color: #202c34;
   border-radius: 5px;
-  background: linear-gradient(165deg, #344559, #283647 90%);
-  box-shadow: inset 0 1px #ffffff0c, inset 0 -2px #1e2b3a, 0 1px 1px #070c1780;
-  color: #e0e8ee;
-  font: 500 clamp(10px, 2.3cqi, 14px)/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  background: #29353e;
+  box-shadow: inset 0 1px #d4e6f007, inset 0 -2px #243039, 0 1px 1px #080e1366;
+  color: #e1e9ed;
+  font: 500 clamp(10px, 2.3cqi, 14px)/1 var(--mono, monospace);
   text-align: center;
-  transition: transform 90ms cubic-bezier(.2, 0, .2, 1), box-shadow 90ms ease-out;
+  transition: transform 85ms ease-out, box-shadow 85ms ease-out;
 }
 
 .tk-legend { padding-bottom: 1px; }
+
 .tk-wide-label {
-  font-size: clamp(8px, 1.85cqi, 12px);
-  background: linear-gradient(165deg, #28384c, #233143);
-  color: #c3d0df;
+  border-color: #34434d;
+  border-bottom-color: #202c34;
+  background: #222e37;
+  color: #b9c6cf;
+  font-size: clamp(8px, 1.75cqi, 11.5px);
 }
-.tk-pair .tk-legend { transform: translate(-0.22em, 0.12em); }
+
+.tk-pair .tk-legend { transform: translate(-.17em, .14em); }
 .tk-alternate {
   position: absolute;
-  top: 2px;
-  right: 3px;
-  font-size: 0.72em;
-  opacity: 0.72;
+  top: 3px;
+  right: 4px;
+  color: #aab9c4;
+  font-size: .73em;
 }
 
-.tk-pair.is-shifted .tk-legend { opacity: 0.58; }
-.tk-pair.is-shifted .tk-alternate { opacity: 1; }
+.tk-pair.is-shifted .tk-legend { opacity: .56; }
+.tk-pair.is-shifted .tk-alternate {
+  color: inherit;
+  font-size: .9em;
+  font-weight: 650;
+}
 
-.tk-home-key::before {
+/* The raised bars on F/J also serve as a tactile landmark when another key is lit. */
+.tk-home-key::before,
+.tk-key.is-home-origin::before {
   position: absolute;
   content: "";
-  left: calc(50% - 3px);
+  left: calc(50% - 3.5px);
   bottom: 3px;
-  width: 6px;
-  height: 1px;
-  border-radius: 1px;
-  background: currentColor;
-  opacity: 0.65;
+  width: 7px;
+  height: 1.5px;
+  border-radius: 2px;
+  background: #a6b6be;
 }
+
+.tk-key.is-home-origin::before { background: var(--tk-accent); }
+.tk-key.is-target::before { background: #295c50; }
 
 .tk-key.is-target {
-  border-color: #b0f3e2;
-  background: var(--tk-accent) linear-gradient(145deg, #a5eedb, #76d9c1);
-  color: #102e2b;
-  box-shadow: inset 0 1px #d7fff380, inset 0 -2px #57a994, 0 1px 2px #0a151f;
-  font-weight: 750;
+  border-color: #b2f0db;
+  border-bottom-color: #488f7d;
+  background: var(--tk-accent);
+  color: #123a32;
+  box-shadow: inset 0 1px #e5fff375, inset 0 -2px #143d331a, 0 1px 2px #06100f90;
+  font-weight: 700;
 }
 
+.tk-key.is-target .tk-alternate { color: inherit; }
 .tk-key.is-modifier {
-  border-color: var(--tk-accent);
-  background: #224248;
-  color: var(--tk-accent);
+  border-color: #7cae9f;
+  background: #273c39;
+  color: #b7e6d7;
+  box-shadow: inset 0 -2px #152b27;
 }
 
 .tk-key.is-down {
-  transform: translateY(2px);
-  border-color: #91c3c0;
-  box-shadow: inset 0 2px 3px #0a142877;
+  transform: translateY(1.5px);
+  border-color: #93adae;
+  box-shadow: inset 0 1px 3px #06101664;
   transition-duration: 0s;
 }
 
@@ -105,43 +121,49 @@
   display: grid;
   align-content: center;
   justify-items: stretch;
-  gap: 8px;
-  width: 100%;
-  min-width: 0;
-  max-width: 276px;
+  gap: 7px;
   justify-self: center;
+  width: 100%;
+  max-width: 263px;
+  min-width: 0;
 }
 
 .tk-drawing {
   display: block;
   width: 100%;
   height: auto;
-  overflow: visible;
 }
 
-.tk-palm { fill: #263345; }
-.tk-hand-outline, .tk-wrist, .tk-crease, .tk-knuckle {
+.tk-palm { fill: #202e36; }
+
+.tk-hand-outline,
+.tk-wrist,
+.tk-nail,
+.tk-crease,
+.tk-tendons {
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
 
-.tk-hand-outline { stroke: #93a2b2; stroke-width: 1.25px; }
-.tk-wrist { stroke: #728498; stroke-width: 1px; }
-.tk-crease { stroke: #65778a; stroke-width: .85px; }
-.tk-knuckle { stroke: #576a7d; stroke-width: .85px; }
-.tk-digit {
-  fill: transparent;
-  transition: fill 70ms ease-out;
-}
+.tk-hand-outline { stroke: #92a6ae; stroke-width: 1.25; }
+.tk-wrist { stroke: #667e87; stroke-width: .95; }
+.tk-tendons { stroke: #40545d; stroke-width: .85; }
+.tk-crease { stroke: #6b8088; stroke-width: .75; }
+.tk-nail { fill: #2c3e46; stroke: #768b93; stroke-width: .8; }
+.tk-digit { fill: transparent; transition: fill 85ms ease-out; }
+
 .tk-drawing .is-target .tk-digit {
-  fill: var(--tk-accent);
+  fill: color-mix(in srgb, var(--tk-accent) 65%, #273c38);
   transition-duration: 0s;
 }
-.tk-drawing .is-target .tk-crease { stroke: #368b79; }
-.tk-drawing .is-modifier .tk-digit { fill: #387469; transition-duration: 0s; }
-.tk-drawing .is-modifier .tk-crease { stroke: var(--tk-accent); }
+
+.tk-drawing .is-target .tk-nail { fill: var(--tk-accent); stroke: #bdeddc; }
+.tk-drawing .is-target .tk-crease { stroke: #356b5d; }
+.tk-drawing .is-modifier .tk-digit { fill: #355b51; transition-duration: 0s; }
+.tk-drawing .is-modifier .tk-nail { fill: #6a9887; stroke: #a3d7c3; }
+.tk-drawing .is-modifier .tk-crease { stroke: #91b4a5; }
 
 .tk-callout {
   display: none;
@@ -151,26 +173,46 @@
 .tk-callout.is-target,
 .tk-callout.is-modifier { display: block; }
 .tk-callout path { fill: none; stroke: currentColor; stroke-width: 1; }
-.tk-callout rect { fill: #25433f; stroke: currentColor; stroke-width: .65; }
+.tk-callout rect { fill: var(--tk-accent); }
+.tk-callout.is-modifier rect { fill: #293e39; stroke: #8cb8a7; stroke-width: 1; }
 .tk-callout text {
-  fill: currentColor;
-  font: 600 9px/1 "Cascadia Mono", Consolas, monospace;
+  fill: #142e27;
+  font: 650 10px/1 var(--mono, monospace);
   text-anchor: middle;
 }
+.tk-callout.is-modifier text { fill: #ccebdd; }
 
 .tk-hand-labels {
   display: grid;
   grid-template-columns: 1fr 1fr;
   color: var(--tk-muted);
-  font: 500 12px/1.4 var(--ui, system-ui), sans-serif;
   text-align: center;
 }
 
-.tk-hand-labels .is-target, .tk-hand-labels .is-modifier { color: var(--tk-accent); }
+.tk-caption {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+}
 
-@container (max-width: 530px) {
+.tk-hand-name {
+  font: 500 12px/1.35 var(--ui, sans-serif);
+  white-space: nowrap;
+}
+.tk-home-route {
+  color: #8b9da5;
+  font: 450 11px/1.4 var(--mono, monospace);
+  white-space: pre;
+}
+.tk-hand-name.is-target { color: var(--tk-accent); }
+.tk-hand-name.is-modifier { color: #bdd7cc; }
+.tk-home-route.is-target, .tk-home-route.is-modifier { color: #c0cfcf; }
+
+@container (max-width: 620px) {
   .tk-keyboard, .tk-hands { grid-column: 1 / -1; }
-  .tk-hands { width: 165px; gap: 4px; }
+  .tk-hands { width: 180px; gap: 3px; }
+  .tk-training .tk-caption { gap: 1px; }
 }
 
 @container (max-width: 390px) {
@@ -187,8 +229,40 @@
   .tk-training { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 
+@media (forced-colors: active) {
+  .tk-training {
+    forced-color-adjust: none;
+    --tk-accent: Highlight;
+    --tk-muted: CanvasText;
+  }
+  .tk-keyboard, .tk-key {
+    border-color: GrayText;
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+  }
+  .tk-alternate, .tk-home-route, .tk-hand-name.is-modifier,
+  .tk-home-route.is-target, .tk-home-route.is-modifier { color: CanvasText; }
+  .tk-hand-name.is-target { color: CanvasText; text-decoration: underline; text-decoration-color: Highlight; }
+  .tk-home-key::before { background: GrayText; }
+  .tk-key.is-target { background: Highlight; color: HighlightText; border-color: Highlight; }
+  .tk-key.is-target::before { background: HighlightText; }
+  .tk-key.is-modifier { color: CanvasText; background: Canvas; outline: 2px dashed Highlight; outline-offset: -2px; }
+  .tk-key.is-down { border-color: CanvasText; outline: 1px solid CanvasText; }
+  .tk-palm, .tk-nail { fill: Canvas; }
+  .tk-hand-outline, .tk-nail, .tk-wrist { stroke: CanvasText; }
+  .tk-tendons, .tk-crease { stroke: GrayText; }
+  .tk-drawing .is-target .tk-digit, .tk-drawing .is-target .tk-nail { fill: Highlight; }
+  .tk-drawing .is-target .tk-crease, .tk-drawing .is-target .tk-nail { stroke: HighlightText; }
+  .tk-drawing .is-modifier .tk-digit { fill: Canvas; stroke: Highlight; }
+  .tk-drawing .is-modifier .tk-nail { fill: Canvas; stroke: Highlight; }
+  .tk-drawing .is-modifier .tk-crease { stroke: CanvasText; }
+  .tk-callout text { fill: HighlightText; }
+  .tk-callout.is-modifier rect { fill: Canvas; stroke: Highlight; }
+  .tk-callout.is-modifier text { fill: CanvasText; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .tk-key,
-  .tk-digit { transition: none; }
+  .tk-key, .tk-digit { transition: none; }
   .tk-key.is-down { transform: none; }
 }

@@ -16,7 +16,7 @@
     graduation: "m2 9 10-5 10 5-10 5z M6 12v5q6 5 12 0v-5 M21 10v6",
     help: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M9 9a3 3 0 0 1 6 0c0 3-3 2-3 5 M12 17h.01",
     code: "m7 7-5 5 5 5m10-10 5 5-5 5m-4-14-2 18",
-    "chevron-down": "m6 9 6 6 6-6",
+    "chevron-down": "m6 9 6 6 6-6", forward: "M4 12h15m-6-6 6 6-6 6",
     palette: "M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.5-3.2 1.7 1.7 0 0 1 1.3-2.8H18a3 3 0 0 0 3-3 9 9 0 0 0-9-9z M7.5 10h.1m3.2-3.6h.1m4.4.7h.1m2.5 3.1h.1",
     gauge: "M3 18a10 10 0 1 1 18 0z M12 14l4-6 M5.5 12l1.5.5m.5-6 1 1.5m4-3v2m5.5 5.5 1.5-.5",
     crosshair: "M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M12 2v4m0 12v4M2 12h4m12 0h4 M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
@@ -184,6 +184,21 @@
     const text = String(value);
     if (element.textContent !== text) element.textContent = text;
   }
+  function showTeachingNote(note) {
+    const fragment = document.createDocumentFragment();
+    // Keep identifiers, key names and operators recognizable next to Chinese prose.
+    const codeTerms = /[A-Za-z_][A-Za-z0-9_]*(?:(?:::|\.)[A-Za-z_][A-Za-z0-9_]*)*(?:\+\+|\[\]|\(\))?|\d+(?:\.\d+)?|=>|->|<<|>>|[+*/%=<>!&|-]=|\+\+|--|&&|\|\||[+*=<>]/g;
+    let end = 0;
+    for (const match of note.matchAll(codeTerms)) {
+      fragment.append(note.slice(end, match.index));
+      const code = document.createElement("code");
+      code.textContent = match[0];
+      fragment.append(code);
+      end = match.index + match[0].length;
+    }
+    fragment.append(note.slice(end));
+    $("step-body").replaceChildren(fragment);
+  }
   const sequenceKeys = Array.from({length: 7}, () => document.createElement("kbd"));
   $("sequence").replaceChildren(...sequenceKeys);
   function followKey(s) {
@@ -268,7 +283,7 @@
       $("step-label").textContent = "步骤 " + (stepIndex + 1) + " / " + lesson.steps.length;
       $("lesson-title").textContent = step.title;
       $("lesson-no").textContent = "第 " + step.from + (step.to === step.from ? "" : "–" + step.to) + " 行";
-      $("step-body").textContent = step.body;
+      showTeachingNote(step.body);
       Array.from($("guide-steps").children).forEach((segment, i) => {
         segment.classList.toggle("done", i < stepIndex || s.status === "complete");
         segment.classList.toggle("current", i === stepIndex && s.status !== "complete");
@@ -320,10 +335,28 @@
     }
     editorView.locate(true);
   }
-  function navMenu(open) {
+  function navMenu(open, restoreFocus = false) {
+    const sidebar = $("sidebar");
+    const compact = $("menu").offsetWidth > 0;
+    open = open && compact;
     document.body.classList.toggle("nav-open", open);
     $("scrim").hidden = !open;
+    $("scrim").tabIndex = -1;
+    document.querySelector(".shell").inert = open;
+    sidebar.inert = compact && !open;
     $("menu").setAttribute("aria-expanded", String(open));
+    $("menu").setAttribute("aria-controls", "sidebar");
+    if (open) {
+      sidebar.setAttribute("role", "dialog");
+      sidebar.setAttribute("aria-modal", "true");
+      sidebar.setAttribute("aria-label", "课程导航");
+      (sidebar.querySelector('[aria-current="page"]') || $("close-menu")).focus();
+    } else {
+      sidebar.removeAttribute("aria-modal");
+      sidebar.removeAttribute("role");
+      sidebar.removeAttribute("aria-label");
+      if (restoreFocus && compact) $("menu").focus({ preventScroll:true });
+    }
   }
   function updateSidebar() {
     const selected = page === "practice" ? language : browseLanguage;
@@ -349,7 +382,7 @@
       const unit = units.find(unit => unit.lessons.some(item => item.id === lessonId));
       const path = unit ? unit.title + " · 第 " + (unit.lessons.findIndex(item => item.id === lessonId) + 1) + " / " + unit.lessons.length + " 课" :
         (lessonId.startsWith("review~") ? "易错片段复练" : langLabel(language) + " · 关键字专练");
-      $("page-sub").textContent = path + "　·　照着光标处的虚字输入";
+      $("page-sub").textContent = path;
     } else {
       $("page-sub").textContent = page === "library" ? units.length + " 个单元 · " + allLessons.length + " 门路径课程，另可逐词练习当前语言的关键字。" : "回看每次练习的速度、准确率和易错字符。";
     }
@@ -361,9 +394,23 @@
     if (page === "library") renderLibrary();
     if (page === "history") renderHistory();
     updateSidebar();
+    const fromDrawer = document.body.classList.contains("nav-open");
     navMenu(false);
     window.scrollTo(0, 0);
     if (page === "practice") focusEditor(false);
+    if (fromDrawer && document.activeElement !== field) {
+      $("page-title").tabIndex = -1;
+      $("page-title").focus({ preventScroll:true });
+    }
+  }
+  function resumeLessonRow() {
+    if (browseLanguage !== language || !state.attempts || state.status === "complete") return "";
+    const lineNumber = state.text.slice(0, state.index).split("\n").length;
+    const excerpt = state.text.split("\n")[lineNumber - 1].trim() || "↵";
+    return '<button class="resume-lesson" data-lesson="' + escape(lessonId) + '"><span class="resume-icon">' + icon("play") +
+      '</span><span class="resume-name"><small>继续上次练习</small><strong>' + escape(lesson.title) +
+      '</strong></span><code>' + escape(excerpt) + '</code><span class="resume-position">第 ' + lineNumber +
+      ' 行 ' + icon("forward") + '</span></button>';
   }
   function renderLibrary() {
     const query = $("search").value.trim().toLowerCase();
@@ -381,7 +428,8 @@
       const html = matches.map(item => '<button class="word-card" data-lesson="' + escape(item.id) + '"><span><b>' +
         escape(item.title) + '</b>' + (finished(item.id,browseLanguage) ? icon("check") : "") + '</span><small>' +
         escape(item.category || "关键字") + '</small></button>').join("");
-      $("course-list").innerHTML = '<div class="word-count">' + langLabel(browseLanguage) + ' · ' + matches.length + ' 个匹配词条 · 已完成 ' + done + ' 个</div>' +
+      $("course-list").innerHTML = (!query && lessonId.startsWith("kw-") ? resumeLessonRow() : "") +
+        '<div class="word-count">' + langLabel(browseLanguage) + ' · ' + matches.length + ' 个词条 · 已完成 ' + done + ' 个</div>' +
         (html ? '<div class="word-grid">' + html + '</div>' : '<div class="empty"><h2>没有匹配的词条</h2><p>可以搜索拼写、中文含义或切换编程语言。</p></div>');
       drawIcons($("course-list"));
       updateSidebar();
@@ -394,12 +442,21 @@
         const full = getLesson(browseLanguage, item.id);
         if (![unit.title,item.title,full.description,full.code,item.id].join(" ").toLowerCase().includes(query)) return [];
         const number = allLessons.findIndex(other => other.id === item.id) + 1;
-        return '<button class="unit-card" data-lesson="' + item.id + '"><span class="card-heading"><span class="ordinal">' + String(number).padStart(2,"0") + '</span><strong>' + escape(item.title) + '</strong>' + (finished(item.id, browseLanguage) ? '<i class="done" data-icon="check" title="已完成"></i>' : "") + '</span><p>' + escape(full.description) + '</p></button>';
+        const current = item.id === lessonId && language === browseLanguage;
+        const done = finished(item.id, browseLanguage);
+        const status = done ? "已完成" : current ? "当前课程" : "";
+        return '<button class="unit-card" data-lesson="' + item.id + '"' + (current ? ' aria-current="true"' : '') + '><span class="ordinal">' +
+          String(number).padStart(2,"0") + '</span><span class="course-copy"><strong>' + escape(item.title) + '</strong><small>' +
+          escape(full.description) + '</small></span>' + (status ? '<span class="course-status">' + (done ? icon("check") : "") + status +
+          '</span>' : '<span class="course-arrow">' + icon("forward") + '</span>') + '</button>';
       });
       if (!cards.length) continue;
-      html += '<section class="unit-block"><div class="unit-heading">' + icon(unitIcons[index]) + '<h2>' + escape(unit.title) + '</h2><span>' + cards.length + ' 课</span></div><p>' + escape(unit.description) + '</p><div class="course-grid">' + cards.join("") + '</div></section>';
+      html += '<section class="unit-block"><header class="unit-intro"><div class="unit-heading">' + icon(unitIcons[index]) + '<span>' +
+        cards.length + ' 课</span></div><h2>' + escape(unit.title) + '</h2><p>' + escape(unit.description) +
+        '</p></header><div class="course-grid">' + cards.join("") + '</div></section>';
     }
-    $("course-list").innerHTML = html || '<div class="empty">' + icon("search") + '<h2>没有匹配的课程</h2><p>试试“循环”“字符串”或“冒泡”。</p><button class="secondary" id="clear-search">清除筛选</button></div>';
+    $("course-list").innerHTML = (!query && !filter ? resumeLessonRow() : "") +
+      (html || '<div class="empty">' + icon("search") + '<h2>没有匹配的课程</h2><p>试试“循环”“字符串”或“冒泡”。</p><button class="secondary" id="clear-search">清除筛选</button></div>');
     drawIcons($("course-list"));
     updateSidebar();
   }
@@ -475,15 +532,32 @@
     if (remedial) actions.push({ label:"复练易错片段", primary:true, action:() => openLesson(remedial, language) });
     dialog("练习完成", reportHtml(record), actions);
   }
+  const historyDay = new Intl.DateTimeFormat("zh-CN", { year:"numeric", month:"long", day:"numeric" });
+  const historyTime = new Intl.DateTimeFormat("zh-CN", { hour:"2-digit", minute:"2-digit", hour12:false });
   function renderHistory() {
     const language = browseLanguage;
     const items = history.filter(item => item.language === language).sort((a,b) => String(b.finishedAt).localeCompare(String(a.finishedAt)));
     const highest = items.reduce((best,item) => Math.max(best,item.wpm),0);
     const sumTime = items.reduce((sum,item) => sum + item.elapsedMs,0);
-    let html = '<div class="summary-grid">' + [["完成练习",items.length + " 次"],["累计用时",duration(sumTime)],["最快速度",highest + " WPM"]].map(([name,value]) => '<div class="summary-card">' + name + '<b>' + value + '</b></div>').join("") + '</div>';
-    if (!items.length) html += '<div class="empty">' + icon("bars") + '<h2>还没有 ' + escape(langLabel(language)) + ' 训练记录</h2><p>完成一课后，这里会保存速度、准确率、退格次数和易错字符。</p><button class="primary" id="first-practice">开始练习</button></div>';
-    else {
-      html += '<h2 class="history-head">已完成练习</h2>' + items.map(item => '<button class="history-row" data-record="' + history.indexOf(item) + '"><span><b>' + escape(getLesson(language,item.lessonId)?.title || item.lessonId) + '</b><small>' + escape(new Date(item.finishedAt).toLocaleString("zh-CN")) + ' · ' + langLabel(language) + '</small></span><span class="record-score">' + item.wpm + ' WPM<small>准确率 ' + item.accuracy + '%</small></span></button>').join("");
+    let html = "";
+    if (!items.length) {
+      html = '<div class="empty history-empty">' + icon("bars") + '<h2>还没有 ' + escape(langLabel(language)) + ' 训练记录</h2><p>完成一课后，回来查看速度和准确率，或重练刚才容易打错的片段。</p><button class="primary" id="first-practice">开始练习</button></div>';
+    } else {
+      html = '<div class="summary-grid">' + [["完成练习",items.length,"次"],["累计用时",duration(sumTime),""],["最快速度",highest,"WPM"]].map(([name,value,unit]) =>
+        '<div class="summary-card"><span>' + name + '</span><b>' + value + ' <small>' + unit + '</small></b></div>').join("") + '</div>';
+      let previousDay = "";
+      for (const item of items) {
+        const date = new Date(item.finishedAt);
+        const day = Number.isNaN(date.getTime()) ? "日期未知" : historyDay.format(date);
+        if (previousDay !== day) {
+          html += '<h2 class="history-head">' + day + '</h2>';
+          previousDay = day;
+        }
+        const time = day === "日期未知" ? "—" : historyTime.format(date);
+        html += '<button class="history-row" data-record="' + history.indexOf(item) + '"><time>' + time + '</time><span class="record-name"><b>' +
+          escape(getLesson(language,item.lessonId)?.title || item.lessonId) + '</b><small>' + langLabel(language) + ' · ' + duration(item.elapsedMs) +
+          '</small></span><span class="record-score">' + item.wpm + ' WPM<small>准确率 ' + item.accuracy + '%</small></span>' + icon("forward") + '</button>';
+      }
     }
     $("history-content").innerHTML = html;
     drawIcons($("history-content"));
@@ -506,11 +580,18 @@
   $("unit-filter").onchange = renderLibrary;
   $("course-list").onclick = e => {
     const button = e.target.closest("[data-lesson]");
-    if (button) openLesson(button.dataset.lesson, browseLanguage);
+    if (button) {
+      openLesson(button.dataset.lesson, browseLanguage);
+      if (button.classList.contains("resume-lesson")) focusEditor();
+    }
     else if (e.target.id === "clear-search") setFilter();
   };
   $("history-content").onclick = e => {
-    if (e.target.id === "first-practice") { openLesson(lessonId, browseLanguage); return; }
+    if (e.target.id === "first-practice") {
+      openLesson(getLesson(browseLanguage, lessonId) ? lessonId : allLessons[0].id, browseLanguage);
+      focusEditor();
+      return;
+    }
     const button = e.target.closest("[data-record]");
     if (!button) return;
     const record = history[Number(button.dataset.record)];
@@ -532,7 +613,21 @@
     else { browseLanguage = next; navigate(page); }
   };
   $("menu").onclick = () => navMenu(true);
-  $("scrim").onclick = () => navMenu(false);
+  $("scrim").onclick = $("close-menu").onclick = () => navMenu(false, true);
+  $("sidebar").addEventListener("keydown", e => {
+    if (!document.body.classList.contains("nav-open")) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      navMenu(false, true);
+    } else if (e.key === "Tab") {
+      const buttons = Array.from($("sidebar").querySelectorAll("button")).filter(button => button.offsetWidth);
+      const boundary = e.shiftKey ? buttons[0] : buttons[buttons.length - 1];
+      if (document.activeElement === boundary) {
+        e.preventDefault();
+        (e.shiftKey ? buttons[buttons.length - 1] : buttons[0]).focus();
+      }
+    }
+  });
   $("correction-mode").onchange = () => {
     engine.setCorrectionMode($("correction-mode").value);
     write("correctionMode", state.correctionMode);
@@ -592,7 +687,10 @@
   window.addEventListener("focus", () => {
     if (page === "practice" && document.activeElement === field && state?.pausedBy === "blur" && !document.hidden) engine.resume();
   });
-  window.addEventListener("resize", () => editorView.locate());
+  window.addEventListener("resize", () => {
+    if (!document.body.classList.contains("nav-open") || !$("menu").offsetWidth) navMenu(false);
+    editorView.locate();
+  });
   window.addEventListener("storage", e => {
     if (e.key === "typecraft.display" || e.key === null) applyDisplayOptions(read("display", {}));
     if (e.key === "typecraft.editorTheme" || e.key === null) applyTheme(read("editorTheme", "vscode"));

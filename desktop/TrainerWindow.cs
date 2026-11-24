@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -10,6 +11,9 @@ namespace Typecraft
     internal sealed class TrainerWindow : Form
     {
         private const string Host = "typecraft.example";
+        private const int UseImmersiveDarkMode = 20;
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
         private readonly string site;
         private readonly string profile;
         private readonly WebView2 browser;
@@ -28,10 +32,17 @@ namespace Typecraft
             Rectangle area = Screen.FromPoint(Cursor.Position).WorkingArea;
             MinimumSize = new Size(Math.Min(area.Width, 390), Math.Min(area.Height, 440));
             Size = new Size(Math.Min(area.Width, 1360), Math.Min(area.Height, 900));
-            BackColor = Color.FromArgb(16, 20, 29);
+            BackColor = Color.FromArgb(21, 25, 29);
             browser = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor };
             Controls.Add(browser);
             Shown += InitializeBrowser;
+        }
+
+        protected override void OnHandleCreated(EventArgs args)
+        {
+            base.OnHandleCreated(args);
+            int useDarkFrame = SystemInformation.HighContrast ? 0 : 1;
+            DwmSetWindowAttribute(Handle, UseImmersiveDarkMode, ref useDarkFrame, sizeof(int));
         }
 
         private async void InitializeBrowser(object sender, EventArgs args)

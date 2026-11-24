@@ -3,13 +3,15 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="theme-color" content="#10141d">
+    <meta name="theme-color" content="#15191d">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' file: data:; connect-src 'none'; object-src 'none'; base-uri 'none'">
     <title>Typecraft · 编程打字训练</title>
     <link rel="icon" href="mark.svg" type="image/svg+xml">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="keyboard.css">
     <link rel="stylesheet" href="editor-view.css">
+    <link rel="stylesheet" href="typography.css">
+    <link rel="stylesheet" href="collections.css">
     <script defer src="courses.js"></script>
     <script defer src="development-courses.js"></script>
     <script defer src="keywords.js"></script>
@@ -28,9 +30,9 @@
           <span>Typecraft</span>
           <small>编程打字训练</small>
         </div>
+        <button class="icon-btn" id="close-menu" aria-label="关闭导航"><i data-icon="x"></i></button>
       </div>
       <nav aria-label="主导航">
-        <div class="nav-label">工作空间</div>
         <button class="nav-item" data-page="practice"><i data-icon="terminal"></i>练习工作台</button>
         <button class="nav-item" data-page="library"><i data-icon="library"></i>课程库</button>
         <button class="nav-item" data-page="history"><i data-icon="bars"></i>训练记录</button>
@@ -64,6 +66,15 @@
         <div class="top-actions">
           <span class="offline"><span></span>离线模式</span>
           <b class="vr"></b>
+          <div class="head-actions">
+            <label class="select-wrap">
+              <i data-icon="code"></i>
+              <select id="language" aria-label="编程语言"></select>
+              <i data-icon="chevron-down"></i>
+            </label>
+            <button class="primary" id="choose"><i data-icon="library"></i>选择课程</button>
+          </div>
+          <b class="vr"></b>
           <details class="display-options" id="display-options">
             <summary aria-label="练习显示设置"><i data-icon="sliders"></i><span>显示</span></summary>
             <div class="display-sheet">
@@ -90,58 +101,45 @@
       </header>
       <main>
         <div class="page-head">
-          <div>
+          <div class="page-heading">
             <h1 id="page-title">字符串基础</h1>
             <p id="page-sub">键位与指法 · 照着光标处的虚字输入</p>
           </div>
-          <div class="head-actions">
-            <label class="select-wrap">
-              <i data-icon="code"></i>
-              <select id="language" aria-label="编程语言"></select>
-              <i data-icon="chevron-down"></i>
-            </label>
-            <button class="primary" id="choose"><i data-icon="library"></i>选择课程</button>
-          </div>
-        </div>
-        <section id="practice" aria-label="练习工作台">
-          <div class="stats">
-            <article class="stat" style="--metric:#71d9c9">
-              <div class="stat-label"><i data-icon="gauge"></i>打字速度</div>
+          <div class="stats" role="group" aria-label="本次练习数据">
+            <div class="stat">
+              <div class="stat-label">打字速度</div>
               <div class="stat-value">
                 <strong id="wpm">0</strong>
                 <span>WPM</span>
               </div>
-            </article>
-            <article class="stat" style="--metric:#a69aee">
-              <div class="stat-label"><i data-icon="crosshair"></i>准确率</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">准确率</div>
               <div class="stat-value">
                 <strong id="accuracy">100</strong>
                 <span>%</span>
               </div>
-            </article>
-            <article class="stat" style="--metric:#84b3ed">
-              <div class="stat-label"><i data-icon="braces"></i>输入进度</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">输入进度</div>
               <div class="stat-value">
                 <strong id="progress">0</strong>
                 <span id="progress-total"></span>
               </div>
-            </article>
-            <article class="stat" style="--metric:#e8b87e">
-              <div class="stat-label"><i data-icon="timer"></i>练习用时</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">练习用时</div>
               <div class="stat-value">
                 <strong id="elapsed">00:00</strong>
               </div>
-            </article>
+            </div>
           </div>
+        </div>
+        <section id="practice" aria-label="练习工作台">
           <div class="work-row">
             <section class="editor panel" id="practice-editor" data-theme="vscode" aria-label="代码编辑器">
               <div class="editor-head">
                 <div class="editor-tab">
-                  <span class="window-lights" aria-hidden="true">
-                    <b></b>
-                    <b></b>
-                    <b></b>
-                  </span>
                   <span class="file">
                     <i data-icon="code-file"></i>
                     <b id="filename"></b>
@@ -219,7 +217,7 @@
             <div class="map-head">
               <div class="panel-title">
                 <i data-icon="keyboard"></i>
-                <h2>指法映射</h2>
+                <h2>键盘与指法</h2>
               </div>
               <div class="sequence" aria-label="击键序列" title="当前字符与接下来要输入的字符">
                 <small>击键序列</small>

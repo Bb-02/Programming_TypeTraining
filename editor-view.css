@@ -92,3 +92,24 @@
 [data-motion="reduced"] .editor-caret.can-glide {
   transition: none;
 }
+
+@media (forced-colors: active) {
+  .with-editor-view .source .typed { font-weight: 690; }
+  .with-editor-view .here {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    outline: 1px solid Highlight;
+  }
+  .with-editor-view .here.bad { outline: 2px dashed CanvasText; }
+  .with-editor-view .editor-caret {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .with-editor-view .editor-annotation {
+    forced-color-adjust: none;
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+  }
+}

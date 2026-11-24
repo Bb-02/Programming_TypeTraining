@@ -112,6 +112,59 @@ function exerciseBrowser() {
     expect(expected === '\n' ? target.classList.contains('eol') : target.textContent === expected,
       'The visual marker keeps the underlying practice character intact');
   }
+  function checkContrast(foreground, background, paper, minimum, description) {
+    // Composite the actual CSS colors, including alpha and color-mix, in sRGB.
+    const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    function luminance() {
+      const [r, g, b] = context.getImageData(0, 0, 1, 1).data.slice(0, 3);
+      const linear = value => value <= 10 ? value / 3294.6 : ((value / 255 + .055) / 1.055) ** 2.4;
+      return .2126 * linear(r) + .7152 * linear(g) + .0722 * linear(b);
+    }
+    function paint(color) {
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+    }
+    paint(paper);
+    paint(background);
+    const behind = luminance();
+    paint(foreground);
+    const glyph = luminance();
+    const ratio = (Math.max(behind, glyph) + .05) / (Math.min(behind, glyph) + .05);
+    expect(ratio >= minimum, description + ' contrast was ' + ratio.toFixed(2) + ', expected at least ' + minimum);
+  }
+  async function checkOfflineFonts() {
+    await document.fonts.ready;
+    const families = new Set(Array.from(document.fonts).filter(face => face.status === 'loaded')
+      .map(face => face.family.replace(/^["']|["']$/g, '')));
+    for (const [selector, family] of [['#page-title', 'Typecraft Sans'], ['#code', 'Typecraft Mono']]) {
+      const first = getComputedStyle(get(selector)).fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, '');
+      expect(first === family && families.has(family), family + ' loads from the offline copy and leads the font stack');
+    }
+  }
+  function checkLongLine() {
+    click('#menu');
+    click('[data-page="library"]');
+    setValue('#language', 'java', 'change');
+    setValue('#unit-filter', 'development', 'change');
+    click('[data-lesson="dev-happy-path"]');
+    openDisplay();
+    chooseDisplay('codeSize', 'large');
+    closeDisplay();
+    click('#editor-scroll');
+    const lesson = window.TypeCatalog.getLesson('java', 'dev-happy-path');
+    const index = lesson.code.indexOf('quantity 1..20') + 'quantity 1..20'.length;
+    expect(index > 20, 'Long-line fixture contains the Java exception message');
+    type(lesson.code.slice(0, index));
+    const scroller = get('#editor-scroll');
+    const target = get('#code .here').getBoundingClientRect();
+    const bounds = scroller.getBoundingClientRect();
+    expect(Number(get('#progress').textContent) === index && scroller.scrollLeft > 0 &&
+      target.left >= bounds.left && target.right <= bounds.right + 1 &&
+      target.top >= bounds.top && target.bottom <= bounds.bottom + 1,
+      'A long Java exception line scrolls inside the editor and keeps its next glyph visible at large type');
+    expect(document.documentElement.scrollWidth <= innerWidth + 1 && scrollX === 0,
+      'Following a long line leaves the page within the viewport');
+  }
   function checkAppearance() {
     const picker = get('select#editor-theme');
     const themes = ['vscode', 'darcula', 'monokai', 'github-light'];
@@ -139,6 +192,11 @@ function exerciseBrowser() {
       const typedKeyword = getComputedStyle(get('#code .tok-key.typed')).color;
       const ghost = getComputedStyle(get('#code .tok-key:not(.typed):not(.here)')).color;
       expect(typedKeyword !== ghost, 'Typed and pending source text differ in ' + theme);
+      const paper = getComputedStyle(get('.editor')).getPropertyValue('--ed-paper');
+      checkContrast(ghost, paper, paper, 5, theme + ' practice text');
+      checkContrast(ghost, getComputedStyle(get('.active-line')).backgroundColor, paper, 5, theme + ' active-line ghost');
+      const mistake = getComputedStyle(get('.here.bad'));
+      checkContrast(mistake.color, mistake.backgroundColor, paper, 4.5, theme + ' error');
       palettes.add([getComputedStyle(get('.editor')).backgroundColor, getComputedStyle(get('.editor-head')).backgroundColor,
         typedKeyword, ghost].join('/'));
     }
@@ -180,6 +238,7 @@ function exerciseBrowser() {
     document.body.append(result);
   }
   async function run() {
+    await checkOfflineFonts();
     const phase = new URLSearchParams(location.search).get('phase');
     if (phase === 'reload') {
       expect(get('#editor-theme').value === 'github-light' && get('.editor').dataset.theme === 'github-light',
@@ -202,10 +261,23 @@ function exerciseBrowser() {
           'Narrow editor toolbar keeps ' + control.id + ' visible');
       }
       expect(get('#menu').getBoundingClientRect().width > 0, 'Mobile navigation button is visible');
+      expect(get('#sidebar').inert, 'Closed mobile navigation keeps off-screen controls out of the tab order');
+      click('#menu');
+      const sidebar = get('#sidebar');
+      expect(sidebar.getAttribute('aria-modal') === 'true' && sidebar.contains(document.activeElement) &&
+        get('.shell').inert, 'Opening navigation moves focus inside and excludes the background');
+      const navButtons = Array.from(sidebar.querySelectorAll('button')).filter(button => button.offsetWidth);
+      navButtons[navButtons.length - 1].focus();
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true }));
+      expect(document.activeElement === navButtons[0], 'Tab wraps inside the compact navigation');
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true }));
+      expect(sidebar.inert && !get('.shell').inert && document.activeElement === get('#menu'),
+        'Escape closes compact navigation and restores the actual opener');
       click('#menu');
       click('[data-page="history"]');
       expect(!get('#history').hidden && get('#history-content').textContent.includes('第一次切换输入法'),
         'Completed lesson survives reopening the file');
+      checkLongLine();
       return 'narrow viewport, mobile navigation, theme preference and completion persisted across two browser sessions';
     }
     if (phase === 'reduced') {
@@ -249,6 +321,16 @@ function exerciseBrowser() {
     type('x');
     expect(Number(get('#accuracy').textContent) === 50, 'Mismatched key affects accuracy');
     keyIsLit('Backspace', 1, 0);
+    const savedTarget = get('.here').textContent;
+    const pendingValue = input().value;
+    click('#choose');
+    const resume = get('#course-list .resume-lesson');
+    expect(resume.dataset.lesson === 'string-basics' && resume.textContent.includes('第 1 行'),
+      'The library identifies the unfinished exercise and its line');
+    resume.click();
+    expect(!get('#practice').hidden && get('.here').textContent === savedTarget && get('#progress').textContent === '1' &&
+      input().value === pendingValue && get('.mistyped').textContent === 'x',
+      'Continuing keeps the precise character, score and pending correction');
     backspace();
     type('t');
     expect(Number(get('#progress').textContent) === 2, 'Typing resumes after correction');
@@ -310,6 +392,13 @@ function exerciseBrowser() {
     click('#expand');
     expect(getComputedStyle(get('.stats')).display === 'none', 'Focus mode hides metrics');
     click('#expand');
+    click('[data-page="history"]');
+    setValue('#language', 'python', 'change');
+    expect(get('.history-empty').textContent.includes('Python') && !get('#history').querySelector('.summary-card'),
+      'Empty language history presents a starting action without zero-filled statistics');
+    click('#first-practice');
+    expect(get('#language').value === 'python' && get('#page-title').textContent.includes('字符串基础') &&
+      get('#code').textContent.includes('word ='), 'Starting from empty history falls back from a Java-only keyword to a Python lesson');
     click('#choose');
     setValue('#unit-filter', 'development', 'change');
     expect(document.querySelectorAll('.unit-card').length === 6, 'Six development scenarios can be browsed separately');
@@ -361,6 +450,12 @@ function exerciseBrowser() {
       'Targeted review reuses the original code line containing the missed key');
     click('[data-page="history"]');
     expect(get('#history-content').textContent.includes('第一次切换输入法'), 'History shows the finished lesson');
+    expect(get('.history-head').textContent && get('.history-row time').textContent &&
+      get('.history-row .record-score').textContent.includes('准确率'), 'History groups the timed result under a day');
+    click('.history-row');
+    expect(get('#dialog').open && get('#dialog-body').textContent.includes('第一次切换输入法'),
+      'Selecting a dated history row opens its corresponding result');
+    click('#close-dialog');
     openDisplay();
     chooseDisplay('codeSize', 'large');
     chooseDisplay('motion', 'reduced');
@@ -404,6 +499,7 @@ try {
     assert.match(asset, /^[a-z0-9_-]+\.[a-z]+$/i, 'Expected a local app asset');
     fs.copyFileSync(path.join(source, asset), path.join(temporary, asset));
   }
+  fs.cpSync(path.join(source, 'fonts'), path.join(temporary, 'fonts'), { recursive: true });
   fs.writeFileSync(pagePath, sourceHtml.replace('</head>', '<script defer src="smoke-probe.js"></script></head>'));
   fs.writeFileSync(path.join(temporary, 'smoke-probe.js'), '(' + exerciseBrowser.toString() + ')();');
   checkPage(browser, temporary, pagePath, 'practice');

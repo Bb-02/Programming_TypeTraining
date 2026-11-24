@@ -77,6 +77,7 @@ namespace Typecraft
 
         private static void Extract(string resource, string destination)
         {
+            Directory.CreateDirectory(Path.GetDirectoryName(destination));
             using (Stream input = Package.GetManifestResourceStream(resource))
             {
                 bool repair = File.Exists(destination);

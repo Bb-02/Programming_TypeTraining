@@ -1,0 +1,24 @@
+@font-face {
+  font-family: "Typecraft Sans";
+  src: url("fonts/NotoSansSC.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Typecraft Mono";
+  src: url("fonts/JetBrainsMono.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+:root {
+  --ui: "Typecraft Sans", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+  --mono: "Typecraft Mono", "Typecraft Sans", "Cascadia Mono", "Microsoft YaHei UI", monospace;
+}
+
+#code, #typing, kbd {
+  font-variant-ligatures: none;
+}
