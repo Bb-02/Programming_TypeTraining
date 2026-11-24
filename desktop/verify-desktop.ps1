@@ -46,19 +46,31 @@ $script:status = $null
 $script:failure = $null
 $form.add_StartupFailed({ param($message) $script:failure = $message })
 $query = @'
-(() => JSON.stringify({
-    url: location.href,
-    languages: document.querySelectorAll('#language option').length,
-    lessons: window.TypeCatalog.units.reduce((sum, u) => sum + u.lessons.length, 0),
-    javaKeywords: window.TypeCatalog.keywords('java').length,
-    keyboard: document.querySelector('#keyboard').childElementCount,
-    editorThemes: document.querySelectorAll('#editor-theme option').length,
-    inputView: Boolean(window.TypeEditorView && document.querySelector('.editor-caret') && document.querySelector('#code .here')),
-    correctionModes: document.querySelectorAll('#correction-mode option').length,
-    loadedFaces: Array.from(document.fonts).filter(face => face.status === 'loaded' &&
-        (face.family.includes('Typecraft Sans') || face.family.includes('Typecraft Mono'))).length,
-    ready: Boolean(window.TypeEngine && document.querySelector('#code').textContent.length)
-}))()
+(() => {
+    const start = document.querySelector('#dashboard-start');
+    if (!window.startPageVerified && start && window.TypeCompletion &&
+        !document.querySelector('#dashboard').hidden && document.activeElement === start) {
+        window.startPageVerified = true;
+        start.click();
+    }
+    return JSON.stringify({
+        url: location.href,
+        languages: document.querySelectorAll('#language option').length,
+        lessons: window.TypeCatalog.units.reduce((sum, u) => sum + u.lessons.length, 0),
+        javaKeywords: window.TypeCatalog.keywords('java').length,
+        keyboard: document.querySelector('#keyboard').childElementCount,
+        editorThemes: document.querySelectorAll('#editor-theme option').length,
+        inputView: Boolean(window.TypeEditorView && document.querySelector('.editor-caret') && document.querySelector('#code .here')),
+        correctionModes: document.querySelectorAll('#correction-mode option').length,
+        guidedStart: Boolean(window.startPageVerified && !document.querySelector('#practice').hidden &&
+            document.activeElement === document.querySelector('#typing') &&
+            document.querySelector('#filename').textContent === 'home_anchors.txt'),
+        handOverlay: Boolean(document.querySelector('.tk-keyboard > .tk-overlay')),
+        loadedFaces: Array.from(document.fonts).filter(face => face.status === 'loaded' &&
+            (face.family.includes('Typecraft Sans') || face.family.includes('Typecraft Mono'))).length,
+        ready: Boolean(window.TypeEngine && document.querySelector('#code').textContent.length)
+    });
+})()
 '@
 $timer = New-Object Windows.Forms.Timer
 $timer.Interval = 150
@@ -72,9 +84,10 @@ $timer.Add_Tick({
             $script:probe = $null
             if ($reply -ne 'null') {
                 $state = $reply | ConvertFrom-Json | ConvertFrom-Json
-                if ($state.ready -and $state.languages -eq 4 -and $state.lessons -eq 48 -and
+                if ($state.ready -and $state.languages -eq 4 -and $state.lessons -eq 64 -and
                     $state.javaKeywords -ge 51 -and $state.keyboard -gt 0 -and $state.editorThemes -eq 4 -and
-                    $state.inputView -and $state.correctionModes -eq 2 -and $state.loadedFaces -eq 2) {
+                    $state.inputView -and $state.correctionModes -eq 2 -and $state.loadedFaces -eq 2 -and
+                    $state.guidedStart -and $state.handOverlay) {
                     $script:status = $state
                     $timer.Stop()
                     $form.Close()

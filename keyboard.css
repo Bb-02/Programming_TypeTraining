@@ -1,11 +1,9 @@
+/* Keys and hands share one coordinate system so a learner can look in one place. */
 .tk-training {
   --tk-accent: var(--accent, #86e4ca);
-  --tk-muted: #a7b7c1;
-  display: grid;
-  grid-template-columns: minmax(0, 2.68fr) minmax(0, 1fr);
-  align-items: center;
-  column-gap: clamp(14px, 2.4%, 36px);
-  row-gap: 12px;
+  display: block;
+  width: min(100%, 860px);
+  margin-inline: auto;
   container-type: inline-size;
   color-scheme: dark;
   user-select: none;
@@ -14,11 +12,14 @@
 
 .tk-keyboard {
   --tk-gap: clamp(3px, .58cqi, 6px);
+  position: relative;
+  isolation: isolate;
   display: grid;
   gap: var(--tk-gap);
   min-width: 0;
   container-type: inline-size;
-  padding: clamp(6px, .82cqi, 11px);
+  padding: clamp(5px, .82cqi, 10px);
+  overflow: hidden;
   border: 1px solid #31414a;
   border-radius: 12px;
   background: #111b22;
@@ -29,6 +30,11 @@
   display: flex;
   gap: var(--tk-gap);
   min-width: 0;
+}
+
+.tk-keyboard::after {
+  content: "";
+  height: clamp(7px, 1.35cqi, 13px);
 }
 
 .tk-key {
@@ -117,102 +123,50 @@
   transition-duration: 0s;
 }
 
-.tk-hands {
-  display: grid;
-  align-content: center;
-  justify-items: stretch;
-  gap: 7px;
-  justify-self: center;
-  width: 100%;
-  max-width: 263px;
-  min-width: 0;
-}
-
-.tk-drawing {
+/* Paint the letterforms over the translucent hand so even the covered keycaps
+   can still be read. The diagram never intercepts a click, tap or selection. */
+.tk-key .tk-legend, .tk-key .tk-alternate, .tk-key[data-short]::after { z-index: 2; }
+.tk-key .tk-legend, .tk-key[data-short]::after { position: relative; }
+.tk-overlay {
   display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: auto;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, black 0% 89%, transparent 100%);
 }
-
-.tk-palm { fill: #202e36; }
-
-.tk-hand-outline,
-.tk-wrist,
-.tk-nail,
-.tk-crease,
-.tk-tendons {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.tk-overlay[hidden] { display: none; }
+.tk-overlay[data-pose="ime"] { opacity: .45; }
+.tk-skin, .tk-edge, .tk-tendons, .tk-crease {
   vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
-
-.tk-hand-outline { stroke: #92a6ae; stroke-width: 1.25; }
-.tk-wrist { stroke: #667e87; stroke-width: .95; }
-.tk-tendons { stroke: #40545d; stroke-width: .85; }
-.tk-crease { stroke: #6b8088; stroke-width: .75; }
-.tk-nail { fill: #2c3e46; stroke: #768b93; stroke-width: .8; }
-.tk-digit { fill: transparent; transition: fill 85ms ease-out; }
-
-.tk-drawing .is-target .tk-digit {
-  fill: color-mix(in srgb, var(--tk-accent) 65%, #273c38);
-  transition-duration: 0s;
+.tk-skin {
+  fill: #bad4cc;
+  fill-opacity: .12;
+  stroke: #c8e0d8;
+  stroke-opacity: .45;
+  stroke-width: 1.2px;
 }
-
-.tk-drawing .is-target .tk-nail { fill: var(--tk-accent); stroke: #bdeddc; }
-.tk-drawing .is-target .tk-crease { stroke: #356b5d; }
-.tk-drawing .is-modifier .tk-digit { fill: #355b51; transition-duration: 0s; }
-.tk-drawing .is-modifier .tk-nail { fill: #6a9887; stroke: #a3d7c3; }
-.tk-drawing .is-modifier .tk-crease { stroke: #91b4a5; }
-
-.tk-callout {
-  display: none;
-  color: var(--tk-accent);
+.tk-region, .tk-edge, .tk-contact { fill: none; stroke: none; }
+.tk-tendons { fill: none; stroke: #c1ceca; stroke-opacity: .22; stroke-width: 1px; }
+.tk-crease { fill: none; stroke: #b9cec6; stroke-opacity: .34; stroke-width: 1px; }
+.tk-finger.is-target .tk-region {
+  fill: var(--tk-accent); fill-opacity: .3;
 }
-
-.tk-callout.is-target,
-.tk-callout.is-modifier { display: block; }
-.tk-callout path { fill: none; stroke: currentColor; stroke-width: 1; }
-.tk-callout rect { fill: var(--tk-accent); }
-.tk-callout.is-modifier rect { fill: #293e39; stroke: #8cb8a7; stroke-width: 1; }
-.tk-callout text {
-  fill: #142e27;
-  font: 650 10px/1 var(--mono, monospace);
-  text-anchor: middle;
+.tk-finger.is-target .tk-edge {
+  stroke: var(--tk-accent); stroke-opacity: .95; stroke-width: 1.8px;
 }
-.tk-callout.is-modifier text { fill: #ccebdd; }
-
-.tk-hand-labels {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  color: var(--tk-muted);
-  text-align: center;
+.tk-finger.is-target .tk-crease { stroke: var(--tk-accent); stroke-opacity: .68; }
+.tk-finger.is-modifier .tk-region {
+  fill: var(--tk-accent); fill-opacity: .11;
 }
-
-.tk-caption {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 2px;
-}
-
-.tk-hand-name {
-  font: 500 12px/1.35 var(--ui, sans-serif);
-  white-space: nowrap;
-}
-.tk-home-route {
-  color: #8b9da5;
-  font: 450 11px/1.4 var(--mono, monospace);
-  white-space: pre;
-}
-.tk-hand-name.is-target { color: var(--tk-accent); }
-.tk-hand-name.is-modifier { color: #bdd7cc; }
-.tk-home-route.is-target, .tk-home-route.is-modifier { color: #c0cfcf; }
-
-@container (max-width: 620px) {
-  .tk-keyboard, .tk-hands { grid-column: 1 / -1; }
-  .tk-hands { width: 180px; gap: 3px; }
-  .tk-training .tk-caption { gap: 1px; }
+.tk-finger.is-modifier .tk-edge {
+  stroke: #c5e8db; stroke-opacity: .92; stroke-width: 1.5px; stroke-dasharray: 3 3;
 }
 
 @container (max-width: 390px) {
@@ -241,28 +195,23 @@
     color: CanvasText;
     box-shadow: none;
   }
-  .tk-alternate, .tk-home-route, .tk-hand-name.is-modifier,
-  .tk-home-route.is-target, .tk-home-route.is-modifier { color: CanvasText; }
-  .tk-hand-name.is-target { color: CanvasText; text-decoration: underline; text-decoration-color: Highlight; }
+  .tk-alternate { color: CanvasText; }
   .tk-home-key::before { background: GrayText; }
   .tk-key.is-target { background: Highlight; color: HighlightText; border-color: Highlight; }
   .tk-key.is-target::before { background: HighlightText; }
   .tk-key.is-modifier { color: CanvasText; background: Canvas; outline: 2px dashed Highlight; outline-offset: -2px; }
   .tk-key.is-down { border-color: CanvasText; outline: 1px solid CanvasText; }
-  .tk-palm, .tk-nail { fill: Canvas; }
-  .tk-hand-outline, .tk-nail, .tk-wrist { stroke: CanvasText; }
-  .tk-tendons, .tk-crease { stroke: GrayText; }
-  .tk-drawing .is-target .tk-digit, .tk-drawing .is-target .tk-nail { fill: Highlight; }
-  .tk-drawing .is-target .tk-crease, .tk-drawing .is-target .tk-nail { stroke: HighlightText; }
-  .tk-drawing .is-modifier .tk-digit { fill: Canvas; stroke: Highlight; }
-  .tk-drawing .is-modifier .tk-nail { fill: Canvas; stroke: Highlight; }
-  .tk-drawing .is-modifier .tk-crease { stroke: CanvasText; }
-  .tk-callout text { fill: HighlightText; }
-  .tk-callout.is-modifier rect { fill: Canvas; stroke: Highlight; }
-  .tk-callout.is-modifier text { fill: CanvasText; }
+  .tk-overlay { mask-image: none; }
+  .tk-skin { fill: none; stroke: GrayText; stroke-opacity: .7; }
+  .tk-crease, .tk-tendons { stroke: GrayText; }
+  .tk-finger.is-target .tk-edge, .tk-finger.is-modifier .tk-edge {
+    fill: none; stroke: Highlight; stroke-opacity: 1; stroke-width: 2px;
+  }
+  .tk-finger.is-target .tk-region, .tk-finger.is-modifier .tk-region { fill: none; }
+  .tk-finger.is-target .tk-crease { stroke: Highlight; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tk-key, .tk-digit { transition: none; }
+  .tk-key { transition: none; }
   .tk-key.is-down { transform: none; }
 }

@@ -332,5 +332,5 @@
     return { start, restore, reset: () => start(text), bind, pause, resume, snapshot, setCorrectionMode };
   }
 
-  window.TypeEngine = { create };
+  window.TypeEngine = { create, validCheckpoint };
 })();

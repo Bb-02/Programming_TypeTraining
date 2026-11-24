@@ -12,13 +12,17 @@
     <link rel="stylesheet" href="editor-view.css">
     <link rel="stylesheet" href="typography.css">
     <link rel="stylesheet" href="collections.css">
+    <link rel="stylesheet" href="dashboard.css">
+    <link rel="stylesheet" href="practice-flow.css">
     <script defer src="courses.js"></script>
     <script defer src="development-courses.js"></script>
     <script defer src="keywords.js"></script>
     <script defer src="catalog.js"></script>
+    <script defer src="dashboard.js"></script>
     <script defer src="keyboard.js"></script>
     <script defer src="engine.js"></script>
     <script defer src="editor-view.js"></script>
+    <script defer src="completion.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body>
@@ -33,6 +37,7 @@
         <button class="icon-btn" id="close-menu" aria-label="关闭导航"><i data-icon="x"></i></button>
       </div>
       <nav aria-label="主导航">
+        <button class="nav-item" data-page="dashboard"><i data-icon="home"></i>学习首页</button>
         <button class="nav-item" data-page="practice"><i data-icon="terminal"></i>练习工作台</button>
         <button class="nav-item" data-page="library"><i data-icon="library"></i>课程库</button>
         <button class="nav-item" data-page="history"><i data-icon="bars"></i>训练记录</button>
@@ -61,7 +66,7 @@
           <i data-icon="panel" class="desktop-only"></i>
           <span>训练空间</span>
           <span class="slash">/</span>
-          <strong id="crumb">练习工作台</strong>
+          <strong id="crumb">学习首页</strong>
         </div>
         <div class="top-actions">
           <span class="offline"><span></span>离线模式</span>
@@ -102,8 +107,8 @@
       <main>
         <div class="page-head">
           <div class="page-heading">
-            <h1 id="page-title">字符串基础</h1>
-            <p id="page-sub">键位与指法 · 照着光标处的虚字输入</p>
+            <h1 id="page-title">学习首页</h1>
+            <p id="page-sub">选择编程语言，沿学习路线开始，或直接进入想练的章节。</p>
           </div>
           <div class="stats" role="group" aria-label="本次练习数据">
             <div class="stat">
@@ -135,7 +140,8 @@
             </div>
           </div>
         </div>
-        <section id="practice" aria-label="练习工作台">
+        <section id="dashboard" aria-label="学习首页"></section>
+        <section id="practice" hidden aria-label="练习工作台">
           <div class="work-row">
             <section class="editor panel" id="practice-editor" data-theme="vscode" aria-label="代码编辑器">
               <div class="editor-head">
@@ -176,10 +182,7 @@
                   <i></i>
                   <span id="input-hint">从光标处开始跟打虚字</span>
                 </span>
-                <span class="guide-key" aria-hidden="true">
-                  <span><b class="ghost-demo">Aa</b> 待输入</span>
-                  <span><b class="typed-demo">Aa</b> 已输入</span>
-                </span>
+                <span id="ime-badge" role="status" aria-atomic="true"><span></span></span>
                 <span id="position">行 1，列 1</span>
               </div>
             </section>
@@ -197,13 +200,6 @@
                 <h3 id="lesson-title"></h3>
                 <p id="step-body"></p>
               </div>
-              <div class="next-box">
-                <kbd id="next-key">S</kbd>
-                <div class="next-key-copy">
-                  <small id="key-prompt">下一键</small>
-                  <b id="next-finger">左手 · 无名指</b>
-                </div>
-              </div>
               <div class="correction-control">
                 <label for="correction-mode">纠错方式</label>
                 <select id="correction-mode">
@@ -211,26 +207,29 @@
                   <option value="retry">原位重试</option>
                 </select>
               </div>
+              <div class="correction-control">
+                <label for="after-lesson">练完本课</label>
+                <select id="after-lesson">
+                  <option value="ask">用键盘选择</option>
+                  <option value="next">自动下一课</option>
+                  <option value="repeat">循环本课</option>
+                </select>
+              </div>
             </aside>
           </div>
           <section class="mapping panel">
-            <div class="map-head">
-              <div class="panel-title">
-                <i data-icon="keyboard"></i>
-                <h2>键盘与指法</h2>
+            <div class="reading-head">
+              <div class="panel-title"><i data-icon="keyboard"></i><h2>跟键练习</h2></div>
+              <button id="toggle-hands" class="hand-switch" type="button" aria-pressed="true">键盘手影<span aria-hidden="true"></span></button>
+            </div>
+            <div class="reading-strip" id="reading-strip">
+              <div id="reading-line" aria-label="正在跟打的原文片段">
+                <span class="read-prefix"><span id="read-before"></span></span><mark id="read-current"></mark><span id="read-after"></span>
               </div>
-              <div class="sequence" aria-label="击键序列" title="当前字符与接下来要输入的字符">
-                <small>击键序列</small>
-                <div id="sequence"></div>
-              </div>
-              <div class="key-legend"><span class="key-swatch"></span>目标键位<span class="home-mark"></span>基准键</div>
+              <div class="reading-finger"><small id="key-prompt">下一键</small><kbd id="next-key"></kbd><b id="next-finger"></b></div>
             </div>
             <div id="keyboard"></div>
           </section>
-          <div class="bottom-tip">
-            <i data-icon="bulb"></i>
-            <span>将食指轻放在 <kbd>F</kbd> 和 <kbd>J</kbd> 的凸点上，击键后回到基准位。</span>
-          </div>
         </section>
         <section id="library" hidden aria-label="课程库">
           <div class="collection-switch" role="group" aria-label="课程类型">
@@ -263,6 +262,22 @@
       </div>
       <div id="dialog-body"></div>
       <div id="dialog-actions"></div>
+    </dialog>
+    <dialog id="completion" aria-labelledby="finish-title" aria-describedby="finish-note">
+      <p class="finish-kicker"><i data-icon="check"></i>练习完成</p>
+      <h2 id="finish-title" tabindex="-1"></h2>
+      <div id="finish-score"></div>
+      <p id="finish-note"></p>
+      <div class="finish-actions">
+        <button type="button" class="primary" id="finish-next"><span></span><kbd>Enter</kbd></button>
+        <button type="button" class="secondary" id="finish-repeat">再练一次<kbd>R</kbd></button>
+        <button type="button" class="secondary" id="finish-review">复练易错片段<kbd>F</kbd></button>
+      </div>
+      <div class="finish-options">
+        <label>练完本课 <select id="result-policy" aria-label="练完本课后的动作"></select></label>
+        <button type="button" id="finish-home">学习首页 <kbd>Esc</kbd></button>
+      </div>
+      <button type="button" id="finish-countdown" hidden></button>
     </dialog>
     <div class="toast" id="notice" role="status" hidden></div>
   </body>

@@ -174,6 +174,7 @@ function exerciseBrowser() {
     const space = firstLine.indexOf(' ');
     type(firstLine.slice(0, space));
     checkCue(' ');
+    keyIsLit('Space', 1, 4);
     type('!');
     const pending = input().value;
     const progress = get('#progress').textContent;
@@ -204,7 +205,11 @@ function exerciseBrowser() {
     click('#editor-scroll');
     backspace();
     checkCue(' ');
-    type(firstLine.slice(space));
+    const firstQuote = firstLine.indexOf('"', space);
+    type(firstLine.slice(space, firstQuote));
+    keyIsLit('Quote', 1, 0);
+    keyIsLit('ShiftLeft', 0, 0, 'is-modifier');
+    type(firstLine.slice(firstQuote));
     checkCue('\n');
     const quote = get('.active-line .source').querySelectorAll('.tok-string.typed');
     const lastQuote = quote[quote.length - 1];
@@ -228,8 +233,20 @@ function exerciseBrowser() {
       get('.active-line .ln').textContent === '2', 'A real line break advances to the next guide');
   }
   function keyIsLit(code, hand, digit, state = 'is-target') {
-    expect(document.querySelector('.tk-key[data-code="' + code + '"].' + state), code + ' key highlight');
-    expect(document.querySelector('g[data-hand="' + hand + '"][data-digit="' + digit + '"].' + state), code + ' finger highlight');
+    const cap = get('.tk-key[data-code="' + code + '"].' + state).getBoundingClientRect();
+    const finger = get('.tk-overlay .tk-finger[data-hand="' + hand + '"][data-digit="' + digit + '"].' + state);
+    const tip = finger.querySelector('.tk-contact');
+    const contact = new DOMPoint(tip.cx.baseVal.value, tip.cy.baseVal.value).matrixTransform(tip.getScreenCTM());
+    expect(cap.width > 0 && contact.x >= cap.left - 1 && contact.x <= cap.right + 1 &&
+      contact.y >= cap.top - 1 && contact.y <= cap.bottom + 1,
+      code + ' fingertip must land on its keycap, got ' + contact.x.toFixed(1) + ', ' + contact.y.toFixed(1) +
+      ' for ' + cap.x.toFixed(1) + ', ' + cap.y.toFixed(1) + ' / ' + cap.width.toFixed(1) + ' × ' + cap.height.toFixed(1));
+  }
+  function openStringLesson() {
+    setValue('#dashboard-unit', '', 'change');
+    click('#dashboard-browse');
+    click('#course-list [data-lesson="string-basics"]');
+    expect(!get('#practice').hidden && get('#page-title').textContent.includes('字符串基础'), 'A specific chapter leads to its real practice');
   }
   function showResult(ok, detail) {
     const result = document.createElement('output');
@@ -237,13 +254,155 @@ function exerciseBrowser() {
     result.textContent = encodeURIComponent(JSON.stringify({ ok, detail }));
     document.body.append(result);
   }
+  function shortcut(key, code, options = {}) {
+    for (const event of ['keydown', 'keyup']) {
+      document.activeElement.dispatchEvent(new KeyboardEvent(event, { key, code, bubbles:true, cancelable:true, ...options }));
+    }
+  }
+  async function checkLearningFlow() {
+    expect(get('#dashboard-language').options.length === 4, 'Dashboard offers all four languages');
+    expect(get('#dashboard-rounds').textContent.includes('90') && get('#dashboard-progress').max === 64,
+      'The learning route sets expectations for mastery and overall progress');
+    click('#dashboard-start');
+    const course = window.TypeCatalog;
+    const home = course.getLesson('cpp', 'home-anchors');
+    const second = course.getLesson('cpp', 'home-anchors', 2);
+    const pairs = course.getLesson('cpp', 'home-left');
+    const material = () => Array.from(document.querySelectorAll('#code .source'), line => line.textContent).join('\n');
+    const records = () => Object.keys(localStorage).filter(k => k.startsWith('typecraft.record.'))
+      .map(k => JSON.parse(localStorage.getItem(k))).filter(r => r.lessonId === 'home-anchors' && r.language === 'cpp');
+    expect(get('#page-title').textContent === home.title && material() === home.code && document.activeElement === input(),
+      'A new learner begins with F and J, first-round material and an active input');
+    type(home.code[0]);
+    type('x');
+    click('[data-page="dashboard"]');
+    click('#dashboard-start');
+    expect(get('#page-title').textContent === home.title && get('#progress').textContent === '1' &&
+      get('.mistyped').textContent === 'x' && document.activeElement === input(), 'Dashboard resume restores the exact error and input focus');
+    backspace();
+    type('x'.repeat(home.code.length));
+    for (const _ of home.code) backspace();
+    type(home.code.slice(1));
+    const result = get('#completion');
+    expect(result.open && get('#result-policy').value === 'ask', 'A fresh install waits for a keyboard choice after a lesson');
+    shortcut('Enter', 'Enter', { repeat:true });
+    shortcut('Enter', 'Enter', { isComposing:true });
+    expect(result.open, 'Held and composing Enter cannot advance from the result');
+    expect(get('#finish-note').textContent.includes('本轮未达标') &&
+      records().some(r => r.round === 1 && r.route === 'guided' && r.accuracy < 90), 'A failed attempt is recorded and keeps the learner in the same round');
+    shortcut('Enter', 'Enter');
+    expect(!result.open && material() === home.code && get('#progress').textContent === '0',
+      'At low accuracy, Enter retries this material');
+    type(home.code);
+    shortcut('r', 'KeyR');
+    expect(!result.open && material() === home.code && get('#progress').textContent === '0' &&
+      document.activeElement === input(), 'R restarts the same exercise, ready to type');
+    type(home.code);
+    expect(get('#finish-note').textContent.includes('第一轮已达标') && !records().some(r => r.round === 2),
+      'Replaying the first pattern never counts as a second round');
+    setValue('#result-policy', 'next', 'change');
+    await wait(3300);
+    expect(!result.open && material() === second.code && material() !== home.code && document.activeElement === input(),
+      'Automatic next enters a different consolidation pattern before introducing new keys');
+    setValue('#after-lesson', 'ask', 'change');
+    type(second.code.slice(0, 2));
+    click('[data-page="dashboard"]');
+    expect(get('#dashboard-start').textContent.includes('继续') && get('#dashboard-progress').value === 0,
+      'An unfinished second round stays resumable without credit for a full lesson');
+    click('#dashboard-start');
+    expect(material() === second.code && input().value === second.code.slice(0, 2), 'Resuming round two restores its own material and progress');
+    type(second.code.slice(2));
+    expect(get('#finish-note').textContent.includes('两轮已达标') && records().some(r => r.round === 2 && r.accuracy === 100),
+      'The second passing pattern produces its own credited result');
+    shortcut('Enter', 'Enter');
+    expect(!result.open && get('#page-title').textContent === pairs.title && get('#progress').textContent === '0' &&
+      document.activeElement === input(), 'Enter advances to the next guided lesson without inserting a newline');
+    setValue('#after-lesson', 'repeat', 'change');
+    type(pairs.code);
+    await wait(3300);
+    expect(!result.open && get('#page-title').textContent === pairs.title && get('#progress').textContent === '0' &&
+      document.activeElement === input(), 'Loop mode restarts the completed lesson unattended');
+    setValue('#after-lesson', 'next', 'change');
+    type(pairs.code);
+    shortcut(' ', 'Space');
+    await wait(3300);
+    expect(result.open, 'Space keeps the results on screen past the automatic transition');
+    shortcut('Escape', 'Escape');
+    expect(!result.open && !get('#dashboard').hidden, 'Escape returns from the result to the dashboard');
+    expect(get('#dashboard-progress').value === 1, 'A completed two-round foundation counts once in the selected language');
+    setValue('#dashboard-language', 'java', 'change');
+    expect(get('#dashboard-progress').value === 0, 'The same track has separate language progress');
+    setValue('#dashboard-unit', 'development', 'change');
+    click('#dashboard-browse');
+    expect(!get('#library').hidden && get('#language').value === 'java' && get('#unit-filter').value === 'development' &&
+      document.querySelectorAll('#course-list .unit-card').length === 6, 'Directed training opens the requested language and chapter');
+    click('[data-page="dashboard"]');
+    setValue('#dashboard-query', 'throw', 'input');
+    click('#dashboard-keywords');
+    expect(get('#language').value === 'java' && get('#search').value === 'throw' && get('#keywords-tab').getAttribute('aria-pressed') === 'true',
+      'Expert keyword search preserves the requested language and query');
+    click('#course-list [data-lesson="kw-throw"]');
+    const word = window.TypeCatalog.getLesson('java', 'kw-throw');
+    type(word.code);
+    await wait(3300);
+    expect(!result.open && get('#page-title').textContent !== word.title && document.activeElement === input(),
+      'Automatic next enters a new keyword lesson and gives it typing focus');
+    click('#choose');
+    setValue('#unit-filter', 'keyboard', 'change');
+    click('#course-list [data-lesson="home-anchors"]');
+    setValue('#after-lesson', 'ask', 'change');
+    type('xxxxxxx');
+    for (let i = 0; i < 7; i++) backspace();
+    type(course.getLesson('java', 'home-anchors').code);
+    shortcut('Enter', 'Enter');
+    expect(get('#page-title').textContent === pairs.title, 'Targeted practice can advance on one low-accuracy pass');
+    click('#choose');
+    setValue('#unit-filter', 'keyboard', 'change');
+    const lastId = course.units.find(unit => unit.id === 'keyboard').lessons.at(-1).id;
+    click('#course-list [data-lesson="' + lastId + '"]');
+    setValue('#after-lesson', 'next', 'change');
+    type(course.getLesson('java', lastId).code);
+    await wait(3300);
+    expect(result.open && get('#finish-countdown').hidden, 'Directed auto-next stops after the last course in the chosen chapter');
+    shortcut('Enter', 'Enter');
+    expect(!result.open && !get('#library').hidden && get('#unit-filter').value === 'keyboard',
+      'Enter at the chapter boundary returns to the chosen unit instead of changing subjects');
+    click('[data-page="dashboard"]');
+    setValue('#dashboard-language', 'c', 'change');
+    click('#dashboard-start');
+    setValue('#after-lesson', 'ask', 'change');
+    type(course.getLesson('c', 'home-anchors').code);
+    shortcut('Enter', 'Enter');
+    type(course.getLesson('c', 'home-anchors', 2).code.slice(0, 2));
+    type('x');
+    click('[data-page="dashboard"]');
+    return 'two-round accuracy gating, distinct materials, exact resume, keyboard replay / next / home, automatic next and loop, paused countdown, directed chapter and keyword freedom';
+  }
   async function run() {
-    await checkOfflineFonts();
     const phase = new URLSearchParams(location.search).get('phase');
+    expect(!get('#dashboard').hidden, 'Opening the app presents the training dashboard');
+    if (phase === 'learning-flow') return checkLearningFlow();
+    if (phase === 'round-reload') {
+      setValue('#dashboard-language', 'c', 'change');
+      const lesson = window.TypeCatalog.getLesson('c', 'home-anchors', 2);
+      const saved = JSON.parse(localStorage.getItem('typecraft.draft.c.home-anchors@2'));
+      expect(saved?.round === 2 && saved.text === lesson.code && saved.index === 2 && saved.wrong === 'x',
+        'Second-round data persists with its own source and key');
+      click('#dashboard-start');
+      expect(get('#page-sub').textContent.includes('第 2 / 2 轮') && get('#progress').textContent === '2' &&
+        get('.mistyped').textContent === 'x' && document.activeElement === input(), 'A fresh browser session reopens the exact consolidation draft');
+      return 'second-round material, pending error and credit after an actual browser restart';
+    }
+    if (phase === 'practice' || phase === 'reduced' || phase === 'reload') openStringLesson();
+    await checkOfflineFonts();
+    await wait(120); // Allow the first layout of a board previously hidden on the dashboard.
     if (phase === 'reload') {
       expect(get('#editor-theme').value === 'github-light' && get('.editor').dataset.theme === 'github-light',
         'Editor appearance survives a full browser restart');
       expect(get('#correction-mode').value === 'retry', 'The preferred correction mode survives reopening');
+      expect(get('#after-lesson').value === 'repeat' && get('#toggle-hands').getAttribute('aria-pressed') === 'false' &&
+        get('.tk-overlay').getBoundingClientRect().width === 0, 'Hands visibility and completion policy survive reopening');
+      click('#toggle-hands');
       expect(get('input[name="codeSize"][value="large"]').checked && get('input[name="motion"][value="reduced"]').checked,
         'Both display preferences survive reopening');
       openDisplay();
@@ -285,12 +444,15 @@ function exerciseBrowser() {
       return 'system reduced motion, immediate forward and reverse caret positioning';
     }
     expect(location.protocol === 'file:', 'Application opens from a file URL');
-    expect(get('#page-title').textContent.includes('字符串基础'), 'First lesson is available offline');
+    expect(get('#page-title').textContent.includes('字符串基础'), 'Selected lesson is available offline');
     expect(get('#correction-mode').value === 'backspace', 'First launch uses correction with Backspace');
     expect(get('#language').options.length === 4, 'Four programming languages available');
     expect(get('#editor-theme').value === 'vscode' && get('.editor').dataset.theme === 'vscode',
       'First launch uses the VS Code editor theme');
     expect(document.querySelectorAll('.tk-key').length === 61, 'All ANSI typing keys are visible');
+    expect(get('#read-current').textContent === get('#code .here').textContent &&
+      get('#read-after').textContent.startsWith('td::') && get('#next-finger').textContent.includes('无名指'),
+      'The keyboard-side reading strip supplies the original source, current character and finger in one place');
     keyIsLit('KeyS', 0, 1);
     const cap = get('.tk-key[data-code="KeyS"]');
     expect(cap.getBoundingClientRect().width > 10, 'Keycaps are laid out');
@@ -298,13 +460,17 @@ function exerciseBrowser() {
       expect(Math.abs(row.lastElementChild.getBoundingClientRect().right - row.getBoundingClientRect().right) < 2,
         'Wide keys align with the right edge of each keyboard row');
     }
-    const fingers = get('.tk-drawing').getBoundingClientRect();
-    expect(fingers.width > 70 && fingers.height > 40, 'Two hand diagrams are visible');
+    const hands = get('.tk-keyboard > .tk-overlay').getBoundingClientRect();
+    const board = get('.tk-keyboard').getBoundingClientRect();
+    expect(hands.width > board.width * .9 && hands.top >= board.top - 1 && hands.bottom <= board.bottom + 1,
+      'Hands share the keyboard panel and its coordinate space');
     expect(getComputedStyle(cap).backgroundColor !== getComputedStyle(get('.tk-key[data-code="KeyT"]')).backgroundColor,
       'Highlighted key differs visibly from neighboring keys');
 
     type('s');
     keyIsLit('KeyT', 0, 3);
+    expect(get('#read-before').textContent.endsWith('s') && get('#read-current').textContent === 't',
+      'The nearby source follows the editor by one character');
     const standardSize = parseFloat(getComputedStyle(get('#code')).fontSize);
     openDisplay();
     expect(get('#editor-scroll').dataset.inputState === 'paused', 'Leaving the input pauses the exercise');
@@ -397,8 +563,8 @@ function exerciseBrowser() {
     expect(get('.history-empty').textContent.includes('Python') && !get('#history').querySelector('.summary-card'),
       'Empty language history presents a starting action without zero-filled statistics');
     click('#first-practice');
-    expect(get('#language').value === 'python' && get('#page-title').textContent.includes('字符串基础') &&
-      get('#code').textContent.includes('word ='), 'Starting from empty history falls back from a Java-only keyword to a Python lesson');
+    expect(get('#language').value === 'python' && get('#page-title').textContent === window.TypeCatalog.getLesson('python', 'home-anchors').title,
+      'Starting from empty history falls back from a Java-only keyword to the first Python lesson');
     click('#choose');
     setValue('#unit-filter', 'development', 'change');
     expect(document.querySelectorAll('.unit-card').length === 6, 'Six development scenarios can be browsed separately');
@@ -419,7 +585,9 @@ function exerciseBrowser() {
     expect(get('.mistyped').textContent === '!', 'Wrong input is shown beside the caret');
     backspace();
     type(lesson.code.slice(0, chinese.index));
-    expect(!document.querySelector('.tk-key.is-target'), 'IME text releases physical key target');
+    expect(get('#ime-badge[role="status"]').textContent.includes('中文输入法'), 'The first required Han character announces the switch to Chinese');
+    expect(!document.querySelector('.tk-key.is-target, .tk-overlay .is-target, .tk-overlay .is-modifier'),
+      'IME text releases the key and both hand targets');
     // Model a composing candidate and browser commit. System candidate windows are outside this test.
     const prefix = input().value;
     function startPinyin() {
@@ -435,17 +603,29 @@ function exerciseBrowser() {
     input().dispatchEvent(new CompositionEvent('compositionend', { data: '', bubbles: true }));
     await Promise.resolve();
     expect(Number(get('#progress').textContent) === chinese.index, 'Cancelling preedit leaves the original character pending');
+    expect(get('#input-hint').textContent.includes('中文') && !get('#key-prompt').textContent.includes('切回英文'),
+      'Cancelling the candidate keeps the Chinese input instruction');
     startPinyin();
     input().value = prefix + chinese[0];
     input().dispatchEvent(new CompositionEvent('compositionend', { data: chinese[0], bubbles: true }));
     input().dispatchEvent(new InputEvent('input', { data: chinese[0], inputType: 'insertText', bubbles: true }));
     await Promise.resolve();
     expect(Number(get('#progress').textContent) === chinese.index + chinese[0].length, 'IME commit is counted once');
-    for (const character of lesson.code.slice(chinese.index + chinese[0].length)) type(character);
+    const afterChinese = lesson.code.slice(chinese.index + chinese[0].length);
+    const delimited = afterChinese.match(/^(\s+)(\S)/);
+    expect(delimited, 'Mixed-language fixture switches via whitespace into code');
+    const switchVisible = () => ['#input-hint', '#key-prompt', '#ime-badge'].every(s => get(s).textContent.includes('切回英文'));
+    expect(switchVisible(), 'The last Chinese character prompts an explicit switch to English next to both code and keys');
+    type(delimited[1]);
+    expect(switchVisible(), 'Return or indentation keeps the language-switch instruction');
+    type('；');
+    expect(switchVisible(), 'An unintended full-width code symbol keeps the switch-to-English instruction');
+    type(delimited[2]);
+    expect(!get('#key-prompt').textContent.includes('切回英文'), 'The first correct English code character clears the switch instruction');
+    for (const character of afterChinese.slice(delimited[0].length)) type(character);
     expect(Number(get('#progress').textContent) === lesson.code.length, 'Lesson completed');
-    const reviewAction = Array.from(get('#dialog-actions').children).find(button => button.textContent === '复练易错片段');
-    expect(reviewAction, 'Review action is offered for mistakes');
-    reviewAction.click();
+    expect(get('#completion').open && !get('#finish-review').hidden, 'Review action is offered for mistakes');
+    shortcut('f', 'KeyF');
     expect(get('#page-title').textContent.includes('易错片段') && get('#code').textContent.includes('记录总数'),
       'Targeted review reuses the original code line containing the missed key');
     click('[data-page="history"]');
@@ -460,6 +640,11 @@ function exerciseBrowser() {
     chooseDisplay('codeSize', 'large');
     chooseDisplay('motion', 'reduced');
     closeDisplay();
+    click('[data-page="practice"]');
+    setValue('#after-lesson', 'repeat', 'change');
+    click('#toggle-hands');
+    expect(get('.tk-key.is-target').getBoundingClientRect().width > 0 && get('.tk-overlay').getBoundingClientRect().width === 0,
+      'Hiding translucent hands leaves the physical key guidance visible');
     return 'offline entry, four editor themes, stable typing layout, caret retargeting, two correction modes, pause and resume, finger guidance, course navigation, IME cancellation and commit, targeted review and history';
   }
   window.addEventListener('load', () => {
@@ -475,8 +660,9 @@ function checkPage(browser, temporary, pagePath, phase) {
     '--disable-component-update', '--disable-sync', '--host-resolver-rules=MAP * ~NOTFOUND',
     phase === 'reload' ? '--window-size=550,850' : '--window-size=1440,1000',
     ...(phase === 'reduced' ? ['--force-prefers-reduced-motion'] : []),
-    '--virtual-time-budget=6000', '--dump-dom',
-    '--user-data-dir=' + path.join(temporary, phase === 'reduced' ? 'reduced-profile' : 'profile'), url.href,
+    '--virtual-time-budget=' + (phase === 'learning-flow' ? 20000 : 6000), '--dump-dom',
+    '--user-data-dir=' + path.join(temporary, ['practice', 'reload'].includes(phase) ? 'profile' :
+      phase === 'round-reload' ? 'learning-flow-profile' : phase + '-profile'), url.href,
   ], { encoding: 'utf8', windowsHide: true, timeout: 30000, maxBuffer: 4 * 1024 * 1024 });
   if (result.error) throw result.error;
   assert.equal(result.status, 0, result.stderr.slice(-2000));
@@ -505,6 +691,8 @@ try {
   checkPage(browser, temporary, pagePath, 'practice');
   checkPage(browser, temporary, pagePath, 'reload');
   checkPage(browser, temporary, pagePath, 'reduced');
+  checkPage(browser, temporary, pagePath, 'learning-flow');
+  checkPage(browser, temporary, pagePath, 'round-reload');
 } finally {
   const ownedDirectory = fs.realpathSync(temporary);
   assert.equal(path.dirname(ownedDirectory), temporaryRoot);

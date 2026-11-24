@@ -4,6 +4,32 @@
   const development = window.TypeDevelopment;
   const keywords = window.TypeKeywords;
   const units = [...core.units, ...development.units];
+  const foundationIds = new Set(units.find(unit => unit.id === "keyboard").lessons
+    .filter(item => core.getLesson("cpp", item.id).kind === "keys").map(item => item.id));
+  const pathIds = new Set(units.flatMap(unit => unit.lessons.map(item => item.id)));
+  const minAccuracy = 90;
+  const requiredRounds = 2;
+  function qualifies(record) {
+    return Number.isSafeInteger(record.correct) && Number.isSafeInteger(record.attempts) && record.attempts > 0
+      ? record.correct * 100 >= minAccuracy * record.attempts : record.accuracy >= minAccuracy;
+  }
+  function learningProgress(records, language) {
+    const completed = new Set();
+    const earned = new Map();
+    for (const record of records) {
+      if (record.language !== language || !pathIds.has(record.lessonId)) continue;
+      if (!foundationIds.has(record.lessonId)) { completed.add(record.lessonId); continue; }
+      if (!qualifies(record)) continue;
+      const credit = record.round === 2 ? 2 : 1; // Older records were all made on the first text.
+      earned.set(record.lessonId, (earned.get(record.lessonId) || 0) | credit);
+    }
+    const rounds = {};
+    for (const [id, mask] of earned) {
+      rounds[id] = mask === 3 ? 2 : mask === 1 ? 1 : 0;
+      if (mask === 3) completed.add(id);
+    }
+    return { completed, rounds };
+  }
   const labels = { "\n": "换行", "\t": "Tab", " ": "空格" };
 
   function originalLesson(language, id) {
@@ -18,13 +44,15 @@
       .sort((a, b) => b[1] - a[1])
       .slice(0, 3)
       .map(([key]) => key.codePointAt(0).toString(16));
-    return missed.length ? ["review", originalId, missed.join("-")].join("~") : null;
+    const isSecondRound = record.round === 2 || record.lessonId.split("~")[3] === "2";
+    return missed.length ? ["review", originalId, missed.join("-")].join("~") + (isSecondRound ? "~2" : "") : null;
   }
 
   function reviewLesson(language, id) {
-    const [, originalId, encoded] = id.split("~");
+    const [, originalId, encoded, round] = id.split("~");
     if (!encoded || !/^[0-9a-f]{1,6}(-[0-9a-f]{1,6}){0,2}$/.test(encoded)) return null;
-    const original = originalLesson(language, originalId);
+    const original = round === "2" && foundationIds.has(originalId) ?
+      core.practiceVariant(language, originalId, 2) : originalLesson(language, originalId);
     if (!original) return null;
     const codes = encoded.split("-").map(value => parseInt(value, 16));
     if (codes.some(code => code > 0x10ffff)) return null;
@@ -57,9 +85,11 @@
     };
   }
 
-  function getLesson(language, id) {
+  function getLesson(language, id, round = 1) {
     if (typeof id !== "string" || !core.languages.some(entry => entry.id === language)) return null;
+    if (round === 2 && foundationIds.has(id)) return core.practiceVariant(language, id, round);
     return id.startsWith("review~") ? reviewLesson(language, id) : originalLesson(language, id);
   }
-  window.TypeCatalog = { languages: core.languages, units, getLesson, reviewId, keywords: keywords.list };
+  window.TypeCatalog = { languages: core.languages, units, getLesson, reviewId, keywords: keywords.list,
+    foundationIds, minAccuracy, requiredRounds, qualifies, learningProgress };
 })();

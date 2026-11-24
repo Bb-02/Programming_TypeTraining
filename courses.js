@@ -19,12 +19,240 @@
     "int a[] = {" + values + "};", "int a[] = {" + values + "};",
     "a = [" + values + "]", "int[] a = {" + values + "};");
   const lesson = (id, title, description, ...blocks) => ({ id, title, description, blocks, kind: "code" });
-  const keys = (id, title, description, ...blocks) => ({ id, title, description, blocks, kind: "keys" });
+  const keys = (id, title, description, blocks, reinforcement) => ({ id, title, description, blocks, reinforcement, kind: "keys" });
 
   const curriculum = [
     {
-      id: "keyboard", title: "键位与指法", description: "从一个字符串出发，让常用字母和编程符号形成肌肉记忆。",
+      id: "keyboard", title: "键位与指法", description: "从 F、J 的凸点起步，逐排认识字母、数字和编程符号，最后连成一段代码。",
       lessons: [
+        keys("home-anchors", "F、J 与空格", "用两个食指找到凸点，再用拇指分开每组。",
+          [
+            common("找到两个凸点", "左食指放 F，右食指放 J。输入小写字母，每个空格敲一次空格键；换组时摸一摸两个凸点。", "f f j j fj fj jf jf fjf jfj")
+          ],
+          [
+            common("看清哪只手重复", "把一组看完再起手。ff 或 jj 由同一根食指连敲，空格交给拇指。", "fj jff jfj ffj fjjf jffj")
+          ]
+        ),
+        keys("home-left", "左手基准键", "把左手四指依次放在 A、S、D、F，分清相邻两指。",
+          [
+            common("从 F 找到 D", "左食指留在 F 的凸点旁，用中指按 D。", "fd fd df fdd"),
+            common("向左找到 S 和 A", "S 用无名指，A 用小指。每次只抬需要的那根手指。", "fs sf fa af asdf"),
+            common("试一个短词", "sad、fad 都以 ad 收尾，首字母由不同手指负责。", "sad fad add")
+          ],
+          [
+            common("同一键或相邻键", "ss、dd 各用同一根手指连敲，换到 af 时再交给小指和食指。", "ss dd af sa df"),
+            common("连成左手短词", "dad 里中指要回来，adds 中间的 d 要打两次。", "dad adds sass fad")
+          ]
+        ),
+        keys("home-right", "右手基准键", "右手从 J 出发，向外找到 K、L 和英文分号。",
+          [
+            common("J 与 K", "右食指按 J，中指按 K。摸到凸点再开始下一组。", "jk kj jkk kjj"),
+            common("L 与分号", "右无名指按 L，小指按英文分号。留意 l 和 ; 的先后。", "jl lj j; ;j l;"),
+            common("四指依次落下", "每一组都以 J 起步，换一根手指收尾。", "jk jl j; jkl;")
+          ],
+          [
+            common("从外侧回到 J", "小指、无名指和中指轮流起手，食指在最后接回 J。", ";lj lkj kjj"),
+            common("连续再换指", "ll、kk 用同一根手指重复；行末用小指按分号。", "jll kkj lkl j;j;")
+          ]
+        ),
+        keys("home-row", "基准键定位", "先找到 F 和 J 的凸点，让双手回到主键区。",
+          [
+            common("左手落位", "左手小指、无名指、中指、食指依次负责 A、S、D、F。每组结束让食指回到 F。", "asdf fdsa"),
+            common("右手落位", "右手食指、中指、无名指、小指依次负责 J、K、L、分号。", "jkl; ;lkj"),
+            common("交换左右手", "先敲左手键，再敲右手键。空格交给拇指，双手其余手指保持放松。", "fj dk sl a;")
+          ],
+          [
+            common("隔位换手", "左手先打，再让右手接另一列的键。每组第二个键都在右手一侧。", "ak sl dj f;"),
+            common("把基准键连成词", "flask 从左食指起步，交给右无名指打 l，然后回到左手输入 as。", "ask flask lad;")
+          ]
+        ),
+        keys("home-center", "两根食指的内侧键", "左食指从 F 向内敲 G，右食指从 J 向内敲 H。",
+          [
+            common("同排伸指", "G 在 F 右边，H 在 J 左边。其余三指留在各自的基准键附近。", "fgf jhj fg jh"),
+            common("向中央会合", "gh 由左食指交给右食指；在下一组里再换一次方向。", "gh hg fgh jhg"),
+            common("熟悉常见词形", "flag 中的 g 在末尾，hash 则要用右食指敲两次 h。", "flag hash")
+          ],
+          [
+            common("分辨内外两格", "gh 和 fj 都要交接双手，两组落点相距一格。", "gh fj hfj gjh"),
+            common("在词尾回位", "dash 以右食指收尾，flags 在 g 后还要回左无名指敲 s。", "dash flags gag")
+          ]
+        ),
+        keys("upper-ei", "上排 E 与 I", "两根中指从 D、K 向上一排，分别敲 E、I。",
+          [
+            common("中指上移后回位", "从 D 上探 E，从 K 上探 I。每敲完一个上排键，回到同一只手的基准键。", "ded kik de ki"),
+            common("跨手接上第二键", "e 和 i 轮流出现时，一边抬指，另一边准备。", "ei ie die kid"),
+            common("进入程序里的短词", "if 从右中指起手，else 中有两个 e。", "id if else")
+          ],
+          [
+            common("在 E 和 I 间交换", "ei 中间不用停；遇到空格再把中指放回 D 和 K。", "eid iei die"),
+            common("读完整个词再敲", "file 与 field 的开头都是 fi。看清 i 后是 l 还是 e，再继续输入。", "file field idle seek")
+          ]
+        ),
+        keys("upper-ru", "上排 R 与 U", "左、右食指从 F、J 向上敲 R、U。",
+          [
+            common("对准上一排", "左食指往 R，右食指往 U，随后各自回到凸点。", "frf juj fr ju"),
+            common("把两侧接起来", "ru 先左后右。读到 r 后就准备右手。", "ru ur fur rug"),
+            common("写出熟悉的变量名", "user 以右食指起手，用左食指输入最后的 r。", "user rule")
+          ],
+          [
+            common("遇到重复的 R", "rr 连敲时保持同一根食指，后面的 u 再交给右手。", "rru urr rude"),
+            common("练出连贯的词形", "args 里的 r 和 g 都由左食指负责，留出移动时间。", "args rules sure")
+          ]
+        ),
+        keys("upper-ty", "上排 T 与 Y", "沿两根食指的内侧斜上方找 T、Y。",
+          [
+            common("多伸一格", "从 F 找 T，从 J 找 Y。练完一组，用凸点确认双手位置。", "ftf jyj ft jy"),
+            common("读到 Y 就换手", "ty 先左后右，try 中间的 r 仍由左食指负责。", "ty yt try yet"),
+            common("连写代码中的词", "true 以左食指起步，yield 以右食指起步。", "true yield")
+          ],
+          [
+            common("左右食指轮流起步", "开头的 y 和 t 使用不同的手指，留意下一组从哪边开始。", "yet sty tidy"),
+            common("把新键放进短词", "retry 中 t 后还是左食指打 r，结尾交给右手的 y。", "retry style result")
+          ]
+        ),
+        keys("upper-left", "上排左侧 Q 与 W", "用小指与无名指补齐上排左侧的两个键。",
+          [
+            common("从 A、S 向上探", "左小指从 A 到 Q，左无名指从 S 到 W。", "aqa sws aq sw"),
+            common("换手输入 QU", "q 交给左小指，紧跟的 u 交给右食指。", "qu quit queue"),
+            common("在循环中认出 W", "while 从 W 开始；write 的 w、r 都由左手完成。", "while write")
+          ],
+          [
+            common("先找 Q 再写完整", "query 中 q 起手，随后右食指打 u，最后又要回到右食指打 y。", "quad query"),
+            common("分清相邻的起手键", "wait 从无名指起步，quit 从小指起步。", "wait quit wire")
+          ]
+        ),
+        keys("upper-right", "上排右侧 O 与 P", "从 L 和分号向上，用右无名指和小指敲 O、P。",
+          [
+            common("两个外侧手指", "L 向上是 O，分号向上是 P。保持右食指轻触 J 附近。", "lol ;p; op po"),
+            common("处理重复的 O", "pool 与 loop 都有连续的 oo，用同一根无名指连敲。", "pop pool loop"),
+            common("在短词中换手", "group 里的 o 与 p 之间要插入由右食指敲的 u。", "group port")
+          ],
+          [
+            common("区分 O 开头和 P 开头", "读完一组再起手，第二组要从右小指开始。", "oil poll opal"),
+            common("同一行练两个词尾", "props 以 ps 收尾；output 的两个 u 都由右食指打。", "props output")
+          ]
+        ),
+        keys("upper-words", "上排与主键区交替", "把已学的两排组合为程序里的短词。",
+          [
+            common("用两只手读短词", "get 的 g 和 t 都由左食指负责；put 则从右侧开始。", "get put set"),
+            common("延长一个词", "filter 在 l 后切回左手，request 从 r 过渡到 q。", "filter request"),
+            common("连续写两组名称", "先看清每个词的开头和结尾，空格只敲一次。", "user role query")
+          ],
+          [
+            common("找到下一个起手键", "先打 if 的 i，再以左中指的 e 开始 else。", "if else try"),
+            common("把相同字母放进新顺序", "state 中的两个 t 由同一根食指敲；array 中的两个 r 连续出现。", "state array result")
+          ]
+        ),
+        keys("lower-cv", "下排 C 与 V", "左中指从 D 够到 C，左食指从 F 够到 V。",
+          [
+            common("向下一排再回来", "敲 C 时左食指仍靠近 F；敲 V 时由食指向下移动。", "dcd fvf dc fv"),
+            common("把新字母放到词首", "case 用中指起手，value 用食指起手。", "case value"),
+            common("在词中伸指", "active 的 c 与 v 之间隔着两个字母，目光跟着代码往前走。", "active vector")
+          ],
+          [
+            common("同手相邻两指", "cv 从中指交给食指；vc 则让食指先按。", "cv vc civic"),
+            common("分辨常见词形", "slice 里只有一个 c，class 以两个 s 收尾。", "slice class service")
+          ]
+        ),
+        keys("lower-zxb", "下排 Z、X 与 B", "用左小指找 Z，无名指找 X，食指向内够到 B。",
+          [
+            common("从左侧基准位下探", "从 A 到 Z，从 S 到 X；两次伸指都留在左手侧。", "aza sxs az sx"),
+            common("让食指到 B", "B 比 V 更靠键盘中央。用左食指敲完，再把指尖带回 F。", "fbf vb box"),
+            common("短词里找落点", "size 只敲一次 z；byte 以左食指的 b 起手。", "size byte exact")
+          ],
+          [
+            common("区分 Z 与 X", "两键相邻，分别用小指和无名指，敲完回到 A、S。", "zx xz zero exit"),
+            common("把 B 接到其他手指", "buffer 中的 ff 用左食指重复敲；box 末尾的 x 用无名指。", "buffer box bytes")
+          ]
+        ),
+        keys("lower-nm", "下排 N 与 M", "右食指从 J 向下，分别练习靠中央的 N 和靠右的 M。",
+          [
+            common("辨认两个落点", "N 和 M 都由右食指负责。用每组之间的空格回到 J。", "jnj jmj nm mn"),
+            common("同一指连续移动", "min 中 i 由中指敲，m 和 n 分别让食指换一个落点。", "min name main"),
+            common("读出完整名称", "index 中的 n 用右食指，末尾的 x 要切回左无名指。", "index enum")
+          ],
+          [
+            common("看清谁先谁后", "mn 与 nm 都由右食指完成。用凸点重新定位再写下组。", "mn nm man noun"),
+            common("练习变量名称", "minimum 里右食指反复换位，让每个字母都有一次清楚的落键。", "minimum number map")
+          ]
+        ),
+        keys("lower-punctuation", "下排逗号、句点和斜杠", "用右中指打逗号、无名指打句点、小指打正斜杠。",
+          [
+            common("从基准位找标点", "K、L、分号三键的下排依次是逗号、句点、斜杠。保持英文半角。", "k,k l.l ;/; ,./"),
+            common("分隔与扩展名", "x 和 y 之间写一个逗号。点号后直接跟文件扩展名。", "x,y log.csv"),
+            common("读一条简短路径", "目录名后用正斜杠，文件名后用点号。", "src/main.c")
+          ],
+          [
+            common("同一行切换三个标点", "先用逗号分开两个名字，再在下个词中打出路径。", "a,b test/io"),
+            common("换一种文件路径", "lib 后接斜杠，sort 和 py 之间用英文句点。", "lib/sort.py a.java")
+          ]
+        ),
+        keys("number-left", "数字行 1 到 5", "左侧四根手指上探数字行，食指兼顾 4、5。",
+          [
+            common("先练 1、2、3", "左小指、无名指、中指依次上探，各自回到 A、S、D。", "a1a s2s d3d"),
+            common("食指上探两个数字", "4、5 都归左食指。5 更靠内侧，敲完后回 F 定位。", "f4f f5f 45 54"),
+            common("把数字接到名称后", "变量名后紧接数字，整组写完再输入空格。", "row1 row2 col3 id45")
+          ],
+          [
+            common("变换数字顺序", "读完每组再落指，14 和 25 都从外侧指交给食指。", "14 25 31 453"),
+            common("在新的名称里定位", "连续的两个数字也要分别敲下。", "step3 part24 id51")
+          ]
+        ),
+        keys("number-right", "数字行 6 到 0", "右食指负责 6、7，随后用中指、无名指、小指完成 8、9、0。",
+          [
+            common("食指与中指", "右食指分别上探 6 和 7，右中指从 K 向上找 8。", "j6j j7j k8k"),
+            common("靠右的 9 和 0", "从 L 用无名指敲 9，从分号用小指敲 0。", "l9l ;0; 90 67"),
+            common("两边的数字连写", "按数字本身决定哪只手落下，短词后直接接数字。", "port80 id64 row19")
+          ],
+          [
+            common("分散在两边的数字", "68 要从右食指交给中指，97 则由无名指起步。", "68 97 20 506"),
+            common("用数字标记容量", "留意 buf16 中的 1 与 6 由不同的手负责。", "buf16 size90 page48")
+          ]
+        ),
+        keys("shift-keys", "双手配合 Shift", "用一侧手指输入字母，另一侧小指按住 Shift。",
+          [
+            common("左侧字母大写", "S、T、F 都在键盘左侧。用右手小指按 Shift，在输入每个大写字母后松开。", "Ss Tt Ff"),
+            common("右侧字母大写", "J、K、L 交给右手。用左手小指配合 Shift，然后回到基准键。", "Jj Kk Ll"),
+            common("代码里的大小写", "在驼峰命名中只把需要区分单词的位置大写，注意 maxValue 中间的 V。", "String maxValue Node")
+          ],
+          [
+            common("交替使用两侧 Shift", "A 用右小指按 Shift；K 用左小指按 Shift，打完大写马上松开。", "Aa Kk Ww Mm"),
+            common("只在词边界大写", "rowCount 的 C 用右侧 Shift；isOpen 的 O 则用左侧 Shift。", "rowCount isOpen NodeId")
+          ]
+        ),
+        keys("symbol-pairs", "括号与引号", "在英文半角状态下配对输入编程标点。",
+          [
+            common("三种括号", "按美式 QWERTY 布局，圆括号用 Shift 配合 9、0，花括号用 Shift 配合方括号键。", "() [] {}"),
+            common("引号切换", "英文单引号和双引号共享一个键。使用双引号时，左手小指按 Shift。", "'a' \"a\""),
+            common("包住表达式", "先敲开括号，写完索引或参数，再敲闭括号。注意嵌套时的闭合顺序。", "a[i] f(x) f(a[i])")
+          ],
+          [
+            common("分清方括号和花括号", "索引不用 Shift。花括号要用左小指按 Shift，右小指依次打两个方括号键。", "v[j] {x} v[i]"),
+            common("括号里放一个字符", "先打圆括号，再输入引号；参数结束时按相反的层次闭合。", "put(\"x\") get('y')")
+          ]
+        ),
+        keys("operator-keys", "运算符连打", "练习竞赛代码里最容易漏掉一个字符的运算符。",
+          [
+            common("比较符号", "用相同节奏把两个字符敲完整。等号由右手小指负责。", "== != <= >="),
+            common("更新变量", "先输入运算符再输入等号。运算符之间各有一个空格。", "+= -= *= /="),
+            common("连成表达式", "先看清 <= 与 == 的区别。用拇指控制符号两侧的空格。", "i <= n   a != b   x == y")
+          ],
+          [
+            common("比较和更新分开读", "== 用两个等号，!= 先敲感叹号再敲等号。每个比较符两边各留一个空格。", "a == b n != m"),
+            common("交替写两种更新", "第一组增加 2，第二组减少 3。复合赋值的两个符号紧挨着。", "x += 2 y -= 3")
+          ]
+        ),
+        keys("string-keys", "拆解 string", "把六个字母拆成动作组，再匀速连成一个词。",
+          [
+            common("逐键定位", "s 左无名指，t、r 左食指，i 右中指，n 右食指，g 左食指。字母之间的空格给双手留出定位时间。", "s t r i n g"),
+            common("连接字母对", "st 由左手完成，ri 交接到右手，ng 再回到左手。每一对都尽量均匀。", "st ri ng"),
+            common("连贯输入", "把前面三组连接起来。第二遍保持相同节奏，打完再看速度。", "string string")
+          ],
+          [
+            common("练习交接处", "str 的三个字母都由左手开始处理；遇到 i 时让右中指接过去。", "str stri ing ring"),
+            common("从短词扩展到完整词", "先写 ring，再写含同一结尾的 string。名字 strings 还需要左无名指收尾。", "ring string strings")
+          ]
+        ),
         lesson("string-basics", "字符串基础", "用字符串变量保存一段问候，再把它拼接并输出。跟随亮起的键位逐字输入。",
           block("声明字符串", variants(
             "std::string 是 C++ 标准库的字符串类型。s 用左手无名指，t、r 用左手食指，i 用右手中指，n 用右手食指，g 用左手食指。",
@@ -43,31 +271,6 @@
             "puts 会在输出后换行。本片段用到 <string.h> 和 <stdio.h>。", "函数名 print 后紧跟圆括号。把 word 作为参数，输出 hello world。",
             "System 和 String 一样以大写字母开头。两个英文句点把调用连接起来。"),
             "std::cout << word << '\\n';", "puts(word);", "print(word)", "System.out.println(word);")
-        ),
-        keys("home-row", "基准键定位", "先找到 F 和 J 的凸点，让双手回到主键区。",
-          common("左手落位", "左手小指、无名指、中指、食指依次负责 A、S、D、F。每组结束让食指回到 F。", "asdf fdsa"),
-          common("右手落位", "右手食指、中指、无名指、小指依次负责 J、K、L、分号。", "jkl; ;lkj"),
-          common("交换左右手", "先敲左手键，再敲右手键。空格交给拇指，双手其余手指保持放松。", "fj dk sl a;")
-        ),
-        keys("string-keys", "拆解 string", "把六个字母拆成动作组，再匀速连成一个词。",
-          common("逐键定位", "s 左无名指，t、r 左食指，i 右中指，n 右食指，g 左食指。字母之间的空格给双手留出定位时间。", "s t r i n g"),
-          common("连接字母对", "st 由左手完成，ri 交接到右手，ng 再回到左手。每一对都尽量均匀。", "st ri ng"),
-          common("连贯输入", "把前面三组连接起来。第二遍保持相同节奏，打完再看速度。", "string string")
-        ),
-        keys("shift-keys", "双手配合 Shift", "用一侧手指输入字母，另一侧小指按住 Shift。",
-          common("左侧字母大写", "S、T、F 都在键盘左侧。用右手小指按 Shift，在输入每个大写字母后松开。", "Ss Tt Ff"),
-          common("右侧字母大写", "J、K、L 交给右手。用左手小指配合 Shift，然后回到基准键。", "Jj Kk Ll"),
-          common("代码里的大小写", "在驼峰命名中只把需要区分单词的位置大写，注意 maxValue 中间的 V。", "String maxValue Node")
-        ),
-        keys("symbol-pairs", "括号与引号", "在英文半角状态下配对输入编程标点。",
-          common("三种括号", "按美式 QWERTY 布局，圆括号用 Shift 配合 9、0，花括号用 Shift 配合方括号键。", "() [] {}"),
-          common("引号切换", "英文单引号和双引号共享一个键。使用双引号时，左手小指按 Shift。", "'a' \"a\""),
-          common("包住表达式", "先敲开括号，写完索引或参数，再敲闭括号。注意嵌套时的闭合顺序。", "a[i] f(x) f(a[i])")
-        ),
-        keys("operator-keys", "运算符连打", "练习竞赛代码里最容易漏掉一个字符的运算符。",
-          common("比较符号", "用相同节奏把两个字符敲完整。等号由右手小指负责。", "== != <= >="),
-          common("更新变量", "先输入运算符再输入等号。运算符之间各有一个空格。", "+= -= *= /="),
-          common("连成表达式", "先看清 <= 与 == 的区别。用拇指控制符号两侧的空格。", "i <= n   a != b   x == y")
         )
       ]
     },
@@ -332,12 +535,14 @@
     id, title, description, lessons: lessons.map(({ id, title }) => ({ id, title }))
   }));
   const lessonsById = new Map(curriculum.flatMap(unit => unit.lessons.map(item => [item.id, item])));
-  function getLesson(languageId, lessonId) {
+  function practiceVariant(languageId, lessonId, round = 1) {
     const item = lessonsById.get(lessonId);
     const language = languages.find(entry => entry.id === languageId);
     if (!item || !language) return null;
+    const blocks = round === 1 ? item.blocks : round === 2 ? item.reinforcement : null;
+    if (!blocks) return null;
     const lines = [];
-    const steps = item.blocks.map(part => {
+    const steps = blocks.map(part => {
       const from = lines.length + 1;
       lines.push(...part.text[languageId].split("\n"));
       return {
@@ -347,10 +552,15 @@
     });
     return {
       id: item.id, title: item.title, description: item.description, kind: item.kind,
+      round, roundTitle: item.kind === "keys" ? (round === 1 ? "定位练习" : "巩固练习") : "",
       filename: item.id.replace(/-/g, "_") + "." + (item.kind === "keys" ? "txt" : language.extension),
       code: lines.join("\n"), steps
     };
   }
 
-  window.TypeCourses = { languages, units, getLesson };
+  function getLesson(languageId, lessonId) {
+    return practiceVariant(languageId, lessonId, 1);
+  }
+
+  window.TypeCourses = { languages, units, getLesson, practiceVariant };
 })();

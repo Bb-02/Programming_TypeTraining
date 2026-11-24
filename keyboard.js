@@ -13,7 +13,6 @@
   const byCharacter = new Map();
   const byCode = new Map();
   let board;
-  let sequence = 0;
   let listening = false;
 
   function key(code, label, units, side, digit, plain, shifted, shortLabel) {
@@ -79,54 +78,168 @@
     return { key: definition.label, hand: hands[definition.side], finger: digitNames[definition.digit], shift };
   }
 
-  // Dorsal view. The hand contour is continuous through each web space. The
-  // articulated fingers are clipped to it so their highlights meet the outline.
-  const silhouette = [
-    "M32 138 C32.4 130.7 29.7 125.2 25.3 118.7 C20.3 111.5 17.5 103.7 14.4 94.1",
-    "L5.1 67.6 C3.8 63.6 4.6 60.1 7.3 58.8 C10.6 57.2 13.7 59.2 15.8 63",
-    "L24.8 80.1 C26.2 82.9 27.9 84.2 29.1 83.2 C30 82.5 29 79.1 28.4 76.9",
-    "L20.6 46.4 C19.5 42 20.8 38.2 24.3 37 C28 35.9 31 38.5 32.5 42.7",
-    "L42 72.7 C42.8 75.2 43.9 77.3 45.4 76.7 C46.6 76.2 46.4 73.9 46.1 71.7",
-    "L41.8 34.6 C41.1 29.7 43.4 25.7 47.6 25.2 C51.9 24.7 54.8 27.9 55.7 32.9",
-    "L61.7 70.9 C62.2 74.1 63.2 76 64.6 75.8 C66 75.7 66.8 73.4 67 70.8",
-    "L69.9 42.5 C70.4 37.5 73.1 34.2 77.4 34.5 C81.7 34.9 84.1 38.4 83.8 43.3",
-    "L80.2 81.1 C79.6 87.1 79.5 90.9 82.8 91.3 C86.5 91.7 93.4 84.3 98.5 80.6",
-    "C102.1 77.9 106 78.3 108.4 81 C111.1 84.1 110.3 88 107.4 91.5",
-    "L95.1 107.2 C91.1 112.4 88.4 118.5 84.2 123 C78.5 128.9 74.1 132.4 73.6 138",
-  ].join(" ");
-  const fingerShapes = [
-    { region: "M0 53 15 52 30.3 82.6 Q26.5 86.3 14.3 91.1 L2 78Z", x: 9.8, y: 61, angle: -22, scale: .83 },
-    { region: "M16 31 33 29 45.8 77.8 Q39 80.6 29.2 82.6 L18 60Z", x: 26.3, y: 39, angle: -16, scale: .94 },
-    { region: "M37 21 56 19 64.5 76.6 Q56.3 78.2 46.4 78 L39 53Z", x: 48.5, y: 27.8, angle: -7, scale: 1 },
-    { region: "M67 28 88 29 83 89.5 Q75.7 81 65.1 80.7 L62 77Z", x: 76.8, y: 37, angle: 6, scale: .99 },
-    { region: "M84.4 90.1 100 75 115 75 115 91 94.8 109 Q88.2 101.1 79.6 98.6 Q79.8 95.3 84.4 90.1Z", x: 104.6, y: 81.4, angle: 39, scale: .91 }
-  ];
-  const leftInset = 6;
-  const rightEdge = 248;
-  const nail = "M-3.6 4.8 Q-3.8 1.5 -1.2 1 Q1.3 .4 3.2 2 Q4 3.5 3.8 5.7 L3.5 8.4 Q.3 10.3 -3.3 8.7Z";
-  const middleJoints = [26, 30, 32, 28, 17];
+  const svgNS = "http://www.w3.org/2000/svg";
+  let handsVisible = true;
 
-  function handDrawing(side, id) {
-    const clip = "tk-clip-" + id + "-" + side;
-    const regions = fingerShapes.map(({ region, x, y, angle, scale }, digit) => {
-      const joints = '<path class="tk-crease" d="M-3.5 14.7 Q0 13.4 3.5 14.6"/>' +
-        '<path class="tk-crease" transform="translate(0 ' + middleJoints[digit] + ')" d="M-3.8 0 Q0 -1.5 4 -.1 M-2.6 2.3 Q0 1.6 2.4 2.1"/>';
-      return '<g data-hand="' + side + '" data-digit="' + digit + '"><path class="tk-digit" d="' + region +
-        '"/><g transform="translate(' + x + ' ' + y + ') rotate(' + angle + ') scale(' + scale + ')">' +
-        '<path class="tk-nail" d="' + nail + '"/>' + joints + '</g></g>';
-    }).join("");
-    return '<g transform="' + (side ? 'translate(' + rightEdge + ',0) scale(-1,1)' : 'translate(' + leftInset + ',0)') + '">' +
-      '<defs><clipPath id="' + clip + '"><path d="' + silhouette + 'Z"/></clipPath></defs>' +
-      '<path class="tk-palm" d="' + silhouette + 'Z"/>' +
-      '<path class="tk-tendons" d="M32.6 90.9 C36.7 99.9 42.2 110.1 44.1 119.3 M48.2 84.8 C49 93.5 51 102.4 52.1 111.2 M66.8 85.3 C66.3 93.5 63.7 104.3 61.8 112.4 M79.7 101.3 Q74.1 104.5 72.3 110.3"/>' +
-      '<g clip-path="url(#' + clip + ')">' + regions + '</g>' +
-      '<path class="tk-hand-outline" d="' + silhouette + '"/>' +
-      '<path class="tk-wrist" d="M32 138 C43.5 140.3 61.2 140.9 73.6 138 M35.1 134.4 Q46.2 136.7 54.8 136.2"/>' +
-      '</g>';
+  function svg(tag, attributes = {}) {
+    const node = document.createElementNS(svgNS, tag);
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+    return node;
   }
 
-  const keySymbols = { Backspace: "⌫", Enter: "↵", Shift: "⇧", Tab: "⇥", Space: "␣" };
-  const calloutDrawing = '<g class="tk-callout"><path d="M0 -8v4"/><rect x="-9" y="-23" width="18" height="15" rx="4"/><text y="-12.3"></text></g>';
+  function createHand(side) {
+    const group = svg("g", {class:"tk-hand"});
+    const skin = svg("path", {class:"tk-skin"});
+    const tendons = svg("path", {class:"tk-tendons"});
+    group.append(skin, tendons);
+    const digits = digitNames.map((name, digit) => {
+      const finger = svg("g", {class:"tk-finger", "data-hand":side, "data-digit":digit});
+      const region = svg("path", {class:"tk-region"});
+      const edge = svg("path", {class:"tk-edge"});
+      const crease = svg("path", {class:"tk-crease"});
+      // This marker is the real point of contact on the key, also used by the nail outline.
+      const contact = svg("circle", {class:"tk-contact", r:0});
+      finger.append(region, edge, crease, contact);
+      group.append(finger);
+      return { finger, region, edge, crease, contact };
+    });
+    return { group, skin, tendons, digits, lastCode:null };
+  }
+
+  const point = (x, y) => ({ x, y });
+  const coords = p => p.x.toFixed(2) + " " + p.y.toFixed(2);
+  const mix = (a, b, amount) => point(a.x + (b.x - a.x) * amount, a.y + (b.y - a.y) * amount);
+
+  // Describe the two sides of a tapered finger, a rounded fingertip, and two
+  // knuckle creases. All distances are derived from the live key pitch.
+  function fingerContour(base, tip, radius, bend) {
+    const length = Math.hypot(tip.x - base.x, tip.y - base.y);
+    const dx = (tip.x - base.x) / (length || 1);
+    const dy = (tip.y - base.y) / (length || 1);
+    const offset = (from, along, across) => point(
+      from.x + dx * along + dy * across, from.y + dy * along - dx * across
+    );
+    const outer = offset(base, 0, radius * 1.22);
+    const inner = offset(base, 0, -radius * 1.22);
+    const knuckle = offset(mix(base, tip, .48), 0, bend * radius);
+    const outerTip = offset(tip, 0, radius * .8);
+    const innerTip = offset(tip, 0, -radius * .8);
+    const edges = "C" + coords(offset(base, length * .22, radius * 1.16)) + " " +
+      coords(offset(knuckle, length * .05, radius)) + " " + coords(outerTip) +
+      "C" + coords(offset(tip, radius * 1.28, radius * .8)) + " " +
+      coords(offset(tip, radius * 1.28, -radius * .8)) + " " + coords(innerTip) +
+      "Q" + coords(offset(knuckle, 0, -radius)) + " " + coords(inner);
+    const joints = [.39, .67].map(fraction => {
+      const joint = offset(mix(base, tip, fraction), 0, bend * radius * .4);
+      return "M" + coords(offset(joint, 0, radius * .42)) + "Q" +
+        coords(offset(joint, -radius * .24, 0)) + " " + coords(offset(joint, 0, -radius * .42));
+    }).join("");
+    return {outer, inner, edges, joints, tip, radius};
+  }
+
+  function capPoint(code, side) {
+    const { centers, width } = board.geometry;
+    const key = centers.get(code);
+    // Both thumbs rest on the same wide bar, one on each side of its midpoint.
+    const x = key.x + (code === "Space" ? (side ? .16 : -.12) * key.width : 0);
+    return point(side ? width - x : x, key.y);
+  }
+
+  function paintHand(side, active) {
+    if (!board.geometry) return;
+    const hand = board.hands[side];
+    const target = active?.code || "";
+    if (target === hand.lastCode) return;
+    hand.lastCode = target;
+
+    const { height, pitchX, pitchY } = board.geometry;
+    const resting = homeCodes[side].map(code => capPoint(code, side));
+    const rest = resting[0];
+    const depth = height - rest.y;
+    const reach = active ? capPoint(active.code, side) : null;
+    // The palm follows long reaches slightly; resting fingers stay on their own keys.
+    const leanX = active ? (reach.x - resting[active.digit].x) * .27 : 0;
+    const leanY = active ? (reach.y - resting[active.digit].y) * .15 : 0;
+    const basesX = [.35, 1.15, 1.98, 2.76, 2.96];
+    const basesY = [.39, .51, .54, .47, .84];
+    const radii = [.225, .255, .263, .26, .275];
+    const scale = Math.min(pitchX, pitchY * 1.45);
+    const shapes = resting.map((home, digit) => {
+      const tip = active?.digit === digit ? reach : home;
+      const base = point(rest.x + pitchX * basesX[digit] + leanX, rest.y + depth * basesY[digit] + leanY);
+      if (digit < 4) base.y = Math.max(base.y, tip.y + pitchY * .65);
+      const shape = fingerContour(base, tip, radii[digit] * scale, [.65, .48, .34, .15, -.38][digit]);
+      const {finger, region, edge, crease, contact} = hand.digits[digit];
+      finger.dataset.code = active?.digit === digit ? active.code : homeCodes[side][digit];
+      const path = "M" + coords(shape.outer) + shape.edges;
+      edge.setAttribute("d", path);
+      region.setAttribute("d", path + "Q" + coords(point(base.x, base.y + shape.radius*.9)) + " " + coords(shape.outer) + "Z");
+      crease.setAttribute("d", shape.joints);
+      contact.setAttribute("cx", tip.x);
+      contact.setAttribute("cy", tip.y);
+      contact.setAttribute("r", shape.radius * .38);
+      return shape;
+    });
+
+    const outerWrist = point(rest.x + pitchX * .72 + leanX, height + pitchY * .12);
+    const innerWrist = point(rest.x + pitchX * 2.48 + leanX, height + pitchY * .12);
+    let outline = "M" + coords(outerWrist) + "Q" +
+      coords(point(rest.x + pitchX * .04 + leanX, rest.y + depth * .73 + leanY)) + " " + coords(shapes[0].outer);
+    for (let i = 0; i < shapes.length; i++) {
+      outline += shapes[i].edges;
+      if (i + 1 < shapes.length) {
+        const web = mix(shapes[i].inner, shapes[i+1].outer, .48);
+        web.y += pitchY * (i === 3 ? .19 : .22);
+        outline += "Q" + coords(web) + " " + coords(shapes[i+1].outer);
+      }
+    }
+    outline += "Q" + coords(point(innerWrist.x + pitchX * .10, height)) + " " + coords(innerWrist) + "Z";
+    hand.skin.setAttribute("d", outline);
+    hand.tendons.setAttribute("d", [1, 2, 3].map(digit => {
+      const base = mix(shapes[digit].outer, shapes[digit].inner, .5);
+      const wrist = mix(outerWrist, innerWrist, .20 + digit * .15);
+      return "M" + coords(mix(base, wrist, .16)) + "Q" + coords(mix(base, wrist, .43)) + " " + coords(mix(base, wrist, .66));
+    }).join(""));
+  }
+
+  function drawPose() {
+    if (!board.geometry || !handsVisible) return;
+    const active = board.match?.definition;
+    for (let side = 0; side < 2; side++) {
+      const finger = active?.side === side ? active : board.match?.shift ? byCode.get(side ? "ShiftRight" : "ShiftLeft") : null;
+      paintHand(side, finger);
+    }
+  }
+
+  function measure() {
+    const { keys, caps, overlay } = board;
+    const rect = overlay.getBoundingClientRect();
+    if (!handsVisible || !rect.width || !rect.height) { board.geometry = null; return; }
+    const centers = new Map();
+    for (const [code, cap] of caps) {
+      // Read layout offsets rather than transforms: a held key can be visually depressed.
+      centers.set(code, {x: cap.offsetLeft + cap.offsetWidth/2, y: cap.offsetTop + cap.offsetHeight/2, width:cap.offsetWidth});
+    }
+    const pitchX = centers.get("KeyS").x - centers.get("KeyA").x;
+    const pitchY = centers.get("KeyA").y - centers.get("KeyQ").y;
+    const width = keys.clientWidth;
+    const height = keys.clientHeight;
+    board.geometry = { centers, width, height, pitchX, pitchY };
+    overlay.setAttribute("viewBox", "0 0 " + width + " " + height);
+    board.hands[1].group.setAttribute("transform", "translate(" + width + " 0) scale(-1 1)");
+    for (const hand of board.hands) hand.lastCode = null;
+    drawPose();
+  }
+
+  function setHandsVisible(visible) {
+    handsVisible = Boolean(visible);
+    if (!board) return;
+    board.overlay.toggleAttribute("hidden", !handsVisible);
+    if (handsVisible) {
+      if (board.geometry) drawPose();
+      else measure();
+    }
+  }
 
   function physical(event) {
     if (!board) return;
@@ -178,31 +291,24 @@
       definitions.forEach(definition => addCap(row, definition, caps));
       keys.append(row);
     });
-    const fingers = document.createElement("div");
-    fingers.className = "tk-hands";
-    fingers.setAttribute("aria-hidden", "true");
-    const id = ++sequence;
-    const captions = hands.map(hand =>
-      '<div class="tk-caption"><span class="tk-hand-name">' + hand +
-      '</span><span class="tk-home-route"></span></div>'
-    ).join("");
-    fingers.innerHTML =
-      '<svg class="tk-drawing" viewBox="0 0 254 143" focusable="false" aria-hidden="true">' +
-      handDrawing(0, id) + handDrawing(1, id) + calloutDrawing + calloutDrawing + '</svg>' +
-      '<div class="tk-hand-labels">' + captions + '</div>';
-    graphics.append(keys, fingers);
+    const overlay = svg("svg", {
+      class:"tk-overlay tk-drawing", "aria-hidden":"true", focusable:"false",
+      preserveAspectRatio:"none"
+    });
+    const handNodes = [createHand(0), createHand(1)];
+    overlay.append(handNodes[0].group, handNodes[1].group);
+    keys.append(overlay);
+    graphics.append(keys);
     graphics.setAttribute("role", "img");
+    if (board) board.observer.disconnect();
     host.replaceChildren(graphics);
     board = {
-      host: graphics,
-      caps,
-      input: options.input,
-      labels: [...fingers.querySelectorAll(".tk-hand-name")],
-      routes: [...fingers.querySelectorAll(".tk-home-route")],
-      digits: [0, 1].map(side => [...fingers.querySelectorAll('g[data-hand="' + side + '"]')]),
-      callouts: [...fingers.querySelectorAll(".tk-callout")],
-      highlighted: []
+      host: graphics, keys, caps, overlay, hands:handNodes, input:options.input,
+      highlighted:[], geometry:null, match:null,
+      observer:new ResizeObserver(measure)
     };
+    board.observer.observe(keys);
+    setHandsVisible(handsVisible);
     if (!listening) {
       window.addEventListener("keydown", physical);
       window.addEventListener("keyup", physical);
@@ -212,29 +318,16 @@
     update("");
   }
 
-  function illuminate(definition, primary, symbol) {
-    const state = primary ? "is-target" : "is-modifier";
+  function illuminate(definition, state) {
     const { side, digit } = definition;
     const cap = board.caps.get(definition.code);
-    const finger = board.digits[side][digit];
-    const label = board.labels[side];
-    const route = board.routes[side];
-    const callout = board.callouts[side];
-    const { x, y } = fingerShapes[digit];
-    callout.setAttribute("transform", "translate(" + (side ? rightEdge - x : x + leftInset) + " " + y + ")");
-    callout.lastElementChild.textContent = symbol;
-    for (const node of [cap, finger, label, route, callout]) {
-      node.classList.add(state);
-      board.highlighted.push(node);
-    }
-    label.textContent = hands[side] + " · " + digitNames[digit];
-    const home = byCode.get(homeCodes[side][digit]);
-    const homeLabel = keySymbols[home.label] || home.label;
-    if (home === definition) {
-      route.textContent = homeLabel + " 基准位";
-    } else {
-      route.textContent = homeLabel + " → " + symbol;
-      const origin = board.caps.get(home.code);
+    const finger = board.hands[side].digits[digit].finger;
+    cap.classList.add(state);
+    finger.classList.add(state);
+    board.highlighted.push(cap, finger);
+    const home = homeCodes[side][digit];
+    if (home !== definition.code) {
+      const origin = board.caps.get(home);
       origin.classList.add("is-home-origin");
       board.highlighted.push(origin);
     }
@@ -242,36 +335,36 @@
 
   function update(char, options = {}) {
     if (!board) return;
+    if (handsVisible && !board.geometry) measure();
     const composing = Boolean(options.composing);
     if (board.char === char && board.composing === composing) return;
     board.char = char;
     board.composing = composing;
     board.highlighted.forEach(node => node.classList.remove("is-target", "is-modifier", "is-shifted", "is-home-origin"));
     board.highlighted.length = 0;
-    board.labels.forEach((label, index) => {
-      label.textContent = hands[index];
-      board.routes[index].textContent = index ? "J  K  L  ;" : "A  S  D  F";
-    });
-    const match = options.composing ? null : lookup(char);
+    const match = composing ? null : lookup(char);
+    board.match = match;
+    board.overlay.dataset.pose = match ? "typing" : (composing || char ? "ime" : "rest");
+    drawPose();
     if (!match) {
       board.host.setAttribute("aria-label", composing ? "输入法组词中，确认候选词后继续" :
         char ? "使用中文输入法输入目标字符" : "标准键盘与左右手指法图");
       return;
     }
     const { definition, shift } = match;
-    illuminate(definition, true, keySymbols[definition.label] || (shift ? char : definition.label));
+    illuminate(definition, "is-target");
     let modifier = "";
     if (shift) {
       board.caps.get(definition.code).classList.add("is-shifted");
       const shiftKey = byCode.get(definition.side === 0 ? "ShiftRight" : "ShiftLeft");
-      illuminate(shiftKey, false, keySymbols.Shift);
+      illuminate(shiftKey, "is-modifier");
       modifier = "，同时用" + hands[shiftKey.side] + "小指按 Shift";
     }
     const home = byCode.get(homeCodes[definition.side][definition.digit]);
     const reach = home === definition ? "" : "从 " + home.label + " 基准位移到 ";
     board.host.setAttribute("aria-label", hands[definition.side] + digitNames[definition.digit] +
-      (reach ? reach : "按 ") + definition.label + modifier);
+      (reach ? reach : "按 ") + (shift ? char : definition.label) + modifier);
   }
 
-  window.TypeKeyboard = { mount, update, describe };
+  window.TypeKeyboard = { mount, update, describe, setHandsVisible };
 })();
