@@ -1,0 +1,356 @@
+/* Offline curriculum. Each block couples the text being typed with its teaching note. */
+(() => {
+  "use strict";
+
+  const languages = [
+    { id: "cpp", label: "C++", extension: "cpp" },
+    { id: "python", label: "Python", extension: "py" },
+    { id: "java", label: "Java", extension: "java" },
+    { id: "c", label: "C", extension: "c" }
+  ];
+
+  const variants = (cpp, c, python, java) => ({ cpp, c, python, java });
+  const block = (title, body, cpp, c, python, java) => ({
+    title, body, text: variants(cpp, c, python, java)
+  });
+  const common = (title, body, text) => block(title, body, text, text, text, text);
+  const braces = (title, body, source, python) => block(title, body, source, source, python, source);
+  const numbers = (title, body, values) => block(title, body,
+    "int a[] = {" + values + "};", "int a[] = {" + values + "};",
+    "a = [" + values + "]", "int[] a = {" + values + "};");
+  const lesson = (id, title, description, ...blocks) => ({ id, title, description, blocks, kind: "code" });
+  const keys = (id, title, description, ...blocks) => ({ id, title, description, blocks, kind: "keys" });
+
+  const curriculum = [
+    {
+      id: "keyboard", title: "键位与指法", description: "从一个字符串出发，让常用字母和编程符号形成肌肉记忆。",
+      lessons: [
+        lesson("string-basics", "字符串基础", "用字符串变量保存一段问候，再把它拼接并输出。跟随亮起的键位逐字输入。",
+          block("声明字符串", variants(
+            "std::string 是 C++ 标准库的字符串类型。s 用左手无名指，t、r 用左手食指，i 用右手中指，n 用右手食指，g 用左手食指。",
+            "char word[32] 预留 32 个字节。双引号括起初始文本，末尾自动补上结束符。",
+            "变量名 word 后面输入空格、等号、空格，再用一对英文双引号写下 hello。",
+            "String 的首字母需要大写。右手小指按 Shift，左手无名指敲 S，松开 Shift 再继续。"),
+          'std::string word = "hello";', 'char word[32] = "hello";', 'word = "hello"', 'String word = "hello";'),
+          block("保存后半句", "引号内的前导空格也是字符串的一部分。用拇指输入空格，再继续敲 world。",
+            'std::string suffix = " world";', 'char suffix[] = " world";', 'suffix = " world"', 'String suffix = " world";'),
+          braces("加入中文注释", "用英文输入注释标记和空格，再切到中文输入“拼接字符串”。确认候选词后换行，回到英文输入。",
+            "\n// 拼接字符串", "\n# 拼接字符串"),
+          block("拼接字符串", variants("连续输入 + 和 =，把 suffix 加到 word 末尾。", "strcat 把 suffix 追加到 word。上面预留的数组容量足够容纳结果和结束符。",
+            "输入 +=，让 word 保存拼接后的字符串。", "输入 +=，让 word 引用拼接后的字符串。"),
+            "word += suffix;", "strcat(word, suffix);", "word += suffix", "word += suffix;"),
+          block("输出问候", variants("两个小于号组成输出运算符。最后的反斜杠和字母 n 表示换行。本片段使用 <string> 和 <iostream>。",
+            "puts 会在输出后换行。本片段用到 <string.h> 和 <stdio.h>。", "函数名 print 后紧跟圆括号。把 word 作为参数，输出 hello world。",
+            "System 和 String 一样以大写字母开头。两个英文句点把调用连接起来。"),
+            "std::cout << word << '\\n';", "puts(word);", "print(word)", "System.out.println(word);")
+        ),
+        keys("home-row", "基准键定位", "先找到 F 和 J 的凸点，让双手回到主键区。",
+          common("左手落位", "左手小指、无名指、中指、食指依次负责 A、S、D、F。每组结束让食指回到 F。", "asdf fdsa"),
+          common("右手落位", "右手食指、中指、无名指、小指依次负责 J、K、L、分号。", "jkl; ;lkj"),
+          common("交换左右手", "先敲左手键，再敲右手键。空格交给拇指，双手其余手指保持放松。", "fj dk sl a;")
+        ),
+        keys("string-keys", "拆解 string", "把六个字母拆成动作组，再匀速连成一个词。",
+          common("逐键定位", "s 左无名指，t、r 左食指，i 右中指，n 右食指，g 左食指。字母之间的空格给双手留出定位时间。", "s t r i n g"),
+          common("连接字母对", "st 由左手完成，ri 交接到右手，ng 再回到左手。每一对都尽量均匀。", "st ri ng"),
+          common("连贯输入", "把前面三组连接起来。第二遍保持相同节奏，打完再看速度。", "string string")
+        ),
+        keys("shift-keys", "双手配合 Shift", "用一侧手指输入字母，另一侧小指按住 Shift。",
+          common("左侧字母大写", "S、T、F 都在键盘左侧。用右手小指按 Shift，在输入每个大写字母后松开。", "Ss Tt Ff"),
+          common("右侧字母大写", "J、K、L 交给右手。用左手小指配合 Shift，然后回到基准键。", "Jj Kk Ll"),
+          common("代码里的大小写", "在驼峰命名中只把需要区分单词的位置大写，注意 maxValue 中间的 V。", "String maxValue Node")
+        ),
+        keys("symbol-pairs", "括号与引号", "在英文半角状态下配对输入编程标点。",
+          common("三种括号", "按美式 QWERTY 布局，圆括号用 Shift 配合 9、0，花括号用 Shift 配合方括号键。", "() [] {}"),
+          common("引号切换", "英文单引号和双引号共享一个键。使用双引号时，左手小指按 Shift。", "'a' \"a\""),
+          common("包住表达式", "先敲开括号，写完索引或参数，再敲闭括号。注意嵌套时的闭合顺序。", "a[i] f(x) f(a[i])")
+        ),
+        keys("operator-keys", "运算符连打", "练习竞赛代码里最容易漏掉一个字符的运算符。",
+          common("比较符号", "用相同节奏把两个字符敲完整。等号由右手小指负责。", "== != <= >="),
+          common("更新变量", "先输入运算符再输入等号。运算符之间各有一个空格。", "+= -= *= /="),
+          common("连成表达式", "先看清 <= 与 == 的区别。用拇指控制符号两侧的空格。", "i <= n   a != b   x == y")
+        )
+      ]
+    },
+    {
+      id: "syntax", title: "基础语法", description: "把单个键位连接为变量、分支、循环和函数。",
+      lessons: [
+        lesson("variables", "变量与赋值", "给起点、步长和结果命名，用变量描述一次移动。",
+          block("设定起点", "变量名 start 全部使用小写。赋值符号两侧各留一个空格。",
+            "int start = 3;", "int start = 3;", "start = 3", "int start = 3;"),
+          block("移动一步", "先保存步长 step，再相加得到 5。输入相似的 start 和 step 时看清末尾字母。",
+            "int step = 2;\nint next = start + step;", "int step = 2;\nint next = start + step;", "step = 2\nnext_pos = start + step", "int step = 2;\nint next = start + step;")
+        ),
+        lesson("integer-math", "整数与取余", "用商和余数把 75 分钟拆成 1 小时 15 分钟。",
+          block("记录时长", "数字键输入 75。hour 和 minute 对应小时和分钟。",
+            "int total = 75;", "int total = 75;", "total = 75", "int total = 75;"),
+          block("计算整小时", variants("两个 int 相除得到整数商。", "两个 int 相除得到整数商。", "Python 用双斜杠 // 对非负整数取整除结果。", "两个 int 相除得到整数商。"),
+            "int hour = total / 60;", "int hour = total / 60;", "hour = total // 60", "int hour = total / 60;"),
+          block("得到余数", "百分号表示取余。用右手 Shift 配合左手的 5 键输入 %。",
+            "int minute = total % 60;", "int minute = total % 60;", "minute = total % 60", "int minute = total % 60;")
+        ),
+        lesson("if-else", "条件分支", "比较两个数，并把较大的数写入 best。",
+          block("准备比较", "先放好两个参与比较的数字，再准备保存结果的变量。",
+            "int a = 4, b = 7;\nint best;", "int a = 4, b = 7;\nint best;", "a, b = 4, 7", "int a = 4, b = 7;\nint best;"),
+          block("命中条件", "从左向右读 a > b。分支体向内缩进四个空格。",
+            "if (a > b) {\n    best = a;", "if (a > b) {\n    best = a;", "if a > b:\n    best = a", "if (a > b) {\n    best = a;"),
+          block("处理另一支", "当 a 大于 b 的条件不成立，就选择 b。本例的 best 等于 7。",
+            "} else {\n    best = b;\n}", "} else {\n    best = b;\n}", "else:\n    best = b", "} else {\n    best = b;\n}")
+        ),
+        lesson("for-count", "计数循环", "从 1 数到 5，把每次出现的数加进 total。",
+          block("清零", "循环累加前给 total 一个确定的起点。",
+            "int total = 0;", "int total = 0;", "total = 0", "int total = 0;"),
+          block("确定范围", variants("循环头依次写初值、条件与更新。<= 让 5 也参与累加。", "循环头依次写初值、条件与更新。<= 让 5 也参与累加。", "range(1, 6) 包含 1 到 5，右端点 6 不参与。", "循环头依次写初值、条件与更新。<= 让 5 也参与累加。"),
+            "for (int i = 1; i <= 5; i++) {", "for (int i = 1; i <= 5; i++) {", "for i in range(1, 6):", "for (int i = 1; i <= 5; i++) {"),
+          block("累加当前值", "每一轮把 i 加进 total。五轮之后合计为 15。",
+            "    total += i;\n}", "    total += i;\n}", "    total += i", "    total += i;\n}")
+        ),
+        lesson("while-digits", "条件循环", "反复去掉末位，数一数正整数 123 有几位。",
+          block("设置变量", "n 保存尚未处理的数字。digits 从零开始计数。",
+            "int n = 123, digits = 0;", "int n = 123, digits = 0;", "n, digits = 123, 0", "int n = 123, digits = 0;"),
+          block("重复到零", "只要 n 大于零，就计入一位。while 的 w 由左手无名指输入。",
+            "while (n > 0) {\n    digits++;", "while (n > 0) {\n    digits++;", "while n > 0:\n    digits += 1", "while (n > 0) {\n    digits++;"),
+          block("缩小问题", "整除 10 依次得到 12、1、0，循环结束时 digits 为 3。",
+            "    n /= 10;\n}", "    n /= 10;\n}", "    n //= 10", "    n /= 10;\n}")
+        ),
+        lesson("function-square", "参数与返回", "把平方计算写成可以重复调用的函数。",
+          block("命名函数", "square 的开头是 s、q。参数 x 接收每次调用时传入的数。",
+            "int square(int x) {", "int square(int x) {", "def square(x):", "static int square(int x) {"),
+          block("返回乘积", "return 把计算结果交回调用者。输入 square(5) 时，这个函数返回 25。",
+            "    return x * x;\n}", "    return x * x;\n}", "    return x * x", "    return x * x;\n}")
+        )
+      ]
+    },
+    {
+      id: "sequences", title: "字符串与数组", description: "练习索引、切片和遍历，把边界写准确。",
+      lessons: [
+        lesson("array-index", "读取索引", "从一个三元素序列取出第一个和最后一个数。",
+          numbers("建立序列", "三个元素按输入顺序排列，逗号后各留一个空格。", "8, 5, 3"),
+          braces("读取两端", "索引从 0 开始。长度为 3 的序列，最后一个有效索引是 2。",
+            "int first = a[0];\nint last = a[2];", "first = a[0]\nlast = a[2]")
+        ),
+        lesson("array-update", "原地更新", "用下标访问中间位置，让该元素增加 2。",
+          numbers("初始化数据", "下标 1 对应第二个元素，当前值为 5。", "8, 5, 3"),
+          braces("选择位置", "用变量 pos 保存下标。敲方括号时保持右手放松。", "int pos = 1;", "pos = 1"),
+          braces("修改元素", "更新后元素从 5 变成 7。顺序输入右方括号、空格与复合赋值符号。",
+            "a[pos] += 2;", "a[pos] += 2")
+        ),
+        lesson("array-sum", "遍历求和", "访问每一个元素，把 2、4、6、8 相加。",
+          numbers("准备四个数", "确认所有元素都在同一组括号内，再换行。", "2, 4, 6, 8"),
+          braces("设累加器", "从 total = 0 开始，避免把先前的值带入结果。", "int total = 0;", "total = 0"),
+          block("遍历并相加", "每轮只累加一个元素，遍历完成时 total 等于 20。",
+            "for (int value : a) {\n    total += value;\n}", "for (int i = 0; i < 4; i++) {\n    total += a[i];\n}",
+            "for value in a:\n    total += value", "for (int value : a) {\n    total += value;\n}")
+        ),
+        lesson("word-length", "字符串长度", "对单词 code 求长度，再读取最后一个字符。",
+          block("保存单词", "引号内是四个 ASCII 字母。",
+            'std::string word = "code";', 'char word[] = "code";', 'word = "code"', 'String word = "code";'),
+          block("取得长度", variants("size() 返回字符数量。使用 auto 让编译器推导返回类型。", "strlen 在首个结束符前停止，返回 size_t。使用 <string.h>。", "用 len(word) 返回字符串的字符数量。", "字符串调用 length()，记得输入圆括号。"),
+            "auto n = word.size();", "size_t n = strlen(word);", "n = len(word)", "int n = word.length();"),
+          block("定位末尾", "对于这个非空单词，长度减一得到最后一个字符的索引，取到字母 e。",
+            "char last = word[n - 1];", "char last = word[n - 1];", "last = word[n - 1]", "char last = word.charAt(n - 1);")
+        ),
+        lesson("count-letter", "统计字符", "数一数 banana 里字母 a 出现了几次。",
+          block("写下目标文本", "先建立字符串并把 hits 清零。这个例子遍历六个英文字母。",
+            'std::string word = "banana";\nint hits = 0;', 'char word[] = "banana";\nint hits = 0;', 'word = "banana"\nhits = 0', 'String word = "banana";\nint hits = 0;'),
+          block("逐字符检查", "比较时用两个等号，然后输入字母 a 两侧的英文引号。",
+            "for (char ch : word) {\n    if (ch == 'a') {", "for (int i = 0; word[i] != '\\0'; i++) {\n    if (word[i] == 'a') {",
+            'for ch in word:\n    if ch == "a":', "for (char ch : word.toCharArray()) {\n    if (ch == 'a') {"),
+          braces("计入匹配", "条件命中一次就增加一。循环结束时 hits 为 3。", "        hits++;\n    }\n}", "        hits += 1")
+        ),
+        lesson("substring", "提取子串", "从 coding 的下标 1 开始保留三个字符，得到 odi。",
+          block("给定原串", "从左到右数，下标 1、2、3 依次是 o、d、i。",
+            'std::string word = "coding";', 'char word[] = "coding";', 'word = "coding"', 'String word = "coding";'),
+          block("选择范围", variants("substr 的参数分别是起点和长度。第二个参数 3 表示复制三个字符。",
+            "把容量为 4 的目标数组清零，再从 word + 1 复制三个字节。末字节仍为结束符。使用 <string.h>。",
+            "切片采用左闭右开区间。1:4 保留下标 1、2、3。", "substring 的两个参数是起点和排除的终点。substring(1, 4) 保留下标 1、2、3。"),
+            "auto part = word.substr(1, 3);", "char part[4] = {0};\nmemcpy(part, word + 1, 3);", "part = word[1:4]", "String part = word.substring(1, 4);")
+        )
+      ]
+    },
+    {
+      id: "bubble", title: "冒泡排序拆解", description: "从一对相邻元素开始，一步步写出完整的冒泡排序。",
+      lessons: [
+        lesson("bubble-neighbors", "定位相邻元素", "给定数组和下标 j，找到需要比较的一对数字。",
+          numbers("准备无序数据", "从四个小整数开始。冒泡排序每次只检查相邻的两个位置。", "5, 2, 4, 1"),
+          braces("定位左边", "从下标 0 开始。left 暂存值 5。", "int j = 0;\nint left = a[j];", "j = 0\nleft = a[j]"),
+          braces("定位右边", "右邻居的下标是 j + 1，取出的值为 2。注意加号在方括号内。", "int right = a[j + 1];", "right = a[j + 1]")
+        ),
+        lesson("bubble-compare", "判断逆序", "升序排列时，左边比右边大就需要交换。",
+          numbers("准备一个逆序对", "这两个元素为 5 和 2，左边更大。", "5, 2"),
+          braces("指定比较起点", "这次只比较下标 0 和下标 1。", "int j = 0;", "j = 0"),
+          block("检查方向", "把 a[j] 写在大于号左边，两边相等时无需交换。C 的整型比较结果为 0 或 1。",
+            "bool reversed = a[j] > a[j + 1];", "int reversed = a[j] > a[j + 1];", "reversed_pair = a[j] > a[j + 1]", "boolean reversed = a[j] > a[j + 1];")
+        ),
+        lesson("bubble-swap", "三步交换", "先暂存左值，再向左移动右值，最后把暂存值放回右边。",
+          numbers("准备两个位置", "接下来把 5 和 2 的位置交换。", "5, 2"),
+          braces("保留左值", "temp 暂存左值 5。这个副本让下一次赋值可以覆盖原位置。", "int temp = a[0];", "temp = a[0]"),
+          braces("移入右值", "把右值 2 放到左边。此时两个位置暂时都是 2。", "a[0] = a[1];", "a[0] = a[1]"),
+          braces("放回暂存值", "将 temp 中的 5 放入右边，交换后的顺序为 2、5。", "a[1] = temp;", "a[1] = temp")
+        ),
+        lesson("bubble-pass", "完成一趟冒泡", "让下标向右移动，反复比较相邻数字，把最大值送到末尾。",
+          numbers("准备一趟扫描", "四个元素需要比较三对相邻位置。", "5, 2, 4, 1"),
+          braces("控制右边界", "j 的取值依次为 0、1、2。这保证右邻居 j + 1 最大为 3。",
+            "for (int j = 0; j < 3; j++) {", "for j in range(3):"),
+          braces("选中逆序对", "只有左值大于右值时才执行下一组交换语句。",
+            "    if (a[j] > a[j + 1]) {", "    if a[j] > a[j + 1]:"),
+          block("移动最大值", "本趟结束后，数组依次为 2、4、1、5，最大值 5 已到达末尾。",
+            "        std::swap(a[j], a[j + 1]);\n    }\n}", "        int t = a[j];\n        a[j] = a[j + 1];\n        a[j + 1] = t;\n    }\n}",
+            "        a[j], a[j + 1] = a[j + 1], a[j]", "        int t = a[j];\n        a[j] = a[j + 1];\n        a[j + 1] = t;\n    }\n}")
+        ),
+        lesson("bubble-bound", "缩小循环边界", "模拟各趟的比较次数，练习两个循环的起点与终点。",
+          braces("设置计数器", "四个元素最多需要三趟。从零记录比较次数。",
+            "int n = 4, checks = 0;", "n, checks = 4, 0"),
+          braces("逐趟缩短", "end 依次取 3、2、1，每轮结束位置左移一格。",
+            "for (int end = n - 1; end > 0; end--) {", "for end in range(n - 1, 0, -1):"),
+          braces("统计比较", "每趟让 j 从 0 走到 end - 1。三趟一共进行 3 + 2 + 1 次比较。",
+            "    for (int j = 0; j < end; j++) {\n        checks++;\n    }\n}", "    for j in range(end):\n        checks += 1")
+        ),
+        lesson("bubble-sort", "完整冒泡排序", "把边界、比较和交换连接起来，将四个整数从小到大排序。",
+          numbers("写入输入", "目标是把这四个元素排成 1、2、4、5。", "5, 2, 4, 1"),
+          block("安排排序轮次", "end 标出当前待排区间的最后一个位置。每趟完成后，下次少检查一个元素。",
+            "for (int end = 3; end > 0; end--) {", "for (int end = 3; end > 0; end--) {", "for end in range(len(a) - 1, 0, -1):", "for (int end = a.length - 1; end > 0; end--) {"),
+          braces("访问相邻元素", "第二层循环让 j 小于 end，使 j + 1 始终有效。比较左值是否更大。",
+            "    for (int j = 0; j < end; j++) {\n        if (a[j] > a[j + 1]) {", "    for j in range(end):\n        if a[j] > a[j + 1]:"),
+          block("交换并结束本轮", "交换把较大值向右推一格。写完循环后，在脑中过一遍三趟的结果。",
+            "            std::swap(a[j], a[j + 1]);\n        }\n    }\n}", "            int t = a[j];\n            a[j] = a[j + 1];\n            a[j + 1] = t;\n        }\n    }\n}",
+            "            a[j], a[j + 1] = a[j + 1], a[j]", "            int t = a[j];\n            a[j] = a[j + 1];\n            a[j + 1] = t;\n        }\n    }\n}")
+        )
+      ]
+    },
+    {
+      id: "algorithms", title: "常见算法", description: "用查找、前缀和、双指针和排序练习更长的代码段。",
+      lessons: [
+        lesson("linear-search", "顺序查找", "在三个元素中寻找目标，把首次匹配的位置记下来。",
+          numbers("给出数据", "从左到右搜索数值 7，数组中有两次匹配。", "2, 7, 7"),
+          braces("记录初始状态", "先用 -1 表示尚未找到。只有匹配时才覆盖 pos。",
+            "int pos = -1;", "pos = -1"),
+          braces("扫描到首次匹配", "找到目标时把下标赋给 pos，随后 break 退出循环。本例得到 1。",
+            "for (int i = 0; i < 3; i++) {\n    if (a[i] == 7) {\n        pos = i;\n        break;\n    }\n}",
+            "for i in range(len(a)):\n    if a[i] == 7:\n        pos = i\n        break")
+        ),
+        lesson("prefix-sum", "前缀和", "用前缀和一次计算连续区间的总和。",
+          numbers("给出原序列", "三个数的所有前缀和（含空前缀）将是 0、3、4、8。", "3, 1, 4"),
+          block("预留首项", "比原数组多留一个位置。p[0] 为零，表示尚未加入任何元素。",
+            "int p[4] = {0};", "int p[4] = {0};", "p = [0] * 4", "int[] p = new int[4];"),
+          braces("递推前缀", "p[i + 1] 比 p[i] 多包含原数组的第 i 项。",
+            "for (int i = 0; i < 3; i++) {\n    p[i + 1] = p[i] + a[i];\n}", "for i in range(3):\n    p[i + 1] = p[i] + a[i]"),
+          braces("查询区间", "区间 [1, 3) 的和为 p[3] - p[1]，也就是 1 + 4。",
+            "int sum = p[3] - p[1];", "total = p[3] - p[1]")
+        ),
+        lesson("two-pointers", "双指针反转", "从两端向中间移动，交换数组的首尾元素。",
+          numbers("准备序列", "练习把四个数的顺序反过来。", "1, 2, 3, 4"),
+          braces("设置双指针", "left 指向开头，right 指向末尾。当两个下标相遇或交错时结束。",
+            "int left = 0, right = 3;\nwhile (left < right) {", "left, right = 0, len(a) - 1\nwhile left < right:"),
+          block("交换两端", "将当前两端的值放到彼此的位置。",
+            "    std::swap(a[left], a[right]);", "    int t = a[left];\n    a[left] = a[right];\n    a[right] = t;",
+            "    a[left], a[right] = a[right], a[left]", "    int t = a[left];\n    a[left] = a[right];\n    a[right] = t;"),
+          braces("向内收缩", "左端右移，右端左移。最终数组为 4、3、2、1。",
+            "    left++;\n    right--;\n}", "    left += 1\n    right -= 1")
+        ),
+        lesson("lower-bound", "二分查找边界", "在有序数组中寻找第一个大于或等于 4 的位置。",
+          numbers("使用有序输入", "数组已按升序排列。目标是找到两个 4 中靠左的那个。", "1, 4, 4, 9"),
+          braces("初始化半开区间", "lo 可取，hi 不可取。初始 hi 等于数组长度 4。",
+            "int lo = 0, hi = 4;\nwhile (lo < hi) {", "lo, hi = 0, len(a)\nwhile lo < hi:"),
+          braces("分割搜索区间", "先算差再加到 lo 上。若中点值小于 4，连同中点一起排除。",
+            "    int mid = lo + (hi - lo) / 2;\n    if (a[mid] < 4) {\n        lo = mid + 1;",
+            "    mid = lo + (hi - lo) // 2\n    if a[mid] < 4:\n        lo = mid + 1"),
+          braces("保留左端候选", "其余情况把 hi 移到 mid。循环退出时 lo 为 1。",
+            "    } else {\n        hi = mid;\n    }\n}", "    else:\n        hi = mid")
+        ),
+        lesson("euclid", "辗转相除", "用欧几里得算法求 48 与 18 的最大公约数。",
+          braces("写入初值", "用 a、b 保存两个正整数。循环一直进行到余数变为零。",
+            "int a = 48, b = 18;\nwhile (b != 0) {", "a, b = 48, 18\nwhile b != 0:"),
+          braces("计算余数", "百分号取余。第一轮 48 除以 18 的余数是 12。",
+            "    int r = a % b;", "    r = a % b"),
+          braces("滚动替换", "依次把旧 b 和余数放回 a、b。各轮结束时的 b 为 12、6、0，最终 a 为 6。",
+            "    a = b;\n    b = r;\n}", "    a = b\n    b = r")
+        ),
+        lesson("insertion-sort", "插入排序", "从第二项开始，每次把当前值插入有序前缀。",
+          numbers("准备输入", "首个元素本身已经有序，从下标 1 开始处理。", "4, 3, 1"),
+          braces("暂存待插入值", "value 在移动其余元素时保留原来的值。j 是可以写入的位置。",
+            "for (int i = 1; i < 3; i++) {\n    int value = a[i], j = i;", "for i in range(1, len(a)):\n    value, j = a[i], i"),
+          braces("向右移动较大项", "先检查 j 大于零，再读取 a[j - 1]。每次右移都会空出一个新位置。",
+            "    while (j > 0 && a[j - 1] > value) {\n        a[j] = a[j - 1];\n        j--;\n    }",
+            "    while j > 0 and a[j - 1] > value:\n        a[j] = a[j - 1]\n        j -= 1"),
+          braces("填入空位", "把 value 写到最终位置。循环全部完成后得到 1、3、4。", "    a[j] = value;\n}", "    a[j] = value")
+        )
+      ]
+    },
+    {
+      id: "comments", title: "中英混合输入", description: "交替输入语法、中文注释与算法说明，练习切换后的第一键。",
+      lessons: [
+        lesson("comment-switch", "第一次切换输入法", "从英文注释符切到中文，提交候选词后回到代码。",
+          braces("输入中文注释", "用英文状态敲注释符和空格。用当前输入法的中英切换键，输入“记录总数”并确认候选词。",
+            "// 记录总数", "# 记录总数"),
+          braces("回到英文", "换行后切回英文半角，观察第一个字母是否直接上屏。",
+            "int total = 0;", "total = 0")
+        ),
+        lesson("inline-comment", "行末注释", "在一行内先写变量，再切换到中文输入补充说明。",
+          braces("在行尾说明含义", "先完整输入赋值语句，空一格再写注释。只在中文内容开始时切换输入状态。",
+            "int left = 0; // 左端点", "left = 0  # 左端点"),
+          braces("重复切换", "新行回到英文，完成 right 的赋值后，再输入“右端点”。",
+            "int right = 8; // 右端点", "right = 8  # 右端点")
+        ),
+        lesson("halfwidth", "全角与半角", "区分注释里的中文标点与表达式里的英文标点。",
+          braces("写中文标点", "“先取余数，再继续。”中间是中文逗号，结尾是中文句号。",
+            "// 先取余数，再继续。", "# 先取余数，再继续。"),
+          braces("写英文符号", "切回英文半角，再输入等号与百分号。这条语句计算出的 rest 为 2。",
+            "int rest = 17 % 5;", "rest = 17 % 5")
+        ),
+        lesson("mixed-identifier", "注释中的变量名", "在同一行中文说明中插入英文变量名，再继续写代码。",
+          braces("插入英文标识符", "依次输入中文“让”、英文 i、中文“指向末尾”。i 两侧各有一个半角空格。",
+            "// 让 i 指向末尾", "# 让 i 指向末尾"),
+          braces("落实下标", "已知长度为 5，最后一个有效下标是 4。完成中文候选词后切回英文。",
+            "int n = 5;\nint i = n - 1;", "n = 5\ni = n - 1"),
+          braces("标记移动方向", "用一行注释交代意图，再让 i 左移一个位置。",
+            "// 向左移动\ni--;", "# 向左移动\ni -= 1")
+        ),
+        lesson("comment-loop", "为循环写注释", "用两段注释解释初值与循环范围。",
+          braces("说明初值", "中文说明后切回英文，给累加器设置初值。",
+            "// 从零开始累加\nint sum = 0;", "# 从零开始累加\ntotal = 0"),
+          braces("中文夹带数字", "“累加”后是半角空格、1、空格、“到”、空格、3。分组看清再敲。",
+            "// 累加 1 到 3", "# 累加 1 到 3"),
+          braces("写出循环", "按代码缩进完成循环，得到累计值 6。",
+            "for (int i = 1; i <= 3; i++) {\n    sum += i;\n}", "for i in range(1, 4):\n    total += i")
+        ),
+        lesson("annotated-bubble", "带注释的冒泡排序", "在完整排序中自然切换中英文，说明每趟循环和交换的作用。",
+          numbers("给出输入", "本例对三个整数排序。", "3, 1, 2"),
+          braces("标出外层任务", "用中文解释“每趟确定一个最大值”，再切回英文输入循环头。",
+            "// 每趟确定一个最大值\nfor (int end = 2; end > 0; end--) {", "# 每趟确定一个最大值\nfor end in range(2, 0, -1):"),
+          braces("进入内层", "在缩进之后写下“交换逆序对”。注释的缩进和下一行的条件保持一致。",
+            "    for (int j = 0; j < end; j++) {\n        // 交换逆序对\n        if (a[j] > a[j + 1]) {",
+            "    for j in range(end):\n        # 交换逆序对\n        if a[j] > a[j + 1]:"),
+          block("完成交换", "输入交换语句，最后核对所有下标和缩进。排序结果为 1、2、3。",
+            "            std::swap(a[j], a[j + 1]);\n        }\n    }\n}", "            int t = a[j];\n            a[j] = a[j + 1];\n            a[j + 1] = t;\n        }\n    }\n}",
+            "            a[j], a[j + 1] = a[j + 1], a[j]", "            int t = a[j];\n            a[j] = a[j + 1];\n            a[j + 1] = t;\n        }\n    }\n}")
+        )
+      ]
+    }
+  ];
+
+  const units = curriculum.map(({ id, title, description, lessons }) => ({
+    id, title, description, lessons: lessons.map(({ id, title }) => ({ id, title }))
+  }));
+  const lessonsById = new Map(curriculum.flatMap(unit => unit.lessons.map(item => [item.id, item])));
+  function getLesson(languageId, lessonId) {
+    const item = lessonsById.get(lessonId);
+    const language = languages.find(entry => entry.id === languageId);
+    if (!item || !language) return null;
+    const lines = [];
+    const steps = item.blocks.map(part => {
+      const from = lines.length + 1;
+      lines.push(...part.text[languageId].split("\n"));
+      return {
+        from, to: lines.length, title: part.title,
+        body: typeof part.body === "string" ? part.body : part.body[languageId]
+      };
+    });
+    return {
+      id: item.id, title: item.title, description: item.description, kind: item.kind,
+      filename: item.id.replace(/-/g, "_") + "." + (item.kind === "keys" ? "txt" : language.extension),
+      code: lines.join("\n"), steps
+    };
+  }
+
+  window.TypeCourses = { languages, units, getLesson };
+})();

@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#10141d">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' file: data:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+    <title>Typecraft · 编程打字训练</title>
+    <link rel="icon" href="mark.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="keyboard.css">
+    <script defer src="courses.js"></script>
+    <script defer src="keyboard.js"></script>
+    <script defer src="engine.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <button id="scrim" class="scrim" aria-label="关闭导航" hidden></button>
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <img src="mark.svg" width="38" height="38" alt="">
+        <div>
+          <span>Typecraft</span>
+          <small>编程打字训练</small>
+        </div>
+      </div>
+      <nav aria-label="主导航">
+        <div class="nav-label">工作空间</div>
+        <button class="nav-item" data-page="practice"><i data-icon="terminal"></i>练习工作台</button>
+        <button class="nav-item" data-page="library"><i data-icon="library"></i>课程库</button>
+        <button class="nav-item" data-page="history"><i data-icon="bars"></i>训练记录</button>
+      </nav>
+      <div class="side-separator"></div>
+      <div class="nav-label">学习路径</div>
+      <nav id="unit-nav" aria-label="按单元浏览"></nav>
+      <div class="side-bottom">
+        <div class="course-total">
+          <i data-icon="graduation"></i>
+          <span>课程进度</span>
+          <b id="side-count"></b>
+        </div>
+        <div class="meter">
+          <span id="side-fill"></span>
+        </div>
+        <div id="side-caption"></div>
+      </div>
+    </aside>
+    <div class="shell">
+      <header class="topbar">
+        <div class="crumbs">
+          <button class="icon-btn mobile-only" id="menu" aria-label="打开导航">
+            <i data-icon="menu"></i>
+          </button>
+          <i data-icon="panel" class="desktop-only"></i>
+          <span>训练空间</span>
+          <span class="slash">/</span>
+          <strong id="crumb">练习工作台</strong>
+        </div>
+        <div class="top-actions">
+          <span class="offline"><span></span>离线模式</span>
+          <b class="vr"></b>
+          <button class="icon-btn" id="help" title="使用说明" aria-label="使用说明">
+            <i data-icon="help"></i>
+          </button>
+        </div>
+      </header>
+      <main>
+        <div class="page-head">
+          <div>
+            <h1 id="page-title">练习工作台</h1>
+            <p id="page-sub">跟随指法提示，逐行练习编程输入。</p>
+          </div>
+          <div class="head-actions">
+            <label class="select-wrap">
+              <i data-icon="code"></i>
+              <select id="language" aria-label="编程语言"></select>
+              <i data-icon="chevron-down"></i>
+            </label>
+            <button class="primary" id="choose"><i data-icon="library"></i>选择课程</button>
+          </div>
+        </div>
+        <section id="practice" aria-label="练习工作台">
+          <div class="stats">
+            <article class="stat" style="--metric:#71d9c9">
+              <div class="stat-label"><i data-icon="gauge"></i>打字速度</div>
+              <div class="stat-value">
+                <strong id="wpm">0</strong>
+                <span>WPM</span>
+              </div>
+            </article>
+            <article class="stat" style="--metric:#a69aee">
+              <div class="stat-label"><i data-icon="crosshair"></i>准确率</div>
+              <div class="stat-value">
+                <strong id="accuracy">100</strong>
+                <span>%</span>
+              </div>
+            </article>
+            <article class="stat" style="--metric:#84b3ed">
+              <div class="stat-label"><i data-icon="braces"></i>输入进度</div>
+              <div class="stat-value">
+                <strong id="progress">0</strong>
+                <span id="progress-total"></span>
+              </div>
+            </article>
+            <article class="stat" style="--metric:#e8b87e">
+              <div class="stat-label"><i data-icon="timer"></i>练习用时</div>
+              <div class="stat-value">
+                <strong id="elapsed">00:00</strong>
+              </div>
+            </article>
+          </div>
+          <div class="work-row">
+            <section class="editor panel" aria-label="代码编辑器">
+              <div class="editor-head">
+                <div class="editor-tab">
+                  <span class="window-lights" aria-hidden="true">
+                    <b></b>
+                    <b></b>
+                    <b></b>
+                  </span>
+                  <span class="file">
+                    <i data-icon="code-file"></i>
+                    <b id="filename"></b>
+                  </span>
+                </div>
+                <div class="editor-tools">
+                  <button class="icon-btn" id="pause" aria-label="暂停练习" title="暂停练习">
+                    <i data-icon="pause"></i>
+                  </button>
+                  <button class="icon-btn" id="restart" aria-label="重新练习" title="重新练习">
+                    <i data-icon="restart"></i>
+                  </button>
+                  <button class="icon-btn" id="expand" aria-label="切换宽屏编辑器" title="切换宽屏编辑器">
+                    <i data-icon="expand"></i>
+                  </button>
+                </div>
+              </div>
+              <div id="editor-scroll" class="editor-scroll">
+                <div id="code" aria-hidden="true"></div>
+                <textarea id="typing" rows="1" cols="1" aria-label="代码打字练习输入框" aria-describedby="input-hint" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
+              </div>
+              <div id="editor-footer" class="editor-footer">
+                <span class="live-status">
+                  <i></i>
+                  <span id="input-hint">准备就绪，直接输入开始</span>
+                </span>
+                <span id="position">行 1，列 1</span>
+              </div>
+            </section>
+            <aside class="guide panel">
+              <div class="panel-title">
+                <i data-icon="book"></i>
+                <h2>课程指引</h2>
+                <span id="lesson-no" class="lesson-no"></span>
+              </div>
+              <div class="guide-body">
+                <h3 id="lesson-title"></h3>
+                <div class="step-label" id="step-label"></div>
+                <p id="step-body"></p>
+              </div>
+              <div class="next-box">
+                <kbd id="next-key">S</kbd>
+                <div>
+                  <small>下一键</small>
+                  <b id="next-finger">左手 · 无名指</b>
+                </div>
+              </div>
+            </aside>
+          </div>
+          <section class="mapping panel">
+            <div class="map-head">
+              <div class="panel-title">
+                <i data-icon="keyboard"></i>
+                <h2>指法映射</h2>
+              </div>
+              <div class="sequence" aria-label="击键序列" title="当前字符与接下来要输入的字符">
+                <small>击键序列</small>
+                <div id="sequence"></div>
+              </div>
+              <div class="key-legend"><span class="key-swatch"></span>目标键位<span class="home-mark"></span>基准键</div>
+            </div>
+            <div id="keyboard"></div>
+          </section>
+          <div class="bottom-tip">
+            <i data-icon="bulb"></i>
+            <span>将食指轻放在 <kbd>F</kbd> 和 <kbd>J</kbd> 的凸点上，击键后回到基准位。</span>
+          </div>
+        </section>
+        <section id="library" hidden aria-label="课程库">
+          <div class="library-tools">
+            <label class="search-box">
+              <i data-icon="search"></i>
+              <input id="search" type="search" placeholder="搜索课程或知识点" aria-label="搜索课程或知识点">
+            </label>
+            <label class="filter-wrap">
+              <select id="unit-filter" aria-label="筛选课程单元"></select>
+              <i data-icon="chevron-down"></i>
+            </label>
+          </div>
+          <div id="course-list"></div>
+        </section>
+        <section id="history" hidden aria-label="训练记录">
+          <div id="history-content"></div>
+        </section>
+      </main>
+    </div>
+    <dialog id="dialog">
+      <div class="dialog-head">
+        <h2 id="dialog-title"></h2>
+        <button class="icon-btn" id="close-dialog" aria-label="关闭">
+          <i data-icon="x"></i>
+        </button>
+      </div>
+      <div id="dialog-body"></div>
+      <div id="dialog-actions"></div>
+    </dialog>
+    <div class="toast" id="notice" role="status" hidden></div>
+  </body>
+</html>

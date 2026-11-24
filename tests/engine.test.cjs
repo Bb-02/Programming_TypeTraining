@@ -1,0 +1,238 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const source = readFileSync(path.join(__dirname, '..', 'engine.js'), 'utf8');
+
+function exercise(text) {
+  let now = 0;
+  const results = [];
+  const window = {};
+  vm.runInNewContext(source, {
+    window, performance: { now: () => now }, setInterval: () => 1, clearInterval() {}, queueMicrotask
+  });
+  const engine = window.TypeEngine.create({ onComplete: result => results.push(result) });
+  const field = Object.assign(new EventTarget(), {
+    value: '', selectionStart: 0, selectionEnd: 0, setAttribute() {},
+    setSelectionRange(from, to) { this.selectionStart = from; this.selectionEnd = to; }
+  });
+  function event(type, properties = {}) {
+    const event = Object.assign(new Event(type, { cancelable: true }), properties);
+    field.dispatchEvent(event);
+    return event;
+  }
+  function type(value, inputType = 'insertText') {
+    if (event('beforeinput', { inputType, data: value }).defaultPrevented) return;
+    field.value += value;
+    field.setSelectionRange(field.value.length, field.value.length);
+    event('input', { inputType, data: value });
+  }
+  function key(key) { return event('keydown', { key }); }
+  engine.bind(field);
+  engine.start(text);
+  return { engine, field, results, event, type, key, advance: ms => { now += ms; } };
+}
+
+test('errors stay visible until corrected, and WPM uses net correct characters', () => {
+  const { engine, results, type, key, advance } = exercise('string');
+  type('s');
+  type('xr');
+  assert.equal(engine.snapshot().index, 1);
+  assert.equal(engine.snapshot().wrong, 'xr');
+  key('Backspace');
+  key('Backspace');
+  type('t');
+  key('Backspace');
+  advance(6000);
+  type('tring');
+  assert.equal(results.length, 1);
+  assert.equal(results[0].wpm, 12);
+  assert.equal(results[0].accuracy, 78);
+  assert.equal(results[0].backspaces, 3);
+  assert.equal(results[0].misses.t, 2);
+  assert.equal(results[0].correct, 7);
+  assert.equal(engine.snapshot().status, 'complete');
+  type('x');
+  key('Backspace');
+  assert.equal(results.length, 1);
+  engine.reset();
+  assert.equal(engine.snapshot().status, 'ready');
+  assert.equal(engine.snapshot().attempts, 0);
+});
+
+test('clock excludes pre-start, blur and manual-pause time', () => {
+  const { engine, type, event, advance } = exercise('abc');
+  advance(60000);
+  type('a');
+  advance(1000);
+  event('blur');
+  assert.equal(engine.snapshot().status, 'paused');
+  advance(50000);
+  event('focus');
+  type('b');
+  advance(2000);
+  engine.pause();
+  advance(25000);
+  event('focus');
+  type('c');
+  assert.equal(engine.snapshot().index, 2);
+  assert.equal(engine.snapshot().status, 'paused');
+  engine.resume();
+  advance(1000);
+  type('c');
+  assert.equal(engine.snapshot().elapsedMs, 4000);
+});
+
+test('IME conversion ignores preedit and counts each committed code point once', async () => {
+  const { engine, field, event, results } = exercise('中😀文');
+  event('compositionstart');
+  field.value = 'zhong';
+  event('input', { isComposing: true, inputType: 'insertCompositionText' });
+  assert.equal(engine.snapshot().attempts, 0);
+  field.value = '中';
+  event('compositionend', { data: '中' });
+  event('input', { inputType: 'insertFromComposition', data: '中' });
+  await Promise.resolve();
+  assert.equal(engine.snapshot().attempts, 1);
+  event('compositionstart');
+  field.value = '中😀文';
+  event('input', { isComposing: true, inputType: 'insertCompositionText' });
+  event('compositionend', { data: '😀文' });
+  await Promise.resolve();
+  assert.equal(engine.snapshot().index, 4);
+  assert.equal(results[0].characters, 3);
+  assert.equal(results[0].attempts, 3);
+});
+
+test('overshooting with an IME candidate requires backspace before completion', async () => {
+  const { engine, field, event, key, results } = exercise('排序');
+  event('compositionstart');
+  field.value = '排序法';
+  event('compositionend', { data: '排序法' });
+  await Promise.resolve();
+  assert.equal(engine.snapshot().wrong, '法');
+  assert.equal(results.length, 0);
+  key('Backspace');
+  assert.equal(results.length, 1);
+  assert.equal(results[0].errors, 1);
+});
+
+test('paste and drop cannot finish a lesson, Tab enters indentation, mobile deletion works', () => {
+  const { engine, field, type, event, key } = exercise('a\n   b');
+  assert.equal(event('paste').defaultPrevented, true);
+  type('a\n   b', 'insertFromPaste');
+  field.value = 'a\n   b';
+  event('input', { inputType: 'insertFromDrop' });
+  assert.equal(field.value, '');
+  assert.equal(engine.snapshot().attempts, 0);
+  assert.equal(key('Tab').defaultPrevented, false);
+  type('a');
+  type('\n', 'insertLineBreak');
+  assert.equal(key('Tab').defaultPrevented, true);
+  assert.equal(field.value, 'a\n   ');
+  field.value = 'a\n  ';
+  event('input', { inputType: 'deleteContentBackward' });
+  assert.equal(engine.snapshot().backspaces, 1);
+  type(' b');
+  assert.equal(engine.snapshot().status, 'complete');
+});
+
+test('restore preserves unfinished typing, corrections and elapsed time through a JSON round trip', () => {
+  const text = 'a😀中z';
+  const prior = exercise(text);
+  prior.type('a😀');
+  prior.advance(3500);
+  prior.type('q');
+  prior.key('Backspace');
+  prior.type('好');
+  const saved = JSON.parse(JSON.stringify(prior.engine.snapshot()));
+  const next = exercise(text);
+  assert.equal(next.engine.restore(text, saved), true);
+  assert.equal(next.engine.snapshot().pausedBy, 'restore');
+  assert.equal(next.field.value, 'a😀好');
+  next.event('focus');
+  next.advance(600000);
+  assert.equal(next.engine.snapshot().status, 'paused');
+  assert.equal(next.engine.snapshot().elapsedMs, 3500);
+  assert.equal(next.engine.snapshot().index, 3);
+  assert.equal(next.engine.snapshot().misses['中'], 2);
+  next.engine.resume();
+  next.key('Backspace');
+  next.advance(2500);
+  next.type('中z');
+  const [record] = next.results;
+  assert.equal(record.characters, 4);
+  assert.equal(record.attempts, 6);
+  assert.equal(record.correct, 4);
+  assert.equal(record.errors, 2);
+  assert.equal(record.backspaces, 2);
+  assert.equal(record.elapsedMs, 6000);
+  assert.equal(record.wpm, 8);
+  assert.equal(record.accuracy, 67);
+});
+
+test('new, complete, obsolete and inconsistent checkpoints reset through the same entry point', () => {
+  const { engine, field, type } = exercise('😀b');
+  const ready = engine.snapshot();
+  type('😀');
+  const saved = engine.snapshot();
+  type('b');
+  const finished = engine.snapshot();
+  for (const checkpoint of [
+    null, ready, finished, { ...saved, version: 2 }, { ...saved, text: 'other' },
+    { ...saved, index: 1 }, { ...saved, index: 40 }, { ...saved, elapsedMs: -1 },
+    { ...saved, attempts: 1.1 }, { ...saved, errors: 3 }, { ...saved, correct: 0 },
+    { ...saved, backspaces: 1 }, { ...saved, wrong: 'extra' }, { ...saved, misses: null },
+    { ...saved, misses: { b: 1 } }, { ...saved, misses: { x: 1 } }
+  ]) {
+    assert.equal(engine.restore('😀b', checkpoint), false);
+    assert.equal(engine.snapshot().status, 'ready');
+    assert.equal(engine.snapshot().attempts, 0);
+    assert.equal(field.value, '');
+  }
+  assert.equal(engine.restore('', saved), false);
+});
+
+test('overshot final IME target can be restored and corrected after reopening', () => {
+  const prior = exercise('中');
+  prior.type('中文');
+  prior.advance(500);
+  prior.engine.pause();
+  const next = exercise('中');
+  assert.equal(next.engine.restore('中', prior.engine.snapshot()), true);
+  assert.equal(next.results.length, 0);
+  next.engine.resume();
+  next.key('Backspace');
+  assert.equal(next.results.length, 1);
+  assert.equal(next.results[0].characters, 1);
+  assert.equal(next.results[0].errors, 1);
+});
+
+test('IME commit after losing focus is retained once and idle time stays excluded', async () => {
+  const { engine, field, event, type, advance, results } = exercise('中文');
+  event('compositionstart');
+  field.value = 'zhong';
+  event('input', { isComposing: true, inputType: 'insertCompositionText' });
+  advance(750);
+  event('blur');
+  advance(60000);
+  assert.equal(engine.snapshot().status, 'paused');
+  assert.equal(engine.snapshot().elapsedMs, 750);
+  assert.equal(event('beforeinput', { inputType: 'insertFromComposition' }).defaultPrevented, false);
+  field.value = '中';
+  event('compositionend', { data: '中' });
+  event('input', { inputType: 'insertFromComposition', data: '中' });
+  await Promise.resolve();
+  assert.equal(engine.snapshot().index, 1);
+  assert.equal(engine.snapshot().attempts, 1);
+  assert.equal(engine.snapshot().status, 'paused');
+  assert.equal(engine.snapshot().elapsedMs, 750);
+  assert.equal(event('beforeinput', { inputType: 'insertText' }).defaultPrevented, true);
+  event('focus');
+  advance(250);
+  type('文');
+  assert.equal(results[0].elapsedMs, 1000);
+  assert.equal(results[0].attempts, 2);
+});

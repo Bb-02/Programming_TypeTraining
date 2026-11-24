@@ -1,0 +1,155 @@
+.tk-training {
+  --tk-accent: var(--accent, #65dfc5);
+  --tk-muted: #929b9d;
+  display: grid;
+  grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(20px, 3vw, 44px);
+  container-type: inline-size;
+  color-scheme: dark;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tk-keyboard {
+  --tk-gap: clamp(3px, 0.5cqi, 5px);
+  display: grid;
+  gap: var(--tk-gap);
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.tk-row {
+  display: flex;
+  gap: var(--tk-gap);
+  min-width: 0;
+}
+
+.tk-key {
+  box-sizing: border-box;
+  flex: 0 0 calc((100% + var(--tk-gap)) * var(--key-units) / 15 - var(--tk-gap));
+  display: grid;
+  place-items: center;
+  position: relative;
+  height: clamp(24px, 5.45cqi, 39px);
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #414a4e;
+  border-bottom-color: #50595c;
+  border-radius: 4px;
+  background: linear-gradient(155deg, #2a3135, #252c30);
+  box-shadow: inset 0 -2px 0 #1c2326;
+  color: #c4cbcc;
+  font: 500 clamp(10px, 2.3cqi, 14px)/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  text-align: center;
+}
+
+.tk-legend { padding-bottom: 1px; }
+.tk-wide-label { font-size: clamp(8px, 1.85cqi, 12px); }
+.tk-pair .tk-legend { transform: translate(-0.22em, 0.12em); }
+.tk-alternate {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 0.72em;
+  opacity: 0.55;
+}
+
+.tk-pair.is-shifted .tk-legend { opacity: 0.58; }
+.tk-pair.is-shifted .tk-alternate { opacity: 1; }
+
+.tk-home-key::before {
+  position: absolute;
+  content: "";
+  left: calc(50% - 3px);
+  bottom: 3px;
+  width: 6px;
+  height: 1px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.65;
+}
+
+.tk-key.is-target {
+  border-color: var(--tk-accent);
+  background: var(--tk-accent);
+  color: #112a24;
+  box-shadow: inset 0 -2px 0 #0002, 0 0 10px #65dfc51a;
+  font-weight: 750;
+}
+
+.tk-key.is-modifier {
+  border-color: var(--tk-accent);
+  background: #233e38;
+  color: var(--tk-accent);
+}
+
+.tk-key.is-down {
+  transform: translateY(1px);
+  box-shadow: inset 0 0 0 1px #c4dcdb;
+}
+
+.tk-hands {
+  display: grid;
+  align-content: center;
+  justify-items: stretch;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  max-width: 276px;
+  justify-self: center;
+}
+
+.tk-drawing {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.tk-palm { fill: #252d30; }
+.tk-hand-outline, .tk-wrist, .tk-crease, .tk-knuckle {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.tk-hand-outline { stroke: #8a9699; stroke-width: 1.3px; }
+.tk-wrist { stroke: #5f6c6d; stroke-width: 1px; }
+.tk-crease { stroke: #5e6b6d; stroke-width: 0.85px; }
+.tk-knuckle { stroke: #566365; stroke-width: 0.85px; }
+.tk-digit { fill: transparent; }
+.tk-drawing .is-target .tk-digit { fill: var(--tk-accent); }
+.tk-drawing .is-target .tk-crease { stroke: #368b79; }
+.tk-drawing .is-modifier .tk-digit { fill: #377567; }
+.tk-drawing .is-modifier .tk-crease { stroke: var(--tk-accent); }
+
+.tk-hand-labels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  color: var(--tk-muted);
+  font: 400 12px/1.4 system-ui, "Microsoft YaHei", sans-serif;
+  text-align: center;
+}
+
+.tk-hand-labels .is-target, .tk-hand-labels .is-modifier { color: var(--tk-accent); }
+
+@container (max-width: 530px) {
+  .tk-keyboard, .tk-hands { grid-column: 1 / -1; }
+  .tk-hands { width: 165px; }
+}
+
+@container (max-width: 390px) {
+  .tk-key[data-short] .tk-legend { display: none; }
+  .tk-key[data-short]::after { content: attr(data-short); font-size: 12px; }
+  .tk-pair .tk-legend { transform: none; }
+  .tk-pair .tk-alternate { display: none; }
+  .tk-pair.is-shifted .tk-legend { display: none; }
+  .tk-pair.is-shifted .tk-alternate { display: inline; position: static; font-size: inherit; }
+  .tk-key { border-radius: 3px; }
+}
+
+@media print {
+  .tk-training { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
