@@ -36,9 +36,13 @@ async function run() {
     socket = new WebSocket(targets.find(item => item.type === "page").webSocketDebuggerUrl);
     await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
     const waiting = new Map();
+    const exceptions = [];
     let serial = 0;
     socket.onmessage = e => {
       const reply = JSON.parse(e.data);
+      if (reply.method === "Runtime.exceptionThrown") {
+        exceptions.push(reply.params.exceptionDetails.exception?.description || reply.params.exceptionDetails.text);
+      }
       const task = waiting.get(reply.id);
       if (!task) return;
       waiting.delete(reply.id);
@@ -62,20 +66,34 @@ async function run() {
       await cdp("Input.dispatchMouseEvent", {type:"mouseReleased",x,y,button:"left",clickCount:1});
     }
     async function click(selector) {
-      const coord = await evaluate("(()=>{const n=document.querySelector(" + JSON.stringify(selector) +
-        ");n.scrollIntoView({block:'nearest'});const r=n.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,w:r.width}})()");
-      assert.ok(coord.w, "Control is visible: " + selector);
+      const node = "document.querySelector(" + JSON.stringify(selector) + ")";
+      assert.ok(await evaluate(node + "?.offsetWidth"), "Control is visible: " + selector);
+      await evaluate(node + ".scrollIntoView({block:'nearest',behavior:'instant'})");
+      const coord = await eventually(() => evaluate("(()=>{const n=" + node + ";const r=n.getBoundingClientRect();" +
+        "const x=r.left+r.width/2,y=r.top+r.height/2;return n.contains(document.elementFromPoint(x,y)) && {x,y}})()"));
       await point(coord);
+    }
+    async function key(key, code, windowsVirtualKeyCode, modifiers = 0) {
+      const event = {key,code,windowsVirtualKeyCode,modifiers};
+      await cdp("Input.dispatchKeyEvent", {type:"keyDown",...event,...(key === "Enter" ? {text:"\r"} : {})});
+      await cdp("Input.dispatchKeyEvent", {type:"keyUp",...event});
     }
     const insert = text => cdp("Input.insertText", {text});
     const value = selector => evaluate("document.querySelector(" + JSON.stringify(selector) + ").textContent");
     const focused = () => evaluate("document.activeElement.id");
+    const pageIs = id => evaluate("!document.getElementById(" + JSON.stringify(id) + ").hidden");
+    const focusedAttr = attr => evaluate("document.activeElement.getAttribute(" + JSON.stringify(attr) + ")");
+    const viewport = (width, height) => cdp("Emulation.setDeviceMetricsOverride", {width,height,deviceScaleFactor:1,mobile:false});
     const entry = pathToFileURL(path.resolve(__dirname, "..", "index.html")).href;
-    await cdp("Emulation.setDeviceMetricsOverride", {width:1360,height:815,deviceScaleFactor:1,mobile:false});
+    await cdp("Runtime.enable");
+    await viewport(1360,815);
     await cdp("Page.navigate", {url:entry});
     await eventually(() => evaluate("document.querySelector('#dashboard-start')?.offsetWidth"));
     assert.equal(await evaluate("document.querySelector('#sidebar').getBoundingClientRect().width"), 0);
-    await click("#dashboard-start");
+    assert.equal(await focused(), "dashboard-start");
+    assert.match(await value("#dashboard-start"), /第\s*1\s*课/);
+    await key("Enter", "Enter", 13);
+    assert.equal(await value("#page-title"), await evaluate("TypeCatalog.getLesson('keyboard','home-anchors').title"));
     assert.equal(await focused(), "typing");
     await insert("f");
     await click("#display-options summary");
@@ -91,6 +109,43 @@ async function run() {
     await point(blank);
     assert.equal(await evaluate("document.querySelector('#editor-scroll').dataset.inputState"), "running");
 
+    await click("#workspace-home");
+    const pick = '.hub-lesson[data-home-lesson="home-left"]';
+    await click(pick);
+    const chosen = await evaluate("TypeCatalog.getLesson('keyboard','home-left')");
+    assert.equal(await value("#page-title"), chosen.title);
+    await insert(chosen.code.slice(0,3));
+    await click("#workspace-back");
+    await eventually(() => pageIs("dashboard"));
+    assert.equal(await focusedAttr("data-home-lesson"), "home-left");
+    assert.match(await value("#dashboard-lesson-title"), /F.*J/);
+    await click("#dashboard-start");
+    assert.equal(await value("#progress"), "2");
+    await click("#workspace-home");
+    await click("#dashboard-resume-pick");
+    assert.equal(await value("#page-title"), chosen.title);
+    assert.equal(await value("#progress"), "3");
+
+    // Open and operate the current topic's course list without a mouse, even on a small window.
+    await viewport(540,790);
+    await key("m", "KeyM", 77, 1);
+    assert.equal(await focusedAttr("data-nav-lesson"), "home-left");
+    assert.equal(await focusedAttr("aria-current"), "page");
+    assert.equal(await evaluate("document.querySelector('.shell').inert"), true);
+    await key("Escape", "Escape", 27);
+    assert.equal(await focused(), "menu");
+    await key("Enter", "Enter", 13);
+    assert.equal(await focusedAttr("data-nav-lesson"), "home-left");
+    await key("Tab", "Tab", 9);
+    const next = await focusedAttr("data-nav-lesson");
+    const nextId = await evaluate("TypeCatalog.unitsFor('keyboard')[0].lessons[2].id");
+    assert.equal(next, nextId);
+    await key("Enter", "Enter", 13);
+    assert.equal(await value("#page-title"), await evaluate("TypeCatalog.getLesson('keyboard'," + JSON.stringify(nextId) + ").title"));
+    assert.equal(await focused(), "typing");
+    assert.equal(await evaluate("document.querySelector('.shell').inert"), false);
+    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), true);
+    await viewport(1360,815);
     await click("#workspace-home");
     await click("#home-chinese");
     await click("#dashboard-start");
@@ -128,19 +183,56 @@ async function run() {
     await click("#home-history");
     assert.match(await value("#history-content"), /雨后的站台/);
     assert.doesNotMatch(await value("#history-content"), /The Spare Key/);
-    await click('[data-page="dashboard"]');
+    const record = await evaluate("document.querySelector('.history-row').dataset.record");
+    await click(".history-row");
+    await click("#dialog-actions button:nth-child(2)");
+    assert.equal(await value("#page-title"), zh.title);
+    await click("#workspace-back");
+    await eventually(() => pageIs("history"));
+    assert.equal(await focusedAttr("data-record"), record);
+    await key("Enter", "Enter", 13);
+    await click("#dialog-actions button:nth-child(2)");
+    await insert(zh.text);
+    assert.equal(await evaluate("document.querySelector('#completion').open"), true);
+    await key("Enter", "Enter", 13);
+    await eventually(() => pageIs("history"));
+    assert.equal(await focusedAttr("data-record"), record);
+    await click("#workspace-home");
+    assert.equal(await evaluate("document.querySelector('#home-chinese').getAttribute('aria-selected')"), "true");
     await click("#home-programming");
     await click("#dashboard-start");
     assert.match(await value("#code"), /int main\(\)/);
     await click("#io-example summary");
     assert.match(await value("#example-out"), /Ready/);
-    await click("#workspace-home");
+    await click("#workspace-topic");
+    assert.ok(await pageIs("dashboard"));
+    assert.equal(await evaluate("document.querySelector('#home-programming').getAttribute('aria-selected')"), "true");
     await evaluate("const unit=document.querySelector('#dashboard-unit');unit.value='stl';unit.dispatchEvent(new Event('change',{bubbles:true}))");
     await click("#dashboard-browse");
     assert.equal(await evaluate("document.querySelectorAll('#course-list .unit-card').length"), 12);
-    await click('[data-lesson="stl-vector"]');
+    await click("#search");
+    await insert("vector");
+    await click('#course-list [data-lesson="stl-vector"]');
     assert.match(await value("#code"), /std::vector/);
-    console.log("PASS native blank clicks, controls, IME, independent bilingual drafts and scores, shared keyboard, program entry and C++ STL");
+    await insert(await evaluate("TypeCatalog.getLesson('cpp','stl-vector').code.slice(0,3)"));
+    assert.equal(await value("#progress"), "3");
+    await evaluate("history.back()");
+    await eventually(() => pageIs("library"));
+    async function checkVectorOrigin() {
+      assert.equal(await evaluate("document.querySelector('#unit-filter').value"), "stl");
+      assert.equal(await evaluate("document.querySelector('#search').value"), "vector");
+      assert.equal(await focusedAttr("data-lesson"), "stl-vector");
+    }
+    await checkVectorOrigin();
+    await evaluate("history.forward()");
+    await eventually(() => pageIs("practice"));
+    assert.match(await value("#code"), /std::vector/);
+    assert.equal(await value("#progress"), "3");
+    await click("#workspace-back");
+    await eventually(() => pageIs("library"));
+    await checkVectorOrigin();
+    assert.deepEqual(exceptions, [], "No uncaught browser exceptions");
+    console.log("PASS first-lesson keyboard entry, direct picks and independent drafts, compact course navigation, browser back/forward, preserved search and history focus, native pointer focus, bilingual IME, program entry and C++ STL");
   } finally {
     socket?.close();
     browser.kill();

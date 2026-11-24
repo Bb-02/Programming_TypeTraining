@@ -50,8 +50,16 @@ $query = @'
     const start = document.querySelector('#dashboard-start');
     if (!window.startPageVerified && start && window.TypeCompletion &&
         !document.querySelector('#dashboard').hidden && document.activeElement === start) {
-        window.startPageVerified = true;
         start.click();
+        window.startPageVerified = document.activeElement.id === 'typing' &&
+            document.querySelector('#filename').textContent === 'home_anchors.txt';
+        document.querySelector('#menu').click();
+        const second = document.querySelector('[data-nav-lesson="home-left"]');
+        const here = document.activeElement.dataset.navLesson === 'home-anchors';
+        if (here && second) second.click();
+        window.drawerVerified = here && document.activeElement.id === 'typing' &&
+            document.querySelector('#crumb').textContent === window.TypeCatalog.getLesson('keyboard', 'home-left').title &&
+            document.querySelector('#workspace-back').offsetWidth > 0;
     }
     return JSON.stringify({
         url: location.href,
@@ -65,9 +73,8 @@ $query = @'
         editorThemes: document.querySelectorAll('#editor-theme option').length,
         inputView: Boolean(window.TypeEditorView && document.querySelector('.editor-caret') && document.querySelector('#code .here')),
         correctionModes: document.querySelectorAll('#correction-mode option').length,
-        guidedStart: Boolean(window.startPageVerified && !document.querySelector('#practice').hidden &&
-            document.activeElement === document.querySelector('#typing') &&
-            document.querySelector('#filename').textContent === 'home_anchors.txt'),
+        guidedStart: Boolean(window.startPageVerified),
+        courseNavigation: Boolean(window.drawerVerified),
         handOverlay: Boolean(document.querySelector('.tk-keyboard > .tk-overlay')),
         soundLevels: window.TypeSound && document.querySelectorAll('#sound-level option').length,
         practiceStages: window.TypeCatalog.getLesson('cpp', 'home-anchors').stages?.length,
@@ -93,7 +100,7 @@ $timer.Add_Tick({
                     $state.activities -eq 4 -and $state.articles -eq 2 -and $state.stl -eq 12 -and
                     $state.javaKeywords -ge 51 -and $state.keyboard -gt 0 -and $state.editorThemes -eq 4 -and
                     $state.inputView -and $state.correctionModes -eq 2 -and $state.loadedFaces -eq 2 -and
-                    $state.guidedStart -and $state.handOverlay -and $state.soundLevels -eq 3 -and $state.practiceStages -eq 4) {
+                    $state.guidedStart -and $state.courseNavigation -and $state.handOverlay -and $state.soundLevels -eq 3 -and $state.practiceStages -eq 4) {
                     $script:status = $state
                     $timer.Stop()
                     $form.Close()

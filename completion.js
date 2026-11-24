@@ -117,7 +117,12 @@
     function guardHeldKeys() {
       for (const key of held) suppressRepeat.add(key);
     }
-    return { show, setPolicy, guardHeldKeys };
+    function dismiss() {
+      session = null;
+      stopCountdown();
+      if (panel.open) panel.close();
+    }
+    return { show, setPolicy, guardHeldKeys, dismiss };
   }
 
   window.TypeCompletion = { create };

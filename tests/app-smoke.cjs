@@ -141,9 +141,14 @@ function exerciseBrowser() {
       expect(first === family && families.has(family), family + ' loads from the offline copy and leads the font stack');
     }
   }
-  function checkLongLine() {
+  function openPracticeDirectory() {
     click('#menu');
-    click('[data-page="library"]');
+    click('#nav-library');
+  }
+  function checkLongLine() {
+    click('#workspace-home');
+    click('#home-programming');
+    click('#dashboard-browse');
     setValue('#language', 'java', 'change');
     setValue('#unit-filter', 'development', 'change');
     click('[data-lesson="dev-happy-path"]');
@@ -172,7 +177,7 @@ function exerciseBrowser() {
       return lesson.stages.map((stage, n) => ({ lesson, n, text:catalog.stageText(lesson, n), start:stage.start }));
     });
     const longest = passages.sort((a, b) => b.text.length - a.text.length)[0];
-    click('[data-page="dashboard"]');
+    click('#workspace-home');
     click('#home-keyboard');
     click('#hub-directory');
     click('#course-list [data-lesson="' + longest.lesson.id + '"]');
@@ -392,7 +397,7 @@ function exerciseBrowser() {
       'A new learner begins with F and J, first-round material and an active input');
     type(home.code[0]);
     type('x');
-    click('[data-page="dashboard"]');
+    click('#workspace-home');
     click('#dashboard-start');
     expect(get('#page-title').textContent === home.title && get('#progress').textContent === '1' &&
       get('.mistyped').textContent === 'x' && document.activeElement === input(), 'Dashboard resume restores the exact error and input focus');
@@ -426,7 +431,7 @@ function exerciseBrowser() {
       'Automatic next enters a different consolidation pattern before introducing new keys');
     setValue('#after-lesson', 'ask', 'change');
     type(second.code.slice(0, 2));
-    click('[data-page="dashboard"]');
+    click('#workspace-home');
     expect(get('#dashboard-start').textContent.includes('继续') && get('#dashboard-progress').value === 0,
       'An unfinished second round stays resumable without credit for a full lesson');
     click('#dashboard-start');
@@ -451,6 +456,15 @@ function exerciseBrowser() {
     shortcut('Escape', 'Escape');
     expect(!result.open && !get('#dashboard').hidden, 'Escape returns from the result to the dashboard');
     expect(get('#dashboard-progress').value === 1, 'A completed two-round foundation counts once in keyboard training');
+    expect(get('#dashboard-lesson-title').textContent === pairs.title && get('#dashboard-first').offsetWidth,
+      'After mastering lesson one, the next lesson and the option to start from the beginning are both visible');
+    click('#dashboard-first');
+    expect(get('#page-title').textContent === home.title && get('#progress').textContent === '0',
+      'Starting from the beginning uses the actual first lesson');
+    checkStage(home, 0);
+    click('#workspace-home');
+    expect(get('#dashboard-lesson-title').textContent === pairs.title && get('#dashboard-progress').value === 1,
+      'Returning from a first-lesson replay keeps earned credit and the next guided lesson');
     click('#home-programming');
     expect(get('#dashboard-language').options.length === 4, 'The programming track offers all four languages');
     setValue('#dashboard-language', 'java', 'change');
@@ -459,7 +473,7 @@ function exerciseBrowser() {
     click('#dashboard-browse');
     expect(!get('#library').hidden && get('#language').value === 'java' && get('#unit-filter').value === 'development' &&
       document.querySelectorAll('#course-list .unit-card').length === 6, 'Directed training opens the requested language and chapter');
-    click('[data-page="dashboard"]');
+    click('#workspace-home');
     setValue('#dashboard-query', 'throw', 'input');
     click('#dashboard-keywords');
     expect(get('#language').value === 'java' && get('#search').value === 'throw' && get('#keywords-tab').getAttribute('aria-pressed') === 'true',
@@ -470,7 +484,7 @@ function exerciseBrowser() {
     await wait(3300);
     expect(!result.open && get('#page-title').textContent !== word.title && document.activeElement === input(),
       'Automatic next enters a new keyword lesson and gives it typing focus');
-    click('[data-page="dashboard"]');
+    click('#workspace-home');
     click('#home-keyboard');
     expect(get('#dashboard-progress').value === 1, 'Choosing a programming language leaves the shared keyboard progress intact');
     click('#hub-directory');
@@ -482,7 +496,7 @@ function exerciseBrowser() {
     type(home.code);
     shortcut('Enter', 'Enter');
     expect(get('#page-title').textContent === pairs.title, 'Targeted practice can advance on one low-accuracy pass');
-    click('#choose');
+    openPracticeDirectory();
     setValue('#unit-filter', 'keyboard', 'change');
     const lastId = course.unitsFor('keyboard')[0].lessons.at(-1).id;
     click('#course-list [data-lesson="' + lastId + '"]');
@@ -491,9 +505,10 @@ function exerciseBrowser() {
     await wait(3300);
     expect(result.open && get('#finish-countdown').hidden, 'Directed auto-next stops after the last course in the chosen chapter');
     shortcut('Enter', 'Enter');
+    for (let pending = 0; get('#library').hidden && pending < 25; pending++) await wait(20);
     expect(!result.open && !get('#library').hidden && get('#unit-filter').value === 'keyboard',
       'Enter at the chapter boundary returns to the chosen unit instead of changing subjects');
-    click('[data-page="dashboard"]');
+    click('#workspace-home');
     click('#dashboard-start');
     setValue('#after-lesson', 'ask', 'change');
     const pending = course.getLesson('keyboard', 'home-left', 2);
@@ -501,7 +516,7 @@ function exerciseBrowser() {
       'The guided keyboard route selects its next unfinished consolidation');
     type(pending.code.slice(0, 2));
     type('x');
-    click('[data-page="dashboard"]');
+    click('#workspace-home');
     return 'two-round accuracy gating, distinct materials, exact resume, keyboard replay / next / home, automatic next and loop, paused countdown, directed chapter and keyword freedom';
   }
   async function checkLegacyData(seed) {
@@ -523,10 +538,11 @@ function exerciseBrowser() {
       }));
       return 'legacy score and existing multiline draft seeded in an isolated offline profile';
     }
-    expect(get('#dashboard-start').textContent.includes('继续') && get('#dashboard-progress').value === 0 &&
+    expect(get('#dashboard-lesson-title').textContent === window.TypeCatalog.getLesson('keyboard', 'home-anchors', 2).title &&
+      get('#dashboard-resume-pick').offsetWidth && get('#dashboard-progress').value === 0 &&
       window.TypeCatalog.learningProgress([JSON.parse(localStorage.getItem(recordKey))], 'keyboard').rounds['home-anchors'] === 1,
-      'An older score retains its first-round credit and the pre-upgrade draft becomes the shared recommendation');
-    click('#dashboard-start');
+      'An older score retains its first-round credit while the separate elective draft remains accessible');
+    click('#dashboard-resume-pick');
     const stage = window.TypeCatalog.stageIndex(lesson, cursor);
     checkStage(lesson, stage);
     expect(document.activeElement === input() && input().value === original.slice(0, cursor).replace(/\n/g, ' ') + '?' &&
@@ -536,13 +552,13 @@ function exerciseBrowser() {
       'Reopening the browser migrates old line breaks and preserves the wrong input, exact cursor, accuracy and time');
     backspace();
     type(' ');
-    click('[data-page="dashboard"]');
+    click('#workspace-home');
     await wait(750); // The draft writer coalesces changes before updating localStorage.
     const saved = JSON.parse(localStorage.getItem(sharedKey));
     expect(saved.text === lesson.code && saved.index === cursor + 1 && saved.errors === 1 &&
       saved.backspaces === 1 && saved.misses[' '] === 1 && !('\n' in saved.misses) && saved.elapsedMs >= 7300,
       'Continuing writes the expanded passage and translates old missed line-break counts to the keyboard scope');
-    click('#dashboard-start');
+    click('#dashboard-resume-pick');
     type(lesson.code.slice(saved.index));
     expect(get('#completion').open && localStorage.getItem(sharedKey) === null &&
       JSON.parse(localStorage.getItem(draftKey)).text === original, 'The migrated round finishes and clears its shared draft, preserving the legacy source');
@@ -612,8 +628,7 @@ function exerciseBrowser() {
       document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true }));
       expect(sidebar.inert && !get('.shell').inert && document.activeElement === get('#menu'),
         'Escape closes compact navigation and restores the actual opener');
-      click('#menu');
-      click('[data-page="history"]');
+      click('#home-history');
       expect(!get('#history').hidden && get('#history-content').textContent.includes('第一次切换输入法'),
         'Completed lesson survives reopening the file');
       checkLongLine();
@@ -672,7 +687,8 @@ function exerciseBrowser() {
     checkHandReach();
     const savedTarget = get('.here').textContent;
     const pendingValue = input().value;
-    click('#choose');
+    openPracticeDirectory();
+    setValue('#unit-filter', '', 'change');
     const resume = get('#course-list .resume-lesson');
     expect(resume.dataset.lesson === 'string-basics' && resume.textContent.includes('第 1 行'),
       'The library identifies the unfinished exercise and its line');
@@ -688,9 +704,12 @@ function exerciseBrowser() {
     chooseDisplay('codeSize', 'standard');
     chooseDisplay('motion', 'system');
     closeDisplay();
-    click('[data-page="history"]');
+    click('#home-history');
     setValue('#language', 'java', 'change');
-    click('[data-page="practice"]');
+    click('#workspace-home');
+    click('#home-programming');
+    setValue('#dashboard-language', 'cpp', 'change');
+    click('#dashboard-resume-pick');
     expect(get('#language').value === 'cpp' && get('#progress').textContent === '2',
       'Browsing another language in history preserves the current lesson');
     setValue('#language', 'java', 'change');
@@ -731,7 +750,7 @@ function exerciseBrowser() {
     setValue('#language', 'python', 'change');
     keyIsLit('KeyW', 0, 1);
 
-    click('#choose');
+    openPracticeDirectory();
     expect(!get('#library').hidden, 'Course chooser opens library');
     click('#keywords-tab');
     setValue('#language', 'java', 'change');
@@ -741,14 +760,15 @@ function exerciseBrowser() {
     click('#expand');
     expect(getComputedStyle(get('.stats')).display === 'none', 'Focus mode hides metrics');
     click('#expand');
-    click('[data-page="history"]');
+    click('#home-history');
     setValue('#language', 'python', 'change');
     expect(get('.history-empty').textContent.includes('Python') && !get('#history').querySelector('.summary-card'),
       'Empty language history presents a starting action without zero-filled statistics');
     click('#first-practice');
     expect(get('#language').value === 'python' && get('#page-title').textContent === window.TypeCatalog.getLesson('python', 'program-entry').title,
       'Starting from empty history falls back from a Java-only keyword to the first Python lesson');
-    click('#choose');
+    openPracticeDirectory();
+    click('#path-tab');
     setValue('#unit-filter', 'development', 'change');
     expect(document.querySelectorAll('.unit-card').length === 6, 'Six development scenarios can be browsed separately');
     setValue('#unit-filter', 'naming', 'change');
@@ -811,7 +831,7 @@ function exerciseBrowser() {
     shortcut('f', 'KeyF');
     expect(get('#page-title').textContent.includes('易错片段') && get('#code').textContent.includes('记录总数'),
       'Targeted review reuses the original code line containing the missed key');
-    click('[data-page="history"]');
+    click('#home-history');
     expect(get('#history-content').textContent.includes('第一次切换输入法'), 'History shows the finished lesson');
     expect(get('.history-head').textContent && get('.history-row time').textContent &&
       get('.history-row .record-score').textContent.includes('准确率'), 'History groups the timed result under a day');
@@ -823,7 +843,10 @@ function exerciseBrowser() {
     chooseDisplay('codeSize', 'large');
     chooseDisplay('motion', 'reduced');
     closeDisplay();
-    click('[data-page="practice"]');
+    click('.history-row');
+    const replay = Array.from(get('#dialog-actions').querySelectorAll('button')).find(button => button.textContent === '重练本课');
+    expect(replay, 'History exposes a replay action for the selected record');
+    replay.click();
     setValue('#after-lesson', 'repeat', 'change');
     setValue('#sound-level', 'soft', 'change');
     click('#toggle-hands');

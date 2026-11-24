@@ -1,12 +1,8 @@
 /* Keep the source and its keyboard on one axis. The guide sizes to its text. */
-.practice-brand { display: none; }
 #io-example { margin-top: 13px; border-top: 1px solid var(--faint); padding-top: 9px; }
 #io-example summary { width: fit-content; color: var(--muted); font-size: 13px; cursor: pointer; }
 #io-example small { display: block; margin-top: 8px; color: var(--muted); }
 #io-example pre { margin: 4px 0 0; padding: 6px 9px; background: var(--well); color: var(--ink); border-radius: 4px; font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-@media (max-width: 900px) {
-  body:has(#practice:not([hidden])) #workspace-home { display: inline-flex; align-items: center; font-size: 0; padding: 3px; }
-}
 main:has(#practice:not([hidden])) { max-width: 1660px; }
 #practice {
   display: grid;
@@ -67,19 +63,6 @@ body.wide main:has(#practice:not([hidden])) { max-width: 1430px; }
   gap: 4px 9px;
 }
 @media (min-width: 901px) {
-  /* The navigation drawer is shared with narrow windows and keeps the full
-     desktop width available while the learner is typing. */
-  body:has(#practice:not([hidden])) .sidebar {
-    width: 228px;
-    transform: translateX(-100%);
-    transition: transform var(--enter) var(--ease);
-  }
-  body.nav-open:has(#practice:not([hidden])) .sidebar { transform: translateX(0); }
-  body:has(#practice:not([hidden])) .shell { margin-left: 0; }
-  body:has(#practice:not([hidden])) :is(#menu, #close-menu) { display: inline-grid; }
-  body:has(#practice:not([hidden])) .scrim { display: block; position: fixed; inset: 0; z-index: 3; background: #0b0f13bc; }
-  body:has(#practice:not([hidden])) .crumbs > :is(.desktop-only, .practice-brand + span) { display: none !important; }
-  body:has(#practice:not([hidden])) .practice-brand { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); font-weight: 600; }
   body:has(#practice:not([hidden])) .topbar { min-height: 44px; }
   main:has(#practice:not([hidden])) { padding-top: clamp(10px, 1.9vh, 22px); }
   main:has(#practice:not([hidden])) .page-head { margin-bottom: clamp(10px, 1.8vh, 22px); }
