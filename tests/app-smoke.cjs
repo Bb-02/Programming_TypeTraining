@@ -106,6 +106,21 @@ function exerciseBrowser() {
 
     click('#choose');
     expect(!get('#library').hidden, 'Course chooser opens library');
+    click('#keywords-tab');
+    setValue('#language', 'java', 'change');
+    setValue('#search', 'throw', 'input');
+    click('[data-lesson="kw-throw"]');
+    expect(get('#language').value === 'java' && get('#code').textContent.includes('throw'), 'Individual Java keyword opens');
+    click('#expand');
+    expect(getComputedStyle(get('.stats')).display === 'none', 'Focus mode hides metrics');
+    click('#expand');
+    click('#choose');
+    setValue('#unit-filter', 'development', 'change');
+    expect(document.querySelectorAll('.unit-card').length === 6, 'Six development scenarios can be browsed separately');
+    setValue('#unit-filter', 'naming', 'change');
+    expect(document.querySelectorAll('.unit-card').length === 6, 'Six naming lessons can be browsed separately');
+    setValue('#unit-filter', '', 'change');
+    setValue('#language', 'python', 'change');
     setValue('#search', '第一次切换输入法', 'input');
     const course = Array.from(get('#course-list').querySelectorAll('button')).find(button =>
       button.textContent.includes('第一次切换输入法') || button.dataset.lesson === 'comment-switch');
@@ -115,6 +130,9 @@ function exerciseBrowser() {
     const lesson = window.TypeCourses.getLesson('python', 'comment-switch');
     const chinese = lesson.code.match(/[\u3400-\u9fff]+/);
     expect(chinese && chinese.index > 0, 'Mixed-language exercise contains a Chinese phrase');
+    type('!');
+    expect(get('.mistyped').textContent === '!', 'Wrong input is shown beside the caret');
+    input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }));
     type(lesson.code.slice(0, chinese.index));
     expect(!document.querySelector('.tk-key.is-target'), 'IME text releases physical key target');
     // Model a composing candidate and browser commit. System candidate windows are outside this test.
@@ -125,10 +143,14 @@ function exerciseBrowser() {
     expect(Number(get('#progress').textContent) === chinese.index + chinese[0].length, 'IME commit is counted once');
     for (const character of lesson.code.slice(chinese.index + chinese[0].length)) type(character);
     expect(Number(get('#progress').textContent) === lesson.code.length, 'Lesson completed');
-    if (get('#dialog').open) click('#close-dialog');
+    const reviewAction = Array.from(get('#dialog-actions').children).find(button => button.textContent === '复练易错片段');
+    expect(reviewAction, 'Review action is offered for mistakes');
+    reviewAction.click();
+    expect(get('#lesson-title').textContent.includes('易错片段') && get('#code').textContent.includes('记录总数'),
+      'Targeted review reuses the original code line containing the missed key');
     click('[data-page="history"]');
     expect(get('#history-content').textContent.includes('第一次切换输入法'), 'History shows the finished lesson');
-    return 'offline entry, layout, synchronized fingers, correction, four languages, catalog, IME commit, completion and history';
+    return 'offline entry, layout, synchronized fingers, correction, resume, four languages, keywords, naming, development, focus, IME commit, targeted review and history';
   }
   window.addEventListener('load', () => {
     run().then(summary => showResult(true, summary), error => showResult(false, error.message));

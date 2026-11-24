@@ -2,8 +2,11 @@
   "use strict";
 
   const $ = id => document.getElementById(id);
-  const { languages, units, getLesson } = window.TypeCourses;
+  const { languages, units, getLesson, reviewId, keywords } = window.TypeCatalog;
   const allLessons = units.flatMap(unit => unit.lessons);
+  const wordsByLanguage = new Map(languages.map(({id}) =>
+    [id, new Set(keywords(id).map(word => word.title))]
+  ));
   const pageNames = { practice: "练习工作台", library: "课程库", history: "训练记录" };
   const paths = {
     terminal: "M4 4h16v16H4z M7 9l3 3-3 3m6 0h4",
@@ -33,7 +36,7 @@
     language: "M2 5h12M8 2v3m-5 4c1.5 4 4 6 8 8m1-11c-1 5-4 9-10 12m11 3 4-11 5 11m-7-4h5",
     check: "m4 12 5 5L20 6"
   };
-  const unitIcons = ["keyboard", "braces", "branch", "sort", "layers", "language"];
+  const unitIcons = ["keyboard", "braces", "branch", "sort", "layers", "language", "code-file", "terminal"];
   const escape = value => String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   const icon = name => '<i data-icon="' + name + '" aria-hidden="true"></i>';
   function drawIcons(parent = document) {
@@ -64,6 +67,7 @@
   let lessonId = getLesson(language, prefs?.lessonId) ? prefs.lessonId : allLessons[0].id;
   let lesson;
   let page = "practice";
+  let collection = "path";
   const recordsPrefix = "typecraft.record.";
   const history = [];
   function validRecord(record) {
@@ -94,12 +98,15 @@
   const langLabel = lang => languages.find(entry => entry.id === lang)?.label || lang;
   const engine = TypeEngine.create({ onChange: showState, onComplete: complete });
   const field = $("typing");
+  const mistake = document.createElement("span");
+  mistake.className = "mistyped";
+  mistake.title = "刚刚误输的字符，按退格键纠正";
   TypeKeyboard.mount($("keyboard"));
   engine.bind(field);
 
-  function highlight(line) {
+  function highlight(line, index) {
     const classes = Array(line.length).fill("");
-    if (lesson.kind === "keys") return classes;
+    if (lesson.kind === "keys" && !(lesson.id.startsWith("kw-") && index >= 2)) return classes;
     const commentPattern = language === "python" ? "(#.*)" : "(//.*)";
     const otherTokens = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b([a-zA-Z_]\w*)\b|(\b\d+(?:\.\d+)?\b)|([<>=+&|!:%*\/-]+)/;
     const regex = new RegExp([commentPattern, otherTokens.source].join("|"), "g");
@@ -110,8 +117,8 @@
       else if (string) type = "string";
       else if (number) type = "number";
       else if (!word) type = "op";
-      else if (/^(if|else|for|while|break|continue|return|def|class|public|private|static|new|in|and|or|not|True|False|true|false|void|import|from|using|const|None)$/.test(word)) type = "key";
       else if (/^(std|String|string|int|float|bool|boolean|char|double|long|vector|List|System|Integer|size_t)$/.test(word)) type = "type";
+      else if (wordsByLanguage.get(language).has(word)) type = "key";
       else if (/^\s*\(/.test(line.slice(match.index + token.length)) || /^(cout|cin|out)$/.test(word)) type = "fn";
       if (type) classes.fill("tok-" + type, match.index, match.index + token.length);
     }
@@ -128,7 +135,7 @@
       number.textContent = i + 1;
       const source = document.createElement("span");
       source.className = "source";
-      const types = highlight(line);
+      const types = highlight(line, i);
       let offset = 0;
       for (const char of line) {
         const span = document.createElement("span");
@@ -206,7 +213,8 @@
     const bad = Boolean(s.wrong);
     $("editor-footer").classList.toggle("error", bad);
     $("input-hint").textContent = paused ? "已暂停，点击代码继续" : s.status === "complete" ? "本课已完成" : composing ? (compositionText ? "正在组词　" + compositionText : "中文组词中，选词后继续") : bad ? "误输「" + s.wrong.slice(-8).replace(/\n/g,"↵") + "」，按退格键纠正" : s.status === "ready" ? "准备就绪，直接输入开始" : "正在练习";
-    if (renderedIndex === s.index && renderedWrong === bad) return;
+    if (renderedIndex === s.index && renderedWrong === s.wrong) return;
+    mistake.remove();
     if (renderedIndex >= 0) {
       glyphs[renderedIndex]?.classList.remove("here", "bad");
       glyphs[renderedIndex]?.closest(".code-line").classList.remove("active-line");
@@ -216,6 +224,10 @@
     for (let n = from; n <= to; n++) glyphs[n]?.classList.toggle("typed", n < s.index);
     const target = glyphs[s.index];
     if (target && s.status !== "complete") {
+      if (bad) {
+        mistake.textContent = [...s.wrong].slice(-6).join("").replace(/ /g, "␣").replace(/\n/g, "↵").replace(/\t/g, "⇥");
+        target.before(mistake);
+      }
       target.classList.add("here");
       target.classList.toggle("bad", bad);
       target.closest(".code-line").classList.add("active-line");
@@ -229,7 +241,7 @@
     $("step-body").textContent = step.body;
     followKey(s);
     renderedIndex = s.index;
-    renderedWrong = bad;
+    renderedWrong = s.wrong;
     locate(true);
     field.setAttribute("aria-description", "第 " + line + " 行，" + $("next-finger").textContent + "，目标 " + $("next-key").textContent);
   }
@@ -255,7 +267,9 @@
     $("language").value = lang;
     $("filename").textContent = next.filename;
     $("lesson-title").textContent = next.title;
-    $("lesson-no").textContent = String(allLessons.findIndex(item => item.id === id) + 1).padStart(2, "0") + " / " + allLessons.length;
+    const number = allLessons.findIndex(item => item.id === id) + 1;
+    $("lesson-no").textContent = number ? String(number).padStart(2, "0") + " / " + allLessons.length :
+      id.startsWith("review~") ? "错键复练" : "关键字";
     $("progress-total").textContent = "/ " + [...next.code].length;
     buildCode();
     if (restart) clearDraft(id, lang);
@@ -280,22 +294,24 @@
   }
   function updateSidebar() {
     const selected = page === "practice" ? language : browseLanguage;
-    const count = new Set(history.filter(item => item.language === selected).map(item => item.lessonId)).size;
+    const pathIds = new Set(allLessons.map(item => item.id));
+    const count = new Set(history.filter(item => item.language === selected && pathIds.has(item.lessonId)).map(item => item.lessonId)).size;
     $("side-count").textContent = count + " / " + allLessons.length;
     $("side-fill").style.width = (100 * count / allLessons.length) + "%";
     $("side-caption").textContent = langLabel(selected) + " · 已完成 " + count + " 课";
     document.querySelectorAll("[data-unit]").forEach(button => {
-      button.classList.toggle("selected", page === "library" && $("unit-filter").value === button.dataset.unit);
+      button.classList.toggle("selected", page === "library" && collection === "path" && $("unit-filter").value === button.dataset.unit);
     });
   }
   function navigate(next) {
     if (next !== "practice" && state.status === "running") engine.pause("blur");
+    if (next !== "practice") setWide(false);
     if (page === "practice") browseLanguage = language;
     page = next;
     $("language").value = page === "practice" ? language : browseLanguage;
     for (const name of Object.keys(pageNames)) $(name).hidden = name !== page;
     $("page-title").textContent = $("crumb").textContent = pageNames[page];
-    $("page-sub").textContent = page === "practice" ? "跟随指法提示，逐行练习编程输入。" : page === "library" ? units.length + " 个单元 · " + allLessons.length + " 门课程，从键位练到完整算法。" : "回看每次练习的速度、准确率和易错字符。";
+    $("page-sub").textContent = page === "practice" ? "跟随指法提示，逐行练习编程输入。" : page === "library" ? units.length + " 个单元 · " + allLessons.length + " 门路径课程，另可逐词练习当前语言的关键字。" : "回看每次练习的速度、准确率和易错字符。";
     $("choose").hidden = page !== "practice";
     document.querySelectorAll("[data-page]").forEach(button => {
       if (button.dataset.page === page) button.setAttribute("aria-current", "page");
@@ -311,6 +327,25 @@
   function renderLibrary() {
     const query = $("search").value.trim().toLowerCase();
     const filter = $("unit-filter").value;
+    const wordList = keywords(browseLanguage);
+    $("path-tab").setAttribute("aria-pressed", String(collection === "path"));
+    $("keywords-tab").setAttribute("aria-pressed", String(collection === "keywords"));
+    $("path-tab").querySelector("span").textContent = allLessons.length;
+    $("keywords-tab").querySelector("span").textContent = wordList.length;
+    $("unit-filter").parentElement.hidden = collection !== "path";
+    $("search").placeholder = collection === "path" ? "搜索课程或知识点" : "搜索关键字或用法，如 return";
+    if (collection === "keywords") {
+      const matches = wordList.filter(item => [item.title, item.description, item.category].join(" ").toLowerCase().includes(query));
+      const done = wordList.filter(item => finished(item.id, browseLanguage)).length;
+      const html = matches.map(item => '<button class="word-card" data-lesson="' + escape(item.id) + '"><span><b>' +
+        escape(item.title) + '</b>' + (finished(item.id,browseLanguage) ? icon("check") : "") + '</span><small>' +
+        escape(item.category || "关键字") + '</small></button>').join("");
+      $("course-list").innerHTML = '<div class="word-count">' + langLabel(browseLanguage) + ' · ' + matches.length + ' 个匹配词条 · 已完成 ' + done + ' 个</div>' +
+        (html ? '<div class="word-grid">' + html + '</div>' : '<div class="empty"><h2>没有匹配的词条</h2><p>可以搜索拼写、中文含义或切换编程语言。</p></div>');
+      drawIcons($("course-list"));
+      updateSidebar();
+      return;
+    }
     let html = "";
     for (const [index, unit] of units.entries()) {
       if (filter && unit.id !== filter) continue;
@@ -328,6 +363,7 @@
     updateSidebar();
   }
   function setFilter(unit = "") {
+    collection = "path";
     $("unit-filter").value = unit;
     $("search").value = "";
     navigate("library");
@@ -379,11 +415,16 @@
     history.push(record);
     write("record." + uid, record);
     updateSidebar();
-    const next = allLessons[allLessons.findIndex(item => item.id === lessonId) + 1];
-    dialog("练习完成", reportHtml(record), [
+    const list = lessonId.startsWith("kw-") ? keywords(language) : allLessons;
+    const index = list.findIndex(item => item.id === lessonId);
+    const next = index < 0 ? null : list[index + 1];
+    const remedial = reviewId(record);
+    const actions = [
       { label:"再练一次", action:() => { loadLesson(lessonId,language,true); focusEditor(); } },
-      { label:next ? "下一课" : "返回课程库", primary:true, action:() => next ? openLesson(next.id) : setFilter() }
-    ]);
+      { label:next ? "下一课" : "返回课程库", primary:!remedial, action:() => next ? openLesson(next.id) : setFilter() }
+    ];
+    if (remedial) actions.push({ label:"复练易错片段", primary:true, action:() => openLesson(remedial, language) });
+    dialog("练习完成", reportHtml(record), actions);
   }
   function renderHistory() {
     const language = browseLanguage;
@@ -404,6 +445,14 @@
   document.querySelectorAll("[data-page]").forEach(button => button.onclick = () => button.dataset.page === "library" ? setFilter() : navigate(button.dataset.page));
   $("unit-nav").onclick = e => { const button = e.target.closest("[data-unit]"); if (button) setFilter(button.dataset.unit); };
   $("choose").onclick = () => setFilter();
+  function switchCollection(name) {
+    collection = name;
+    $("search").value = "";
+    $("unit-filter").value = "";
+    renderLibrary();
+  }
+  $("path-tab").onclick = () => switchCollection("path");
+  $("keywords-tab").onclick = () => switchCollection("keywords");
   $("search").oninput = renderLibrary;
   $("unit-filter").onchange = renderLibrary;
   $("course-list").onclick = e => {
@@ -416,13 +465,21 @@
     const button = e.target.closest("[data-record]");
     if (!button) return;
     const record = history[Number(button.dataset.record)];
-    dialog("练习详情", reportHtml(record), [{ label:"完成", action:() => {} },{ label:"重练本课", primary:true, action:() => {
+    const remedial = reviewId(record);
+    const actions = [{ label:"完成" },{ label:"重练本课", primary:!remedial, action:() => {
       openLesson(record.lessonId,record.language);
-    } }]);
+    } }];
+    if (remedial) actions.push({ label:"复练易错片段", primary:true, action:() => openLesson(remedial, record.language) });
+    dialog("练习详情", reportHtml(record), actions);
   };
   $("language").onchange = () => {
     const next = $("language").value;
-    if (page === "practice") openLesson(lessonId, next);
+    if (page === "practice" && !getLesson(next, lessonId)) {
+      navigate("library");
+      browseLanguage = next;
+      $("language").value = next;
+      switchCollection(lessonId.startsWith("kw-") ? "keywords" : "path");
+    } else if (page === "practice") openLesson(lessonId, next);
     else { browseLanguage = next; navigate(page); }
   };
   $("menu").onclick = () => navMenu(true);
@@ -430,9 +487,14 @@
   $("editor-scroll").addEventListener("click", () => focusEditor());
   $("pause").addEventListener("mousedown", e => e.preventDefault());
   $("pause").onclick = () => { if (state.status === "paused") focusEditor(); else engine.pause(); };
-  $("expand").onclick = () => {
-    const wide = document.body.classList.toggle("wide");
+  function setWide(wide) {
+    document.body.classList.toggle("wide", wide);
     $("expand").setAttribute("aria-pressed", String(wide));
+    $("expand").title = wide ? "退出专注视图（Esc）" : "进入专注视图";
+    $("expand").setAttribute("aria-label", $("expand").title);
+  }
+  $("expand").onclick = () => {
+    setWide(!document.body.classList.contains("wide"));
     requestAnimationFrame(() => focusEditor());
   };
   $("restart").onclick = () => replacePractice(() => { loadLesson(lessonId,language,true); focusEditor(); });
@@ -451,6 +513,7 @@
   field.addEventListener("keydown", e => {
     if (e.key === "Escape" && !e.isComposing && !composing && state.status !== "complete") {
       e.preventDefault();
+      if (document.body.classList.contains("wide")) { setWide(false); locate(true); return; }
       if (state.status === "paused") focusEditor(); else engine.pause();
     }
   });

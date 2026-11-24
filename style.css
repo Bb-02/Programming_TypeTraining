@@ -1709,3 +1709,184 @@ body.wide .editor-scroll {
     margin-top: 14px;
   }
 }
+
+.collection-switch {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #111720;
+}
+
+.collection-switch button {
+  padding: 8px 13px;
+  border-radius: 5px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.collection-switch button[aria-pressed="true"] {
+  background: #263734;
+  color: #95ecd7;
+}
+
+.collection-switch span {
+  margin-left: 3px;
+  font: 12px var(--mono);
+}
+
+.word-count {
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.word-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  gap: 9px;
+}
+
+.word-card {
+  padding: 13px 15px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  text-align: left;
+}
+
+.word-card:hover {
+  border-color: #51897a;
+  background: #1b292f;
+}
+
+.word-card > span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #c3b4ef;
+  font: 16px var(--mono);
+}
+
+.word-card i {
+  color: var(--accent);
+  width: 15px;
+}
+
+.word-card small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.mistyped {
+  color: #ffbabe;
+  background: #623945;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  border-radius: 2px;
+}
+
+#dialog-actions {
+  flex-wrap: wrap;
+}
+
+body.wide .sidebar,
+body.wide .topbar,
+body.wide .page-head,
+body.wide .stats {
+  display: none;
+}
+
+body.wide .shell {
+  margin-left: 0;
+}
+
+body.wide main {
+  max-width: 1190px;
+  padding-top: clamp(16px, 4vh, 40px);
+}
+
+body.wide #expand {
+  width: auto;
+  padding: 0 8px;
+  gap: 6px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+}
+
+body.wide #expand::after {
+  content: "退出专注";
+  font-size: 12px;
+}
+
+@media (min-width: 901px) and (max-height: 700px) {
+  main {
+    padding-top: 10px;
+  }
+
+  .page-head {
+    margin-bottom: 10px;
+  }
+
+  .page-head p,
+  .bottom-tip {
+    display: none;
+  }
+
+  .stat {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 9px 11px;
+  }
+
+  .stat-value {
+    margin: 0;
+    gap: 4px;
+  }
+
+  .stat-value strong {
+    font-size: 21px;
+  }
+
+  .editor-head {
+    height: 35px;
+  }
+
+  .editor-scroll {
+    height: 152px;
+    min-height: 135px;
+  }
+
+  .guide {
+    max-height: 221px;
+    overflow-y: auto;
+  }
+
+  .guide-body {
+    margin: 5px 0;
+    padding-top: 5px;
+  }
+
+  .mapping .tk-key {
+    height: 27px;
+  }
+
+  .mapping .tk-hands {
+    max-width: 205px;
+  }
+
+  body.wide main {
+    padding-top: 12px;
+  }
+
+  body.wide .editor-scroll {
+    height: clamp(135px, 38vh, 250px);
+  }
+}

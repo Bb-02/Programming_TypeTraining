@@ -10,6 +10,9 @@
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="keyboard.css">
     <script defer src="courses.js"></script>
+    <script defer src="development-courses.js"></script>
+    <script defer src="keywords.js"></script>
+    <script defer src="catalog.js"></script>
     <script defer src="keyboard.js"></script>
     <script defer src="engine.js"></script>
     <script defer src="app.js"></script>
@@ -187,6 +190,10 @@
           </div>
         </section>
         <section id="library" hidden aria-label="课程库">
+          <div class="collection-switch" role="group" aria-label="课程类型">
+            <button id="path-tab" aria-pressed="true">学习路径 <span></span></button>
+            <button id="keywords-tab" aria-pressed="false">关键字专练 <span></span></button>
+          </div>
           <div class="library-tools">
             <label class="search-box">
               <i data-icon="search"></i>
