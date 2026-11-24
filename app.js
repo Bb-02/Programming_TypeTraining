@@ -17,6 +17,7 @@
     help: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M9 9a3 3 0 0 1 6 0c0 3-3 2-3 5 M12 17h.01",
     code: "m7 7-5 5 5 5m10-10 5 5-5 5m-4-14-2 18",
     "chevron-down": "m6 9 6 6 6-6",
+    palette: "M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.5-3.2 1.7 1.7 0 0 1 1.3-2.8H18a3 3 0 0 0 3-3 9 9 0 0 0-9-9z M7.5 10h.1m3.2-3.6h.1m4.4.7h.1m2.5 3.1h.1",
     gauge: "M3 18a10 10 0 1 1 18 0z M12 14l4-6 M5.5 12l1.5.5m.5-6 1 1.5m4-3v2m5.5 5.5 1.5-.5",
     crosshair: "M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M12 2v4m0 12v4M2 12h4m12 0h4 M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
     braces: "M8 3H6q-2 0-2 2v4q0 3-2 3 2 0 2 3v4q0 2 2 2h2 M16 3h2q2 0 2 2v4q0 3 2 3-2 0-2 3v4q0 2-2 2h-2",
@@ -60,6 +61,19 @@
     try { localStorage.setItem("typecraft." + key, JSON.stringify(value)); }
     catch { notice("本地存储不可用，本次记录仅在当前窗口保留。"); }
   }
+
+  const themeControl = $("editor-theme");
+  const availableThemes = new Set(Array.from(themeControl.options, option => option.value));
+  function applyTheme(preference) {
+    const theme = availableThemes.has(preference) ? preference : "vscode";
+    $("practice-editor").dataset.theme = theme;
+    themeControl.value = theme;
+  }
+  applyTheme(read("editorTheme", "vscode"));
+  themeControl.addEventListener("change", () => {
+    applyTheme(themeControl.value);
+    write("editorTheme", themeControl.value);
+  });
 
   const prefs = read("selection", {});
   let language = languages.some(lang => lang.id === prefs?.language) ? prefs.language : "cpp";
@@ -117,8 +131,8 @@
       else if (string) type = "string";
       else if (number) type = "number";
       else if (!word) type = "op";
-      else if (/^(std|String|string|int|float|bool|boolean|char|double|long|vector|List|System|Integer|size_t)$/.test(word)) type = "type";
       else if (wordsByLanguage.get(language).has(word)) type = "key";
+      else if (/^(std|String|string|int|float|bool|boolean|char|double|long|vector|List|System|Integer|size_t)$/.test(word)) type = "type";
       else if (/^\s*\(/.test(line.slice(match.index + token.length)) || /^(cout|cin|out)$/.test(word)) type = "fn";
       if (type) classes.fill("tok-" + type, match.index, match.index + token.length);
     }
@@ -127,7 +141,7 @@
   function buildCode() {
     glyphs = [];
     const fragment = document.createDocumentFragment();
-    lesson.code.split("\n").forEach((line, i) => {
+    lesson.code.split("\n").forEach((line, i, lines) => {
       const row = document.createElement("div");
       row.className = "code-line";
       const number = document.createElement("span");
@@ -141,12 +155,15 @@
         const span = document.createElement("span");
         span.className = types[offset];
         span.textContent = char;
+        if (char === " ") span.dataset.cue = "·";
+        if (char === "\t") span.dataset.cue = "⇥";
         source.append(span);
         for (let j = 0; j < char.length; j++) glyphs.push(span);
         offset += char.length;
       }
       const end = document.createElement("span");
       end.className = "eol";
+      if (i < lines.length - 1) end.dataset.cue = "↵";
       source.append(end);
       glyphs.push(end);
       row.append(number, source);
@@ -177,7 +194,8 @@
     TypeKeyboard.update(char, { composing });
     const { key, hand, finger, shift } = TypeKeyboard.describe(char);
     const ime = key === "中文输入法";
-    $("next-key").textContent = ime ? "中" : key === "Backspace" ? "⌫" : key === "Enter" ? "↵" : key === "Space" ? "␣" : shift ? char : key || "✓";
+    $("key-prompt").textContent = s.wrong ? "先纠错" : ime ? "待输入文字" : char ? "下一键" : "完成";
+    $("next-key").textContent = ime ? char : key === "Backspace" ? "⌫" : key === "Enter" ? "↵" : key === "Space" ? "␣" : shift ? char : key || "✓";
     const other = hand === "左手" ? "右" : "左";
     $("next-finger").textContent = ime ? "中文输入法 · 确认候选词" : char ? hand + " · " + finger + (shift ? " ＋ " + other + " Shift" : "") : "本课已完成";
     const upcoming = [...lesson.code.slice(s.index)].slice(0, 7);
@@ -187,6 +205,28 @@
       const current = i === 0 ? (s.wrong ? 'class="error"' : 'class="current"') : "";
       return "<kbd " + current + ">" + escape(visibleKey(key)) + "</kbd>";
     }).join("");
+  }
+  function inputHint(s) {
+    if (s.status === "paused") return "已暂停，点击代码继续";
+    if (s.status === "complete") return "本课已完成";
+    if (composing) return compositionText ? "正在组词　" + compositionText : "确认候选词后，文字会在原位显色";
+    if (s.wrong) return "误输「" + s.wrong.slice(-8).replace(/\n/g, "↵") + "」，按退格键纠正";
+
+    const target = String.fromCodePoint(s.text.codePointAt(s.index));
+    if (s.status === "ready" && document.activeElement !== field) return "点击代码，从光标处开始跟打";
+    if (target === "\n") return "按 Enter 换行，继续下一行";
+    if (target === "\t") return "按 Tab 输入制表符";
+    if (target === " ") {
+      const lineStart = s.text.lastIndexOf("\n", s.index - 1) + 1;
+      if (/^[ \t]*$/.test(s.text.slice(lineStart, s.index))) {
+        const spaces = s.text.slice(s.index).match(/^ +/)[0].length;
+        return "缩进还需 " + spaces + " 格，可按空格或 Tab";
+      }
+      return "按空格键输入光标处的空格";
+    }
+    if (/[^\x00-\x7f]/.test(target)) return "切到中文输入法，选词后继续";
+    if (s.status === "ready") return "从「" + target + "」开始，照着虚字输入";
+    return "正在跟打";
   }
   function showState(s) {
     const previous = state;
@@ -212,7 +252,7 @@
     $("pause").disabled = s.status === "complete";
     const bad = Boolean(s.wrong);
     $("editor-footer").classList.toggle("error", bad);
-    $("input-hint").textContent = paused ? "已暂停，点击代码继续" : s.status === "complete" ? "本课已完成" : composing ? (compositionText ? "正在组词　" + compositionText : "中文组词中，选词后继续") : bad ? "误输「" + s.wrong.slice(-8).replace(/\n/g,"↵") + "」，按退格键纠正" : s.status === "ready" ? "准备就绪，直接输入开始" : "正在练习";
+    $("input-hint").textContent = inputHint(s);
     if (renderedIndex === s.index && renderedWrong === s.wrong) return;
     mistake.remove();
     if (renderedIndex >= 0) {
@@ -311,7 +351,7 @@
     $("language").value = page === "practice" ? language : browseLanguage;
     for (const name of Object.keys(pageNames)) $(name).hidden = name !== page;
     $("page-title").textContent = $("crumb").textContent = pageNames[page];
-    $("page-sub").textContent = page === "practice" ? "跟随指法提示，逐行练习编程输入。" : page === "library" ? units.length + " 个单元 · " + allLessons.length + " 门路径课程，另可逐词练习当前语言的关键字。" : "回看每次练习的速度、准确率和易错字符。";
+    $("page-sub").textContent = page === "practice" ? "从光标处照着虚字输入，打对的字符会逐个显色。" : page === "library" ? units.length + " 个单元 · " + allLessons.length + " 门路径课程，另可逐词练习当前语言的关键字。" : "回看每次练习的速度、准确率和易错字符。";
     $("choose").hidden = page !== "practice";
     document.querySelectorAll("[data-page]").forEach(button => {
       if (button.dataset.page === page) button.setAttribute("aria-current", "page");
@@ -504,8 +544,20 @@
   });
   $("help").onclick = () => {
     const restore = () => { if (page === "practice") focusEditor(false); };
-    dialog("练习说明", "<p><strong>跟随光标输入。</strong> 下方键盘和手指会同时亮起。大写字母和上档符号需要另一只手按 Shift。</p><p><strong>先纠错，再继续。</strong> 红色光标表示打错。按 Backspace 删除误输字符，行首可用 Tab 一次输入最多四个缩进空格。Shift + Tab 可移出输入框。</p><p><strong>练习中文注释。</strong> 在中文目标处切换系统输入法，选词上屏后再切回英文半角。程序会等待选词完成。</p><p><strong>查看成绩。</strong> 每 5 个正确留在代码中的字符折算 1 个标准词。准确率按全部输入统计，退格不会抹去错误记录。离开输入框会暂停计时。</p><p>课程与成绩保存在本机。桌面版与浏览器版分别保存进度。</p>", [{ label:"知道了", primary:true, action:restore }], restore);
+    const instructions = [
+      "<p><strong>照着虚字跟打。</strong> 光标标出下一个字符。打对后，它会以当前主题的语法颜色显现。光标处的 · 表示空格，↵ 表示回车换行，⇥ 表示 Tab。</p>",
+      "<p><strong>看指法，纠正误触。</strong> 下方键盘和手指会同时亮起。大写字母和上档符号用另一只手按 Shift。遇到划掉的错字，按 Backspace 删除，再打原处的虚字。</p>",
+      "<p><strong>缩进与中文注释。</strong> 行首按 Tab 可以输入最多四个待练空格。Shift + Tab 可以移出输入框。遇到中文时切换系统输入法，确认候选词后再继续。</p>",
+      "<p><strong>查看成绩。</strong> 每 5 个保留在代码中的正确字符折算为 1 个标准词。准确率按全部输入统计。离开输入框会暂停计时。</p>",
+      "<p>编辑器顶栏可切换配色。主题偏好和学习进度保存在本机，桌面版与浏览器版各自保存。</p>"
+    ].join("");
+    dialog("练习说明", instructions, [{ label:"知道了", primary:true, action:restore }], restore);
   };
+  function refreshInputHint() {
+    if (state) $("input-hint").textContent = inputHint(state);
+  }
+  field.addEventListener("focus", refreshInputHint);
+  field.addEventListener("blur", refreshInputHint);
   field.addEventListener("compositionstart", () => { composing = true; showState(state); followKey(state); });
   field.addEventListener("compositionupdate", e => { compositionText = e.data; showState(state); });
   field.addEventListener("compositionend", () => { composing = false; compositionText = ""; followKey(state); showState(state); });
@@ -528,6 +580,7 @@
   });
   window.addEventListener("resize", () => locate());
   window.addEventListener("storage", e => {
+    if (e.key === "typecraft.editorTheme" || e.key === null) applyTheme(read("editorTheme", "vscode"));
     if (!e.key?.startsWith(recordsPrefix)) return;
     readRecords();
     updateSidebar();

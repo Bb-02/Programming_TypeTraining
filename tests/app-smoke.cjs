@@ -44,6 +44,74 @@ function exerciseBrowser() {
     input().focus();
     expect(document.execCommand('insertText', false, text), 'Browser could not enter ' + text);
   }
+  function backspace() {
+    input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', code: 'Backspace', bubbles: true, cancelable: true }));
+  }
+  function checkCue(expected) {
+    const target = get('#code .here');
+    const cue = getComputedStyle(target, '::after');
+    expect(target.dataset.cue && target.dataset.cue !== expected && cue.display !== 'none' &&
+      !['none', 'normal', '""'].includes(cue.content), 'Current whitespace has a visible guide');
+    expect(expected === '\n' ? target.classList.contains('eol') : target.textContent === expected,
+      'The visual marker keeps the underlying practice character intact');
+  }
+  function checkAppearance() {
+    const picker = get('select#editor-theme');
+    const themes = ['vscode', 'darcula', 'monokai', 'github-light'];
+    expect(picker.options.length === themes.length && themes.every(theme =>
+      Array.from(picker.options).some(option => option.value === theme)), 'All four editor themes are selectable');
+    const firstLine = window.TypeCourses.getLesson('c', 'string-basics').code.split('\n')[0];
+    const space = firstLine.indexOf(' ');
+    type(firstLine.slice(0, space));
+    checkCue(' ');
+    type('!');
+    const pending = input().value;
+    const progress = get('#progress').textContent;
+    const accuracy = get('#accuracy').textContent;
+    expect(Number(progress) === space && get('#code .here.bad').textContent === ' ',
+      'Mistyping leaves the current target and character count in place');
+    const palettes = new Set();
+    for (const theme of themes) {
+      picker.focus();
+      picker.dispatchEvent(new KeyboardEvent('keydown', { key: 's', code: 'KeyS', bubbles: true }));
+      setValue('#editor-theme', theme, 'change');
+      expect(get('.editor').dataset.theme === theme, 'Editor applies ' + theme);
+      expect(input().value === pending && get('#progress').textContent === progress &&
+        get('#accuracy').textContent === accuracy && get('.mistyped').textContent === '!',
+        'Choosing ' + theme + ' preserves the pending error and score');
+      const typedKeyword = getComputedStyle(get('#code .tok-key.typed')).color;
+      const ghost = getComputedStyle(get('#code .tok-key:not(.typed):not(.here)')).color;
+      expect(typedKeyword !== ghost, 'Typed and pending source text differ in ' + theme);
+      palettes.add([getComputedStyle(get('.editor')).backgroundColor, getComputedStyle(get('.editor-head')).backgroundColor,
+        typedKeyword, ghost].join('/'));
+    }
+    expect(palettes.size === themes.length, 'Every theme renders a distinct editor palette');
+    click('#editor-scroll');
+    backspace();
+    checkCue(' ');
+    type(firstLine.slice(space));
+    checkCue('\n');
+    const quote = get('.active-line .source').querySelectorAll('.tok-string.typed');
+    const lastQuote = quote[quote.length - 1];
+    expect(lastQuote && lastQuote.textContent === '"', 'Closing string delimiter has been typed');
+    for (const theme of themes) {
+      setValue('#editor-theme', theme, 'change');
+      expect(getComputedStyle(get('.tok-key.typed')).color !== getComputedStyle(lastQuote).color,
+        'Completed keywords and strings keep distinct syntax colors in ' + theme);
+    }
+    const typedColor = getComputedStyle(lastQuote).color;
+    click('#editor-scroll');
+    backspace(); // Semicolon becomes the target.
+    backspace(); // The closing quote becomes the target.
+    backspace(); // The closing quote is now ahead of the target.
+    expect(!lastQuote.classList.contains('typed') && !lastQuote.classList.contains('here') &&
+      getComputedStyle(lastQuote).color !== typedColor, 'Backspace restores ghost text in place');
+    type(firstLine.slice(-3));
+    checkCue('\n');
+    type('\n');
+    expect(Number(get('#progress').textContent) === firstLine.length + 1 &&
+      get('.active-line .ln').textContent === '2', 'A real line break advances to the next guide');
+  }
   function keyIsLit(code, hand, digit, state = 'is-target') {
     expect(document.querySelector('.tk-key[data-code="' + code + '"].' + state), code + ' key highlight');
     expect(document.querySelector('g[data-hand="' + hand + '"][data-digit="' + digit + '"].' + state), code + ' finger highlight');
@@ -57,17 +125,27 @@ function exerciseBrowser() {
   async function run() {
     const phase = new URLSearchParams(location.search).get('phase');
     if (phase === 'reload') {
+      expect(get('#editor-theme').value === 'github-light' && get('.editor').dataset.theme === 'github-light',
+        'Editor appearance survives a full browser restart');
       expect(document.documentElement.scrollWidth <= window.innerWidth + 1, 'Narrow layout stays within the viewport');
+      const toolbar = get('.editor-head').getBoundingClientRect();
+      for (const control of get('.editor-head').querySelectorAll('button, select')) {
+        const rect = control.getBoundingClientRect();
+        expect(rect.width > 0 && rect.left >= toolbar.left - 1 && rect.right <= toolbar.right + 1,
+          'Narrow editor toolbar keeps ' + control.id + ' visible');
+      }
       expect(get('#menu').getBoundingClientRect().width > 0, 'Mobile navigation button is visible');
       click('#menu');
       click('[data-page="history"]');
       expect(!get('#history').hidden && get('#history-content').textContent.includes('第一次切换输入法'),
         'Completed lesson survives reopening the file');
-      return 'narrow viewport, mobile navigation, completion persisted across two browser sessions';
+      return 'narrow viewport, mobile navigation, theme preference and completion persisted across two browser sessions';
     }
     expect(location.protocol === 'file:', 'Application opens from a file URL');
     expect(get('#lesson-title').textContent.includes('字符串基础'), 'First lesson is available offline');
     expect(get('#language').options.length === 4, 'Four programming languages available');
+    expect(get('#editor-theme').value === 'vscode' && get('.editor').dataset.theme === 'vscode',
+      'First launch uses the VS Code editor theme');
     expect(document.querySelectorAll('.tk-key').length === 61, 'All ANSI typing keys are visible');
     keyIsLit('KeyS', 0, 1);
     const cap = get('.tk-key[data-code="KeyS"]');
@@ -85,7 +163,7 @@ function exerciseBrowser() {
     keyIsLit('KeyT', 0, 3);
     type('x');
     expect(Number(get('#accuracy').textContent) === 50, 'Mismatched key affects accuracy');
-    input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', code: 'Backspace', bubbles: true, cancelable: true }));
+    backspace();
     type('t');
     expect(Number(get('#progress').textContent) === 2, 'Typing resumes after correction');
     click('[data-page="history"]');
@@ -101,6 +179,7 @@ function exerciseBrowser() {
       'Switching back restores the unfinished course and its error count');
     setValue('#language', 'c', 'change');
     keyIsLit('KeyC', 0, 2);
+    checkAppearance();
     setValue('#language', 'python', 'change');
     keyIsLit('KeyW', 0, 1);
 
@@ -132,7 +211,7 @@ function exerciseBrowser() {
     expect(chinese && chinese.index > 0, 'Mixed-language exercise contains a Chinese phrase');
     type('!');
     expect(get('.mistyped').textContent === '!', 'Wrong input is shown beside the caret');
-    input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }));
+    backspace();
     type(lesson.code.slice(0, chinese.index));
     expect(!document.querySelector('.tk-key.is-target'), 'IME text releases physical key target');
     // Model a composing candidate and browser commit. System candidate windows are outside this test.
@@ -150,7 +229,7 @@ function exerciseBrowser() {
       'Targeted review reuses the original code line containing the missed key');
     click('[data-page="history"]');
     expect(get('#history-content').textContent.includes('第一次切换输入法'), 'History shows the finished lesson');
-    return 'offline entry, layout, synchronized fingers, correction, resume, four languages, keywords, naming, development, focus, IME commit, targeted review and history';
+    return 'offline entry, four editor themes, ghost and syntax text, whitespace guides, layout, synchronized fingers, correction, resume, four languages, keywords, naming, development, focus, IME commit, targeted review and history';
   }
   window.addEventListener('load', () => {
     run().then(summary => showResult(true, summary), error => showResult(false, error.message));

@@ -71,7 +71,7 @@
         <div class="page-head">
           <div>
             <h1 id="page-title">练习工作台</h1>
-            <p id="page-sub">跟随指法提示，逐行练习编程输入。</p>
+            <p id="page-sub">从光标处照着虚字输入，打对的字符会逐个显色。</p>
           </div>
           <div class="head-actions">
             <label class="select-wrap">
@@ -113,7 +113,7 @@
             </article>
           </div>
           <div class="work-row">
-            <section class="editor panel" aria-label="代码编辑器">
+            <section class="editor panel" id="practice-editor" data-theme="vscode" aria-label="代码编辑器">
               <div class="editor-head">
                 <div class="editor-tab">
                   <span class="window-lights" aria-hidden="true">
@@ -127,6 +127,16 @@
                   </span>
                 </div>
                 <div class="editor-tools">
+                  <label class="theme-control" title="编辑器配色主题">
+                    <i data-icon="palette"></i>
+                    <select id="editor-theme" aria-label="编辑器配色主题">
+                      <option value="vscode">VS Code Dark+</option>
+                      <option value="darcula">IDEA Darcula</option>
+                      <option value="monokai">Monokai</option>
+                      <option value="github-light">GitHub Light</option>
+                    </select>
+                    <i data-icon="chevron-down"></i>
+                  </label>
                   <button class="icon-btn" id="pause" aria-label="暂停练习" title="暂停练习">
                     <i data-icon="pause"></i>
                   </button>
@@ -145,7 +155,11 @@
               <div id="editor-footer" class="editor-footer">
                 <span class="live-status">
                   <i></i>
-                  <span id="input-hint">准备就绪，直接输入开始</span>
+                  <span id="input-hint">从光标处开始跟打虚字</span>
+                </span>
+                <span class="guide-key" aria-hidden="true">
+                  <span><b class="ghost-demo">Aa</b> 待输入</span>
+                  <span><b class="typed-demo">Aa</b> 已输入</span>
                 </span>
                 <span id="position">行 1，列 1</span>
               </div>
@@ -164,7 +178,7 @@
               <div class="next-box">
                 <kbd id="next-key">S</kbd>
                 <div>
-                  <small>下一键</small>
+                  <small id="key-prompt">下一键</small>
                   <b id="next-finger">左手 · 无名指</b>
                 </div>
               </div>
