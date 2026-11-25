@@ -98,8 +98,8 @@
               </fieldset>
             </div>
           </details>
-          <button class="icon-btn" id="help" title="使用说明" aria-label="使用说明">
-            <i data-icon="help"></i>
+          <button class="icon-btn" id="help" title="键盘手册与练习说明" aria-label="键盘手册与练习说明" aria-haspopup="dialog">
+            <i data-icon="help"></i><span>键盘手册</span>
           </button>
         </div>
       </header>
@@ -266,7 +266,51 @@
         </section>
       </main>
     </div>
-    <dialog id="dialog">
+    <template id="keyboard-handbook">
+      <div class="handbook">
+        <details>
+          <summary>怎样找到键位、打出大写和符号？</summary>
+          <div class="handbook-section">
+            <p>轻摸 <kbd>F</kbd> 和 <kbd>J</kbd> 上的小凸点。左右食指各放一个，其他三指自然落在左边的 A、S、D 和右边的 K、L、分号上，拇指靠近空格键。</p>
+            <p>在美式键盘上，按住左手的 <kbd>Shift</kbd>，用右手按 <kbd>J</kbd>，就会打出大写 J。要打感叹号，用右手按住 <kbd>Shift</kbd>，左手按 <kbd>1</kbd>。松开 Shift 就能接着打小写字母和数字。</p>
+            <p>如果松开 Shift 仍连续打出大写，看看 <kbd>Caps Lock</kbd> 是否已开启，再按一次即可切换。</p>
+          </div>
+        </details>
+        <details>
+          <summary>写代码或玩游戏时，怎样固定用英文？</summary>
+          <div class="handbook-section">
+            <p>按住带 Windows 徽标的 <kbd>Win</kbd>，轻按 <kbd>空格</kbd> 查看已安装的布局。继续按空格移到「英语（美国）· 美式键盘」，再松开 Win。现在按 Shift 可以打大写或符号，单按它也不会唤起拼音候选框。</p>
+            <p><strong>要写中文注释时</strong>，再用 <kbd>Win</kbd> + <kbd>空格</kbd> 选回「中文（简体）· 微软拼音」，看任务栏是否显示「中」。如果显示「英」，按你设置的中英文切换键，默认是 Shift。选词上屏后，用 Win + 空格选回美式键盘，继续写代码。</p>
+            <p><strong>列表里只有中文？</strong> 在 Windows 11 打开「设置 → 时间和语言 → 语言和区域」（Windows 10 为「语言」）。在首选语言里添加「英语（美国）」，保留原来的 Windows 显示语言。若已添加英语，在它的「语言选项 → 键盘」中确认已添加美式键盘。</p>
+          </div>
+        </details>
+        <details>
+          <summary>编辑文字时，哪些快捷键最常用？</summary>
+          <div class="handbook-section">
+            <p>可以打开记事本，输入 <samp>hello world</samp>，用这行字试一遍。组合键里的加号表示按住前一个键，再按后一个键。</p>
+            <dl class="handbook-keys">
+              <dt><kbd>Home</kbd> / <kbd>End</kbd></dt><dd>移到本行开头或结尾。</dd>
+              <dt><kbd>Ctrl</kbd> + <kbd>←</kbd> 或 <kbd>→</kbd></dt><dd>以单词为单位移动光标。</dd>
+              <dt><kbd>Shift</kbd> + <kbd>←</kbd> 或 <kbd>→</kbd></dt><dd>按住 Shift，逐个字符扩大或缩小选区。</dd>
+              <dt><kbd>Backspace</kbd> / <kbd>Delete</kbd></dt><dd>分别删除光标左边或右边的字符。</dd>
+              <dt><kbd>Ctrl</kbd> + <kbd>C</kbd> / <kbd>Ctrl</kbd> + <kbd>V</kbd></dt><dd>复制选中文字，再粘贴到光标处。</dd>
+              <dt><kbd>Ctrl</kbd> + <kbd>Z</kbd></dt><dd>撤销刚才的编辑。</dd>
+            </dl>
+          </div>
+        </details>
+        <details>
+          <summary>在 Typecraft 里，怎样跟打、纠错和换课？</summary>
+          <div class="handbook-section">
+            <p><strong>从光标处跟打。</strong> · 是空格，↵ 是回车，⇥ 是 Tab。下方键盘标出当前键和手指。行首按 Tab 可输入最多四个待练空格；Shift + Tab 可移出输入框。点击练习区空白处可继续输入。</p>
+            <p><strong>打错时。</strong>「退格纠错」需要按 Backspace 删掉误输字符，「原位重试」可以直接重按。两种方式都会记录误触次数。</p>
+            <p><strong>练文章时。</strong> 自动折行处继续打，段末按 Enter。中文输入确认候选词后计入进度。中文按每分钟正确字符数计速，含标点，段间回车除外。英文与代码每五个正确字符折算一个标准词。</p>
+            <p><strong>练完一课。</strong> 按 Enter 执行成绩页显示的下一步，R 重练，F 复练易错片段，Esc 回大厅。如果设置了自动衔接，倒计时中按空格即可停留。</p>
+            <p><strong>换课与返回。</strong> 在大厅选主题和章节，再选具体课程。练习中按 Alt + M 可打开课程目录。顶部返回按钮会回到进入练习的位置。编辑器顶栏可切换配色，偏好和进度保存在本机。</p>
+          </div>
+        </details>
+      </div>
+    </template>
+    <dialog id="dialog" aria-labelledby="dialog-title">
       <div class="dialog-head">
         <h2 id="dialog-title"></h2>
         <button class="icon-btn" id="close-dialog" aria-label="关闭">

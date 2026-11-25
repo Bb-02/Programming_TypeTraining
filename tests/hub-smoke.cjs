@@ -99,6 +99,14 @@ async function run() {
     await eventually(() => evaluate("document.querySelector('#home-keyboard')?.offsetWidth"));
     assert.equal(await evaluate("document.querySelector('#sidebar').getBoundingClientRect().width"), 0);
     assert.equal(await focused(), "home-keyboard");
+    await click("#help");
+    assert.equal(await evaluate("document.querySelectorAll('.handbook details[open]').length"), 0);
+    await click(".handbook details:nth-child(2) summary");
+    assert.match(await value(".handbook details[open]"), /美式键盘/);
+    await key("Escape", "Escape", 27);
+    await eventually(() => evaluate("!document.querySelector('#dialog').open"));
+    assert.equal(await focused(), "help");
+    await evaluate("document.querySelector('#home-keyboard').focus()");
     await key("Enter", "Enter", 13);
     assert.ok(await pageIs("topic"), "Entering a theme opens its chapter dashboard");
     assert.equal(await pageIs("practice"), false);
@@ -116,6 +124,12 @@ async function run() {
     assert.equal(await focused(), "typing");
     assert.match(await value("#page-sub"), /按顺序学/);
     await insert("f");
+    await click("#help");
+    assert.equal(await evaluate("document.querySelector('#editor-scroll').dataset.inputState"), "paused");
+    await click(".handbook details:nth-child(3) summary");
+    await key("Escape", "Escape", 27);
+    await eventually(async () => (await focused()) === "typing");
+    assert.equal(await value("#progress"), "1");
     await click("#display-options summary");
     assert.notEqual(await focused(), "typing");
     const blank = await evaluate("(()=>{for(let y=70;y<innerHeight-3;y+=4)for(let x=2;x<innerWidth;x+=9){const n=document.elementFromPoint(x,y);if(n?.matches('main,.shell,#practice,.page-head')) return {x,y}}})()");

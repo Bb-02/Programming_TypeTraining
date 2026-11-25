@@ -1080,18 +1080,7 @@
   });
   $("help").onclick = () => {
     const restore = () => { if (page === "practice") focusEditor(false); };
-    const instructions = [
-      "<p><strong>选课与返回。</strong> 先在大厅选择练习主题，再点章节查看课程。选择一门具体的课开始跟打。练习中按 Alt + M 可以换课，顶部的返回按钮会带你回到刚才的章节、筛选结果或训练记录。</p>",
-      "<p><strong>从光标处跟打。</strong> 点击练习页面的空白处也可以接着输入。· 表示空格，↵ 表示回车，⇥ 表示 Tab。</p>",
-      "<p><strong>选择纠错方式。</strong> 在「退格纠错」中，按 Backspace 删完误输字符，再打原处的虚字。「原位重试」允许直接重按正确的键。两种方式都记录误触次数。</p>",
-      "<p><strong>跟随指法和缩进。</strong> 下方键盘与对应手指同时亮起。大写字母和上档符号用另一只手配合 Shift。行首按 Tab 可以输入最多四个待练空格。Shift + Tab 可以移出输入框。</p>",
-      "<p><strong>练习中文注释。</strong> 切换系统输入法后，组词内容显示在光标附近，确认候选词才计入进度。</p>",
-      "<p><strong>回到英文代码。</strong> 汉字确认后，编辑器和键盘上方会提示切回英文半角。经过空格、缩进和换行，提示会保留到正确输入第一个英文字符或符号。</p>",
-      "<p><strong>连着练。</strong> 看键盘上方的原文片段，亮起的手指和键位就在同一处。课末按 Enter 执行成绩页显示的下一步，R 重练，F 复练易错片段，Esc 回练习大厅。「练完本课」也可以设置自动下一课或循环，倒计时中按空格即可停留。</p>",
-      "<p><strong>文章跟打。</strong> 自动折行时直接接着打，段末按 Enter。中文文章按每分钟正确输入的字符数计速，包含标点，段间回车不计入字符数。英文与代码按每 5 个正确字符折算 1 个标准词。离开输入框会暂停计时。</p>",
-      "<p>编辑器顶栏可切换配色。主题偏好和学习进度保存在本机，桌面版与浏览器版各自保存。</p>"
-    ].join("");
-    dialog("练习说明", instructions, [{ label:"知道了", primary:true, action:restore }], restore);
+    dialog("键盘手册", $("keyboard-handbook").innerHTML, [{ label:"关闭手册", primary:true, action:restore }], restore);
   };
   function refreshInputHint() {
     if (state) $("input-hint").textContent = inputHint(state);
