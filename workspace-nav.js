@@ -118,7 +118,7 @@
       byId("sidebar").dataset.mode = ({keyboard:"keyboard", zh:"chinese", en:"english"})[next.scope] || "programming";
       byId("workspace-topic").textContent = name;
       const selectedChapter = next.page === "topic" && next.units.find(unit => unit.id === next.chapterId);
-      byId("workspace-topic").hidden = next.page === "topic" && !selectedChapter || next.page === "dashboard";
+      byId("workspace-topic").hidden = next.page === "topic" && !selectedChapter || next.page === "dashboard" || next.allHistory;
       byId("workspace-topic").title = "查看" + name + "的章节";
       const chapter = byId("workspace-chapter");
       chapter.hidden = (next.page !== "practice" && !next.libraryChapter) || !owner || owner.id === keywordId || owner.id === "articles";
@@ -131,7 +131,8 @@
       back.querySelector("span").textContent = next.backLabel || "";
       back.title = next.backLabel || "";
       byId("directory-title").textContent = name;
-      byId("menu").hidden = next.page !== "practice" && next.page !== "history";
+      byId("menu").hidden = next.page !== "practice" && (next.page !== "history" || next.allHistory);
+      byId("home-history").hidden = next.page === "history";
       const path = next.units.flatMap(group => group.lessons);
       const count = path.filter(item => next.completed.has(item.id)).length;
       byId("side-count").textContent = count + " / " + path.length + " 课";
