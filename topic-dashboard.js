@@ -65,6 +65,7 @@
     const resume = find("#dashboard-resume-pick");
     const progress = find("#dashboard-progress");
     let view, groups, current, locatedFirst = false;
+    const openSections = new Map();
 
     for (const item of window.TypeCatalog.languages) language.add(new Option(item.label, item.id));
     language.onchange = () => onLanguage(language.value);
@@ -190,7 +191,7 @@
       find(".topic-preview-outline").textContent = following.length ? "后续课程　" + following.join("　→　") : "";
     }
     function renderLessons(offset, article) {
-      lessonList.replaceChildren(...current.lessons.map((item, index) => {
+      const rows = current.lessons.map((item, index) => {
         const full = window.TypeActivities.getLesson(view.scope, item.id);
         const done = view.completed.has(item.id);
         const drafted = view.pickedDraft?.id === item.id;
@@ -203,7 +204,17 @@
         const ordinal = node("span", "topic-ordinal", String(number).padStart(2,"0"));
         ordinal.setAttribute("aria-hidden", "true");
         const copy = node("span", "topic-lesson-copy");
-        copy.append(node("strong", "", item.title), node("small", "", full.description));
+        copy.append(node("strong", "", item.title));
+        if (view.mode === "programming") {
+          const lines = full.code.split("\n");
+          const step = full.steps[1] || full.steps[0];
+          const line = lines.slice(step.from - 1, step.to).find(text => /[\p{L}\d]/u.test(text));
+          const sample = node("code", "topic-line-preview", full.preview || (line || lines[0]).trim());
+          sample.dir = "ltr";
+          copy.append(sample);
+          button.title = full.description;
+          ordinal.append(node("small", "topic-line-count", lines.length + " 行"));
+        } else copy.append(node("small", "", full.description));
         const next = view.lesson.id === item.id && !done;
         const action = drafted || next && view.draft ? "续练" : done ? "重练" : next ? "开始练习" : "单练";
         const state = partial && !done ? "已达标 1 轮" : done ? "已完成" : next ? "下一课" : "";
@@ -218,15 +229,42 @@
         button.setAttribute("aria-label", action + "第 " + number + (article ? " 篇" : " 课") + "，" + item.title + (state ? "，" + state : ""));
         row.append(button);
         return row;
-      }));
+      });
+      if (!current.sections) { lessonList.replaceChildren(...rows); return; }
+      const saved = openSections.get(view.scope + "/" + current.id);
+      const fragment = document.createDocumentFragment();
+      current.sections.forEach((section, index) => {
+        const start = current.lessons.findIndex(item => item.id === section.start);
+        const end = index + 1 < current.sections.length ?
+          current.lessons.findIndex(item => item.id === current.sections[index + 1].start) : rows.length;
+        const group = node("li", "topic-drill-group");
+        const details = document.createElement("details");
+        details.dataset.section = section.start;
+        details.open = saved ? saved.has(section.start) : index === 0;
+        const summary = document.createElement("summary");
+        summary.dataset.topicSection = section.start;
+        summary.append(node("strong", "", section.title), node("small", "", (end - start) + " 段"));
+        const list = node("ol", "topic-drill-rows");
+        list.start = offset + start + 1;
+        list.append(...rows.slice(start, end));
+        details.append(summary, list);
+        group.append(details);
+        fragment.append(group);
+      });
+      lessonList.replaceChildren(fragment);
     }
     function render(next) {
+      if (current?.sections && lessonList.childElementCount && !lessonList.hidden) {
+        openSections.set(view.scope + "/" + current.id, new Set(
+          [...lessonList.querySelectorAll("details[open]")].map(details => details.dataset.section)));
+      }
       const changedScope = next.scope !== view?.scope;
       const previousChapter = view && !changedScope ? current.id : null;
       // A storage update can redraw this screen while someone is navigating it.
       const focused = host.contains(document.activeElement) ? document.activeElement.dataset : {};
       const chapterFocus = focused.topicChapter;
       const lessonFocus = focused.topicLesson;
+      const sectionFocus = focused.topicSection;
       view = next;
       groups = window.TypeChapters.forScope(view.scope);
       const recommended = groups.find(group => group.lessons.some(course => course.id === view.lesson.id)) || groups[0];
@@ -277,7 +315,7 @@
       if (preview && !article) renderPreview(article, view.lesson);
       find("#topic-library").hidden = preview;
       find("#topic-chapter-picker").hidden = preview;
-      find("#topic-route-heading").textContent = article ? "按篇跟打" : "按顺序学";
+      find("#topic-route-heading").textContent = article ? "按篇跟打" : view.mode === "programming" ? "按顺序练" : "按顺序学";
       find("#topic-route-position").textContent = complete ? "已学完" : (view.draft ? "上次跟课 · " : "") + "第 " + position + suffix;
       find("#dashboard-lesson-title").textContent = view.lesson.title;
       find("#dashboard-rounds").textContent = view.scope === "keyboard" ? "第 " + view.round + " / " + window.TypeCatalog.requiredRounds + " 轮 · " +
@@ -292,7 +330,8 @@
       resume.querySelector("strong").textContent = view.pickedDraft?.title || "";
       if (!changedScope && previousChapter === current.id) {
         const target = chapterFocus ? '[data-topic-chapter="' + CSS.escape(chapterFocus) + '"]' :
-          lessonFocus ? '[data-topic-lesson="' + CSS.escape(lessonFocus) + '"]' : null;
+          lessonFocus ? '[data-topic-lesson="' + CSS.escape(lessonFocus) + '"]' :
+          sectionFocus ? '[data-topic-section="' + CSS.escape(sectionFocus) + '"]' : null;
         if (target) find(target)?.focus({preventScroll:true});
       }
     }
@@ -304,7 +343,10 @@
       const group = groups.find(item => item.lessons.some(lesson => lesson.id === id));
       if (!group) { focusOverview(); return; }
       showChapter(group.id);
-      lessonList.querySelector('[data-topic-lesson="' + CSS.escape(id) + '"]')?.focus();
+      const button = lessonList.querySelector('[data-topic-lesson="' + CSS.escape(id) + '"]');
+      const section = button?.closest("details");
+      if (section) section.open = true;
+      button?.focus();
     }
     return {render, focusOverview, focusLesson};
   }

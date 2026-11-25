@@ -94,3 +94,9 @@
 编程首课提供完整入口。C 用 `int main(void)`，C++ 用标准头文件和 `int main()`，Java 在 Main.java 中完成公开类与静态启动方法，Python 练 `if __name__ == "__main__"`。后续从读两个整数、提取计算函数，走到读至 EOF 和多组数据，总计 5 个题型、20 份可运行源码。输入示例中的 `7 5` 应输出一行 `12`。Python 的模块入口守卫用于控制直接运行文件时的调用。[Python 入口文档](https://docs.python.org/3.12/library/__main__.html)
 
 C++ 的 STL 单元放在字符串与数组之后。先把整数放进 vector 并熟悉半开区间，再选择查找、排序和去重。二分边界练习给定 `2, 5, 5, 5, 9`，在有序材料上计算 `upper_bound - lower_bound` 得到 3。去重练习先排序使相同值相邻，调用 `unique` 得到逻辑末尾，再用 `vector::erase` 缩短容器。最后一课保留原始顺序，将这些操作组合成稠密排名。各课的运行样例随代码提供，12 份 STL 程序和上述 20 份骨架都已实际执行，逐字核对标准输出。[C++17 工作草案的二分查找要求](https://timsong-cpp.github.io/cppwp/n4659/alg.binary.search) · [unique 的返回位置](https://timsong-cpp.github.io/cppwp/n4659/alg.unique) · [vector 的删除操作](https://timsong-cpp.github.io/cppwp/n4659/vector.modifiers)
+
+## 编程练习的选材
+
+一段材料围绕一个能看见结果的操作安排。选课时展示原文中的一行和长度，跟打时只显示当前步骤的标题，详细解释按需展开。选材参考了 typing.io 对真实代码中符号组合的处理，Typecraft 的示例使用自己的题材和输入输出。[typing.io 的练习设计](https://typing.io/)
+
+同一个任务可以用不同语言的惯用写法完成，例如 Python 的 enumerate、Java 的 get(i) 与 C 的数组下标。标准库的练习按任务选操作。排序、查找、计数和排队各有入口，容器成员函数放在用得上的片段里。词频遍历和换组清空分别检验有序输出与状态重置。[Competitive Programmer’s Handbook 第 3、4 章](https://cses.fi/book/book.pdf) · [Microsoft Learn 的 map 说明](https://learn.microsoft.com/en-us/cpp/standard-library/map-class?view=msvc-170)

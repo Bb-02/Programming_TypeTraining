@@ -105,8 +105,8 @@ $timer.Add_Tick({
             $script:probe = $null
             if ($reply -ne 'null') {
                 $state = $reply | ConvertFrom-Json | ConvertFrom-Json
-                if ($state.ready -and $state.languages -eq 4 -and $state.lessons -eq 81 -and
-                    $state.activities -eq 4 -and $state.articles -eq 2 -and $state.stl -eq 12 -and
+                if ($state.ready -and $state.languages -eq 4 -and $state.lessons -eq 86 -and
+                    $state.activities -eq 4 -and $state.articles -eq 2 -and $state.stl -eq 14 -and
                     $state.javaKeywords -ge 51 -and $state.keyboard -gt 0 -and $state.editorThemes -eq 4 -and
                     $state.inputView -and $state.correctionModes -eq 2 -and $state.loadedFaces -eq 2 -and
                     $state.chapterSelection -and $state.guidedStart -and $state.courseNavigation -and $state.handOverlay -and $state.soundLevels -eq 3 -and $state.practiceStages -eq 4) {

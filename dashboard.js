@@ -3,7 +3,7 @@
 
   const modes = [
     { id:"keyboard", name:"键盘基础", note:"从 F 和 J 的凸点起步，逐排熟悉键位与指法。", action:"查看章节" },
-    { id:"programming", name:"编程练习", note:"用 C、C++、Java 或 Python 练习程序骨架和算法。", action:"查看章节" },
+    { id:"programming", name:"编程练习", note:"用熟悉的语言，跟打循环、工具调用和解题片段。", action:"查看章节" },
     { id:"chinese", name:"中文文章", note:"练习中文组词、标点和段落间的衔接。", action:"查看篇目" },
     { id:"english", name:"英文文章", note:"在短篇故事里练习大小写、空格与英文标点。", action:"查看篇目" }
   ];

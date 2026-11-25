@@ -113,6 +113,18 @@
   let round = 1;
   let lesson;
   let material;
+  let showCodeNote = read("showCodeNote", false) === true;
+  function updateCodeNote() {
+    const isCode = activities.programs.includes(language);
+    $("code-note").hidden = !isCode;
+    $("code-note").setAttribute("aria-expanded", String(showCodeNote));
+    $("step-body").hidden = isCode && !showCodeNote;
+  }
+  $("code-note").onclick = () => {
+    showCodeNote = !showCodeNote;
+    write("showCodeNote", showCodeNote);
+    updateCodeNote();
+  };
   let page = "dashboard";
   let chapterId = null;
   let collection = "path";
@@ -496,8 +508,12 @@
     showArticleKeys(article ? read("articleKeys." + lang, lang === "en") : true);
     $("speed-unit").textContent = lang === "zh" ? "字/分" : "WPM";
     $("guide-title").textContent = article ? "阅读指引" : "课程指引";
+    updateCodeNote();
     $("io-example").hidden = !next.example;
     $("io-example").open = false;
+    $("example-program").open = false;
+    $("example-program").hidden = !next.example?.source;
+    $("example-program").querySelector("pre").textContent = next.example?.source || "";
     if (next.example) {
       $("example-in").textContent = next.example.input || "无需输入";
       $("example-out").textContent = next.example.output || "无输出";
@@ -658,6 +674,8 @@
     }
     navigate(view.page, view.scope, {listing:view.listing, chapterId:view.chapterId, historyFilter:view.historyFilter, restoring:true});
     const target = view.focus && document.querySelector(view.focus);
+    const section = target?.closest(".topic-drill-group details");
+    if (section) section.open = true;
     if (target?.offsetWidth) target.focus({preventScroll:true});
     window.scrollTo({top:view.scroll || 0, behavior:"instant"});
   }
@@ -699,7 +717,8 @@
     if (page === "topic") {
       completion.guardHeldKeys();
       const choice = options.chapterId === undefined ? read("chapter." + scope, null) : options.chapterId;
-      rememberChapter(units.some(unit => unit.id === choice) ? choice : null);
+      const chapter = ({syntax:"sequences", bubble:"algorithms", comments:"naming"})[choice] || choice;
+      rememberChapter(units.some(unit => unit.id === chapter) ? chapter : null);
     }
     $("language").innerHTML = (page === "history" ? recordFilters : languages)
       .map(item => '<option value="' + item.id + '">' + escape(item.label) + '</option>').join("");
@@ -723,7 +742,7 @@
       $("page-title").textContent = programming ? "编程练习" : langLabel(scope);
       $("page-sub").textContent = isArticle(scope) ? "挑一篇想读的文章，先看选段，再开始跟打。" :
         scope === "keyboard" ? "从基准键起步，依次熟悉各排键位，再把它们连成词。" :
-        "选择语言和章节，查看本章的代码练习。";
+        "选一种语言，挑一段常写的代码跟打。";
     } else {
       $("page-sub").textContent = page === "library" ? units.length + " 个单元 · 共 " + allLessons.length + " 课" :
         (historyFilter === "all" ? "全部练习" : langLabel(historyFilter)) + " · 点击记录可查看成绩或重练本课。";

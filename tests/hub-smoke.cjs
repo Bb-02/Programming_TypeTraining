@@ -309,6 +309,22 @@ async function run() {
     assert.equal(await focused(), "home-chinese");
     await click("#home-programming");
     assert.ok(await pageIs("topic"));
+    async function switchProgram(lang) {
+      await evaluate("(()=>{const select=document.querySelector('#dashboard-language');select.value=" +
+        JSON.stringify(lang) + ";select.dispatchEvent(new Event('change',{bubbles:true}))})()");
+    }
+    for (const [lang, spelling] of [["python", "enumerate("], ["java", "names.size()"], ["c", "sizeof names"]]) {
+      await switchProgram(lang);
+      assert.equal(await evaluate("document.querySelectorAll('[data-topic-chapter]').length"), 6);
+      await click('[data-topic-chapter="toolbox"]');
+      assert.ok(await pageIs("topic"));
+      assert.ok((await value('[data-topic-lesson="tool-positions"] code')).includes(spelling));
+      await click('[data-topic-lesson="tool-positions"]');
+      assert.ok((await value("#code")).includes(spelling));
+      await click("#workspace-back");
+      await eventually(() => pageIs("topic"));
+    }
+    await switchProgram("cpp");
     await openRecommendedLesson();
     assert.match(await value("#code"), /int main\(\)/);
     await click("#io-example summary");
@@ -318,9 +334,23 @@ async function run() {
     assert.equal(await focusedAttr("data-topic-lesson"), "program-entry");
     await click('[data-topic-chapter="stl"]');
     assert.equal(await pageIs("practice"), false);
-    assert.equal(await evaluate("document.querySelectorAll('#topic [data-topic-lesson]').length"), 12);
+    assert.equal(await evaluate("document.querySelectorAll('#topic [data-topic-lesson]').length"), 14);
+    assert.ok(await pageIs("topic"));
+    await click('[data-topic-section="stl-map"]');
+    await click('[data-topic-lesson="stl-map-clear"]');
+    assert.match(await value("#code"), /counts\.clear\(\)/);
+    assert.doesNotMatch(await value("#code"), /#include/);
+    assert.equal(await evaluate("document.querySelector('#step-body').hidden"), true);
+    await click("#code-note");
+    assert.equal(await evaluate("document.querySelector('#step-body').hidden"), false);
+    await click("#io-example summary");
+    await click("#example-program summary");
+    assert.match(await value("#example-program pre"), /int main\(\)/);
+    await click("#workspace-back");
+    await eventually(() => pageIs("topic"));
+    assert.equal(await focusedAttr("data-topic-lesson"), "stl-map-clear");
     await click("#topic-library");
-    assert.equal(await evaluate("document.querySelectorAll('#course-list .unit-card').length"), 12);
+    assert.equal(await evaluate("document.querySelectorAll('#course-list .unit-card').length"), 14);
     await click("#search");
     await insert("vector");
     await click('#course-list [data-lesson="stl-vector"]');

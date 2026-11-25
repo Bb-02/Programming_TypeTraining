@@ -193,6 +193,20 @@
         part("遇到一个词便加一", "下标操作遇到新词会插入值为 0 的整数，再由 ++ 加一。", 'std::map<std::string, int> counts;\nfor (std::string word : {"red", "blue", "red"}) {\n    ++counts[word];\n}'),
         part("展开键值对", "C++17 的结构化绑定给键和值各取一个名字。const auto& 逐项只读访问，blue 排在 red 前面。", "for (const auto& [word, count] : counts) {\n    std::cout << word << ' ' << count << '\\n';\n}")
       ], "blue 1\nred 2\n"),
+    {
+      id:"stl-map-find", title:"find · 查询一个编号", description:"在积分表里查两个编号。命中就取分数，缺席就输出 0。", headers:["iostream", "map"],
+      example:example("", "12\n0\n"), variants:{cpp:[
+        part("准备积分表", "键是队伍编号，值是积分。依次查询 7 和 5。", "std::map<int, int> points{{7, 12}, {9, 4}};\nfor (int team : {7, 5}) {"),
+        part("查找后取值", "find 查不到时返回 end()。只有命中后才用箭头取 second。", "    auto it = points.find(team);\n    int score = it == points.end() ? 0 : it->second;\n    std::cout << score << '\\n';\n}")
+      ]}
+    },
+    {
+      id:"stl-map-clear", title:"clear · 换一组数据重新计数", description:"统计每轮出现了多少种编号。两轮都有 4，每次重新计数。", headers:["iostream", "map"],
+      example:example("", "2\n1\n"), variants:{cpp:[
+        part("开始新的一轮", "表在循环外创建。每轮先 clear()，这样上轮的编号 2 就不会留在下一轮。", "std::map<int, int> counts;\nint rounds[][3] = {{2, 4, 2}, {4, 4, 4}};\nfor (const auto& ids : rounds) {\n    counts.clear();"),
+        part("更新并数键", "方括号按编号累加，size() 给出本轮不同编号的个数。", "    for (int id : ids) {\n        ++counts[id];\n    }\n    std::cout << counts.size() << '\\n';\n}")
+      ]}
+    },
     stlLesson("stl-hash", "unordered_map · 按键查询", "用哈希表查询编号的库存，避免一次查询意外增加新的键。", ["iostream", "unordered_map"],
       "unordered_map 擅长按键查找，通常具有平均常数时间的查询表现。遍历顺序没有排序保证。", [
         part("准备键与值", "每对花括号给出一个编号和库存。find 查询 7；查不到时会返回 end。", "std::unordered_map<int, int> stock{{7, 3}, {9, 5}};\nauto it = stock.find(7);"),
@@ -215,15 +229,75 @@
       ], "3\n1\n3\n2\n")
   ];
 
+  const toolbox = [
+    {id:"tool-positions", title:"遍历时带上位置", description:"给三名选手按出场顺序编号，从 1 开始输出。", example:example("", "1 Ada\n2 Bo\n3 Kai\n"),
+      variants:{
+        c:[
+          part("存下名字", "每一项都指向一个以空字符结尾的名字。", 'const char *names[] = {"Ada", "Bo", "Kai"};'),
+          part("下标加一", "sizeof names / sizeof names[0] 在数组定义处得到项数。%zu 输出 size_t。", 'for (size_t i = 0; i < sizeof names / sizeof names[0]; ++i) {\n    printf("%zu %s\\n", i + 1, names[i]);\n}')
+        ],
+        java:[
+          part("建立名单", "用 List.of 写出本次遍历的三个名字。", 'var names = List.of("Ada", "Bo", "Kai");'),
+          part("把位置和名字一起输出", "get(i) 取第 i 项，对外显示的序号加一。", 'for (int i = 0; i < names.size(); i++) {\n    System.out.println((i + 1) + " " + names.get(i));\n}')
+        ],
+        python:[
+          part("准备出场名单", "字符串列表保留选手的出场顺序。", 'names = ["Ada", "Bo", "Kai"]'),
+          part("编号从一开始", "enumerate 同时给出序号和元素，start=1 指定首个序号。", "for place, name in enumerate(names, start=1):\n    print(place, name)")
+        ]
+      }},
+    {id:"tool-read-fields", title:"拆出一行里的名字和分数", description:"读入 Ada 和 17，让分数加一再输出。", example:example("Ada 17\n", "Ada 18\n"),
+      variants:{
+        c:[
+          part("准备接收两个字段", "给姓名留出 16 字节，包括结尾的空字符。", "char name[16];\nint score;"),
+          part("限定宽度再读取", "%15s 最多读 15 个非空白字符。两个字段都读到才输出。", 'if (scanf("%15s%d", name, &score) == 2) {\n    printf("%s %d\\n", name, score + 1);\n}')
+        ],
+        java:[
+          part("准备读取标准输入", "Scanner 以空白分隔这两个字段。", "var input = new Scanner(System.in);"),
+          part("分别取词和整数", "next() 取名字，nextInt() 取分数。", 'String name = input.next();\nint score = input.nextInt();\nSystem.out.println(name + " " + (score + 1));')
+        ],
+        python:[
+          part("拆开输入行", "split() 按空白拆出两个字符串。", "name, raw_score = input().split()"),
+          part("转成整数再加一", "int 将文本分数转成整数，print 在两项之间加空格。", "score = int(raw_score)\nprint(name, score + 1)")
+        ]
+      }},
+    {id:"tool-copy", title:"复制一份再修改", description:"给副本中的首个分数加一，打印原值和新值。", example:example("", "4 5\n"),
+      variants:{
+        c:[
+          part("分配同样大小的数组", "原数组和副本分别占用空间。", "int scores[] = {4, 8, 6};\nint copy[3];"),
+          part("拷贝后修改副本", "memcpy 的长度按字节计算，这里取整个原数组的大小。", 'memcpy(copy, scores, sizeof scores);\n++copy[0];\nprintf("%d %d\\n", scores[0], copy[0]);')
+        ],
+        java:[
+          part("复制整数数组", "Arrays.copyOf 的第二个参数是新数组的长度。", "int[] scores = {4, 8, 6};\nint[] copy = Arrays.copyOf(scores, scores.length);"),
+          part("只改副本", "两个下标相同，访问的是不同数组。", 'copy[0]++;\nSystem.out.println(scores[0] + " " + copy[0]);')
+        ],
+        python:[
+          part("复制整数列表", "copy() 建立新列表，里面是相同的整数。", "scores = [4, 8, 6]\nupdated = scores.copy()"),
+          part("只更新首项", "对副本的首项加一，再同时打印两个列表的首项。", "updated[0] += 1\nprint(scores[0], updated[0])")
+        ]
+      }}
+  ];
   const chapters = [
     { id:"program-frames", title:"常用程序骨架", description:"从入口和输入输出开始，写出可直接运行的程序，再练多组数据的解题模板。", lessons:frames },
-    { id:"stl", title:"C++ 标准模板库（STL）", description:"先认识容器、迭代器和算法，再按有序、查找或排队的需求选择组件。", lessons:stl }
+    { id:"stl", title:"C++ 标准模板库（STL）", description:"用标准容器组织数据，再练查找、排序和去重。", lessons:stl },
+    { id:"toolbox", title:"处理一组数据", description:"给名单编号，读入姓名和分数，再复制一份成绩单。", lessons:toolbox }
   ];
   const units = chapters.map(chapter => ({
     ...chapter, lessons:chapter.lessons.map(({ id, title }) => ({ id, title }))
   }));
   const lessons = new Map(chapters.flatMap(chapter => chapter.lessons.map(item => [item.id, item])));
   const filenames = { c:"main.c", cpp:"main.cpp", java:"Main.java", python:"main.py" };
+  // Show the operation that distinguishes the drill, using the exact line the learner will type.
+  const previewAt = {
+    "stl-vector":"push_back(", "stl-iterators":"cbegin()", "stl-find":"std::find(",
+    "stl-sort":"std::sort(", "stl-bounds":"std::lower_bound(", "stl-unique":"std::unique(",
+    "stl-set":".insert(", "stl-map":"const auto& [", "stl-map-find":".find(", "stl-map-clear":".clear()",
+    "stl-hash":".find(", "stl-queue":".front()", "stl-heap":".top()", "stl-ranks":"std::lower_bound("
+  };
+  const toolPreview = {
+    "tool-positions":{python:"enumerate(", java:"names.size()", c:"sizeof names"},
+    "tool-read-fields":{python:".split()", java:".nextInt()", c:"scanf("},
+    "tool-copy":{python:".copy()", java:"Arrays.copyOf(", c:"memcpy("}
+  };
 
   function getLesson(language, id) {
     const item = lessons.get(id);
@@ -235,9 +309,22 @@
       from += source.split("\n").length;
       return { from:start, to:from - 1, title, body };
     });
+    const code = sections.map(section => section.source).join("\n");
+    let runnable;
+    if (item.headers || toolbox.includes(item)) {
+      const indent = (text, spaces) => text.split("\n").map(line => " ".repeat(spaces) + line).join("\n");
+      if (language === "c") runnable = "#include <stdio.h>\n" + (id === "tool-copy" ? "#include <string.h>\n" : "") + "\nint main(void) {\n" + indent(code, 4) + "\n    return 0;\n}";
+      if (language === "java") {
+        const dependency = {"tool-positions":"List", "tool-read-fields":"Scanner", "tool-copy":"Arrays"}[id];
+        runnable = "import java.util." + dependency + ";\n\npublic class Main {\n    public static void main(String[] args) {\n" + indent(code, 8) + "\n    }\n}";
+      }
+      if (language === "cpp") runnable = item.headers.map(name => "#include <" + name + ">").join("\n") + "\n\nint main() {\n" + indent(code, 4) + "\n}";
+    }
+    const marker = previewAt[id] || toolPreview[id]?.[language];
     return {
       id, title:item.title, description:item.description, kind:"code", filename:filenames[language],
-      code:sections.map(section => section.source).join("\n"), steps, example:item.example
+      code, steps, preview:marker && code.split("\n").find(line => line.includes(marker))?.trim(),
+      example:runnable ? {...item.example, source:runnable} : item.example
     };
   }
 

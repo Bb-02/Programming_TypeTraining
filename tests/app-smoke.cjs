@@ -324,6 +324,7 @@ function exerciseBrowser() {
   function openStringLesson() {
     click('#home-programming');
     click('[data-topic-chapter="sequences"]');
+    click('[data-topic-section="string-basics"]');
     click('[data-topic-lesson="string-basics"]');
     expect(!get('#practice').hidden && get('#page-title').textContent.includes('字符串基础'), 'A specific chapter leads to its real practice');
   }
@@ -499,7 +500,7 @@ function exerciseBrowser() {
     click('#home-programming');
     expect(get('#dashboard-language').options.length === 4, 'The programming track offers all four languages');
     click('[data-topic-chapter="stl"]');
-    expect(get('#topic').querySelectorAll('[data-topic-lesson]').length === 12, 'C++ exposes its complete STL chapter');
+    expect(get('#topic').querySelectorAll('[data-topic-lesson]').length === 14, 'C++ exposes its complete STL chapter');
     setValue('#dashboard-language', 'java', 'change');
     expect(get('#practice').hidden && !get('#topic').querySelector('[data-topic-chapter="stl"], [data-topic-lesson="stl-vector"]'),
       'Changing from C++ STL to Java leaves the language-specific chapter behind and keeps the learner browsing');
@@ -814,7 +815,7 @@ function exerciseBrowser() {
     setValue('#unit-filter', 'development', 'change');
     expect(document.querySelectorAll('.unit-card').length === 6, 'Six development scenarios can be browsed separately');
     setValue('#unit-filter', 'naming', 'change');
-    expect(document.querySelectorAll('.unit-card').length === 6, 'Six naming lessons can be browsed separately');
+    expect(document.querySelectorAll('.unit-card').length === 12, 'Naming and mixed-input exercises share the writing chapter');
     setValue('#unit-filter', '', 'change');
     setValue('#language', 'python', 'change');
     setValue('#search', '第一次切换输入法', 'input');
