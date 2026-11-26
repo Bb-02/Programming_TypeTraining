@@ -21,11 +21,12 @@
   }
   function getLesson(scope, id, round = 1) {
     if (typeof id !== "string") return null;
+    if (id.startsWith("focus~")) return window.TypeInsights.makeDrill(scope, id, getLesson);
     return isArticle(scope) ? articles.getLesson(scope, id) : catalog.getLesson(scope, id, round);
   }
   function progress(records, scope) {
     if (!isArticle(scope)) return catalog.learningProgress(records, scope);
-    return {completed:new Set(records.filter(r => r.language === scope).map(r => r.lessonId)), rounds:{}};
+    return {completed:new Set(records.filter(r => r.language === scope && articles.getLesson(scope,r.lessonId)).map(r => r.lessonId)), rounds:{}};
   }
   function materialFor(lesson, scope) {
     if (isArticle(scope)) return lesson;

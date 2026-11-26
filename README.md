@@ -64,6 +64,16 @@
 
 中文文章以字/分统计，按保留下来的汉字和标点计算，段落换行不计字数。英文文章、键盘基础和编程使用 WPM，每 5 个保留下来的正确输入字符折算为 1 个标准词。准确率按全部输入统计，退格次数和原位替换的误输字符数分别记录。训练记录可在各练习类型中查看，编程记录按语言区分。
 
+## 训练记录中的能力分析
+
+同一类别、同一课和同一轮的成绩可以与此前最多三次的中位数对照，分别显示速度、准确率和退格次数。不同计速单位、已知不同的材料版本或纠错方式分别比较。记录页展示最近一门可对照的课，点开某条旧记录可查看它在当时的对照。
+
+[查看能力分析界面（演示数据）](docs/ability-report.png)
+
+每个类别取最近 20 次常规练习，按原文中的目标字符、英文单词或代码标识符统计。一个位置只记首次尝试，同一处反复纠错计一次。至少两次练习中反复误输或偏慢才推荐巩固。测速按本次个人节奏判断，跳过候选词、批量输入、退格、暂停和超过两秒的间隔。中文文章使用全文字/分。旧记录继续参与成绩对照，旧误键需在至少三次练习中出现才会列出。
+
+点「巩固」直接跟打含有目标的原文片段。专项结果单独保存，不增加课程达标数，也不参与下一次薄弱点排名。章末只有在最近一周同章的两节不同练习准确率都低于 90%，且出现相同的反复误输时，才附上一句可选的巩固提示。所有计算均在本机进行。
+
 ## 扩展练习类型
 
 活动层统一选择内容、计分方式与存储范围。编程材料提供原文、语法高亮和 Tab 缩进规则。文章材料提供正文、语种和逐段提示。两者共用计时、纠错、中文候选词确认、虚字与光标定位。[活动层](activities.js) · [编程适配器](programming-material.js) · [文章材料](articles.js) · [跟打引擎](engine.js) · [原文视图](editor-view.js)
@@ -78,7 +88,7 @@
 
 ```powershell
 .\build-desktop.ps1
-node --test tests/engine.test.cjs tests/catalog.test.cjs tests/practice-material.test.cjs tests/sound.test.cjs
+node --test tests/engine.test.cjs tests/catalog.test.cjs tests/practice-material.test.cjs tests/sound.test.cjs tests/insights.test.cjs
 node tests/app-smoke.cjs
 node tests/hub-smoke.cjs
 powershell.exe -NoProfile -STA -File .\desktop\verify-desktop.ps1

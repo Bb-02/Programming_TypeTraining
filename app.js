@@ -132,7 +132,8 @@
   const sessionKey = String(Math.random());
   const history = [];
   function validRecord(record) {
-    return record && getLesson(recordScope(record), record.lessonId) && typeof record.finishedAt === "string" &&
+    return record && typeof record.lessonId === "string" && getLesson(recordScope(record), record.lessonId) && typeof record.finishedAt === "string" &&
+      (record.cpm == null || Number.isFinite(record.cpm) && record.cpm >= 0) &&
       ["wpm","accuracy","elapsedMs","errors","backspaces"].every(key => Number.isFinite(record[key]) && record[key] >= 0);
   }
   function readRecords() {
@@ -157,6 +158,8 @@
   const recordFilters = [{id:"all", label:"全部记录"}, ...activities.scopes.map(id => ({id,label:langLabel(id)}))];
   const sound = TypeSound.create(read("soundLevel", "off"));
   const engine = TypeEngine.create({
+    createTracker:(text, saved) => language === "zh" || !TypeInsights.ordinary({lessonId}) ? null :
+      TypeInsights.tracker(text, saved, language !== "keyboard"),
     onChange: showState,
     onComplete: complete,
     onFeedback: sound.play,
@@ -475,7 +478,7 @@
     clearTimeout(draftTimer);
     draftTimer = null;
     if (!lesson || !state?.attempts || state.status === "complete") return;
-    stores.forScope(language).saveDraft(language, draftId(lessonId, round), { ...engine.snapshot(), savedAt:Date.now(), route, round, carryEnglish });
+    stores.forScope(language).saveDraft(language, draftId(lessonId, round), { ...engine.checkpoint(), savedAt:Date.now(), route, round, carryEnglish });
   }
   function clearDraft(id, lang, variant) {
     stores.forScope(lang).removeDraft(lang, draftId(id, variant));
@@ -674,7 +677,7 @@
     }
     navigate(view.page, view.scope, {listing:view.listing, chapterId:view.chapterId, historyFilter:view.historyFilter, restoring:true});
     const target = view.focus && document.querySelector(view.focus);
-    const section = target?.closest(".topic-drill-group details");
+    const section = target?.closest(".topic-drill-group details, .ability-patterns details");
     if (section) section.open = true;
     if (target?.offsetWidth) target.focus({preventScroll:true});
     window.scrollTo({top:view.scroll || 0, behavior:"instant"});
@@ -735,7 +738,7 @@
         (scope === "zh" ? lesson.characterCount + " 字符" : lesson.wordCount + " 词") : position >= 0 ?
         (route === "guided" ? "按顺序学" : "自选练习") + " · 第 " + (position + 1) + " / " + allLessons.length + " 课" +
         (foundationIds.has(lessonId) ? " · 第 " + round + " / " + requiredRounds + " 轮" : " · " + unit.title) :
-        (lessonId.startsWith("review~") ? "易错片段复练" : langLabel(scope) + " · 关键字专练");
+        (lessonId.startsWith("focus~") ? "能力分析 · 专项巩固" : lessonId.startsWith("review~") ? "易错片段复练" : langLabel(scope) + " · 关键字专练");
     } else if (page === "dashboard") {
       $("page-sub").textContent = "初次练习建议从键盘基础开始。选好主题后，再按章节选课。";
     } else if (page === "topic") {
@@ -745,7 +748,7 @@
         "选一种语言，挑一段常写的代码跟打。";
     } else {
       $("page-sub").textContent = page === "library" ? units.length + " 个单元 · 共 " + allLessons.length + " 课" :
-        (historyFilter === "all" ? "全部练习" : langLabel(historyFilter)) + " · 点击记录可查看成绩或重练本课。";
+        (historyFilter === "all" ? "全部练习" : langLabel(historyFilter)) + " · 查看同课进步，选择片段巩固。";
     }
     if (page === "library") {
       applyLibrarySelection(units, options.listing);
@@ -906,6 +909,7 @@
       "</div><p>误输 " + record.errors + " 次，退格 " + record.backspaces + " 次" + replaced + "。</p><p>" + feedback + "</p>";
   }
   function continuationFor(record) {
+    if (lessonId.startsWith("focus~")) return {returnToSource:true, label:originLabel(practiceOrigin), note:"巩固片段已完成。按 R 可以再练一次。"};
     const base = lesson.originalId || lessonId;
     if (isArticle(language)) return { returnToSource:true, label:originLabel(practiceOrigin), note:"全文已完成，共 " + lesson.paragraphCount + " 段。按 R 可以重读再练。" };
     const unit = unitsFor(language).find(item => item.lessons.some(course => course.id === base));
@@ -929,11 +933,17 @@
   }
   function showCompletion(record) {
     const next = continuationFor(record);
-    const remedial = isArticle(language) ? null : reviewId(record);
+    const chapter = unitsFor(language).find(unit => unit.lessons.at(-1)?.id === lessonId);
+    const earlier = chapter && history.slice(0,-1).filter(r => recordScope(r) === language && TypeInsights.ordinary(r))
+      .sort((a,b) => b.finishedAt.localeCompare(a.finishedAt))[0];
+    const suggestion = TypeInsights.chapterReview(record, earlier, chapter);
+    const remedial = suggestion ? TypeInsights.focusId(record,suggestion.kind,suggestion.target) :
+      isArticle(language) || lessonId.startsWith("focus~") ? null : reviewId(record);
     const go = (id, variant) => openLesson(id, language, route, variant);
     completion.show({
       title:lesson.title, scoreHtml:reportHtml(record, false), hasNext:Boolean(next.id),
-      note:(pendingEnglish && !isArticle(language) ? "中文已输入完毕，下次写代码前请切回英文半角。" : "") + next.note,
+      note:(pendingEnglish && !isArticle(language) ? "中文已输入完毕，下次写代码前请切回英文半角。" : "") + next.note +
+        (suggestion ? " 本章最近两节都在「" + TypeInsights.keyName(suggestion.target) + "」处打错过，可按 F 巩固。" : ""),
       nextLabel:next.label,
       next:() => {
         if (next.id) { go(next.id, next.variant); return; }
@@ -941,7 +951,7 @@
         else navigate("topic", language, {chapterId:null});
       },
       repeat:() => { loadLesson(lessonId, language, true, route, round); navigate("practice"); },
-      review:remedial ? () => go(remedial) : null,
+      review:remedial ? () => openLesson(remedial, language, suggestion ? "unit" : route) : null,
       home:() => navigate("dashboard")
     });
   }
@@ -958,6 +968,62 @@
   }
   const historyDay = new Intl.DateTimeFormat("zh-CN", { year:"numeric", month:"long", day:"numeric" });
   const historyTime = new Intl.DateTimeFormat("zh-CN", { hour:"2-digit", minute:"2-digit", hour12:false });
+  function comparisonHtml(comparison) {
+    const {latest, count, metrics} = comparison;
+    const scope = recordScope(latest);
+    const title = getLesson(scope,latest.lessonId)?.title || latest.lessonId;
+    const phase = foundationIds.has(latest.lessonId) ? " · 第 " + (latest.round || 1) + " 轮" : "";
+    const baseline = count === 1 ? "上一次" : "此前 " + count + " 次的中位数";
+    const when = new Date(latest.finishedAt);
+    const dateLabel = Number.isNaN(when.getTime()) ? "" : historyDay.format(when) + " · ";
+    return '<p class="comparison-caption">' + escape(langLabel(scope) + " · " + title + phase) + '</p><p>' +
+      escape(dateLabel) + '与' + baseline + '相比' + (comparison.gain ? "，" + escape(comparison.gain) : "") + '</p><div class="comparison-metrics">' +
+      metrics.map(({label,unit,before,now,improved}) => {
+        return '<div><small>' + label + '</small><span>' + before + ' → <b' + (improved ? ' class="improved"' : '') + '>' + now + '</b> ' + unit + '</span></div>';
+      }).join("") + '</div>';
+  }
+  function analysisHtml(items) {
+    const sameLesson = new Map();
+    for (const item of items.filter(TypeInsights.ordinary)) {
+      const key = JSON.stringify([recordScope(item), item.lessonId, item.round || 1, item.materialVersion || 1]);
+      if (!sameLesson.has(key)) sameLesson.set(key, []);
+      sameLesson.get(key).push(item);
+    }
+    let comparison;
+    for (const [latest,...past] of sameLesson.values()) {
+      comparison = TypeInsights.compare(latest, past, recordScope);
+      if (comparison) break;
+    }
+    const findings = TypeInsights.weaknesses(items,recordScope);
+    function panel(reason, title, empty) {
+      const choices = findings.filter(e => reason === "slow" ? e.reason === "slow" : e.reason !== "slow");
+      const rows = [], more = [];
+      for (const kind of ["keys","words"]) {
+        let shown = 0;
+        for (const e of choices.filter(e => e.kind === kind)) {
+          const id = TypeInsights.focusId(e.record, kind, e.target);
+          if (!getLesson(e.scope,id)) continue;
+          const detail = e.reason === "legacy" ? e.legacySessions + " 次旧练习中共误输 " + e.legacyMisses + " 次" :
+            e.reason === "miss" ? e.missSessions + " 次练习出现误输 · " + e.seen + " 次出现中错 " + e.misses + " 次" :
+            e.slowSessions + " 次练习出现停顿 · " + e.timed + " 次测速中偏慢 " + e.slow + " 次";
+          (shown === 0 ? rows : more).push('<button class="insight-drill" data-insight="' + escape(id) + '" data-reason="' + reason + '" data-scope="' + escape(e.scope) +
+            '"><span><b>' + escape(TypeInsights.keyName(e.target)) + '</b><small>' +
+            escape(langLabel(e.scope) + " · " + detail) + '</small></span><span>巩固 →</span></button>');
+          if (++shown === 3) break;
+        }
+      }
+      return '<section><h3>' + title + '</h3>' + (rows.join("") || '<p>' + empty + '</p>') +
+        (more.length ? '<details><summary>另有 ' + more.length + ' 项可巩固</summary>' + more.join("") + '</details>' : '') + '</section>';
+    }
+    return '<section class="ability-report" aria-label="能力分析"><h2>能力分析</h2><section class="personal-comparison"><h3>和以前的自己比</h3>' +
+      (comparison ? comparisonHtml(comparison) : '<p>再完成一次同课、同轮的材料，就能对照速度、准确率和退格次数。</p>') +
+      '</section>' + (historyFilter === "zh" ? '<p>中文文章按候选词上屏，以全文的字数、准确率和退格作比较。</p>' :
+      '<div class="ability-patterns">' + panel("miss","反复打错","还没有反复出现的误输。") +
+      panel("slow","经常打得慢","还没有稳定出现的慢键或慢词。") + '</div>') + '<details><summary>这些结果怎么算？</summary>' +
+      '<p>每个类别取最近 20 次常规练习。一次打错后连续退格或重试，只算这个位置首次误输。键和英文单词分别统计，单词包括代码标识符。旧记录可用于同课对照和跨次误输计数。</p>' +
+      '<p>速度只统计直接输入的键，单词看词内击键间隔。与自己本次练习的节奏比较，过滤输入法组词、批量输入、退格纠错和超过两秒的停顿。至少两次练习重复出现同一情况，才列入巩固。</p>' +
+      '</details></section>';
+  }
   function renderHistory() {
     const all = historyFilter === "all";
     const items = history.filter(item => all || recordScope(item) === historyFilter).sort((a,b) => String(b.finishedAt).localeCompare(String(a.finishedAt)));
@@ -971,6 +1037,7 @@
         ["最快速度",items.reduce((best,item) => Math.max(best,item.cpm ?? item.wpm),0),historyFilter === "zh" ? "字/分" : "WPM"];
       html = '<div class="summary-grid">' + [["完成练习",items.length,"次"],["累计用时",duration(sumTime),""],thirdStat].map(([name,value,unit]) =>
         '<div class="summary-card"><span>' + name + '</span><b>' + value + ' <small>' + unit + '</small></b></div>').join("") + '</div>';
+      html += analysisHtml(items);
       let previousDay = "";
       for (const item of items) {
         const scope = recordScope(item);
@@ -1021,6 +1088,12 @@
     }
   };
   $("history-content").onclick = e => {
+    const drill = e.target.closest("[data-insight]");
+    if (drill) {
+      const {insight, scope, reason} = drill.dataset;
+      openLesson(insight, scope, "unit", 1, '[data-insight="' + CSS.escape(insight) + '"][data-scope="' + CSS.escape(scope) + '"][data-reason="' + reason + '"]');
+      return;
+    }
     if (e.target.id === "first-practice") {
       if (historyFilter === "all") navigate("dashboard");
       else navigate("topic", historyFilter, {from:viewLocation("#first-practice")});
@@ -1030,12 +1103,14 @@
     if (!button) return;
     const record = history[Number(button.dataset.record)];
     const source = '[data-record="' + button.dataset.record + '"]';
-    const remedial = isArticle(record.language) ? null : reviewId(record);
+    const remedial = isArticle(record.language) || record.lessonId.startsWith("focus~") ? null : reviewId(record);
     const actions = [{ label:"完成" },{ label:"重练本课", primary:!remedial, action:() => {
       openLesson(record.lessonId, record.language, "unit", record.round || 1, source);
     } }];
     if (remedial) actions.push({ label:"复练易错片段", primary:true, action:() => openLesson(remedial, record.language, "unit", 1, source) });
-    dialog("练习详情", reportHtml(record), actions);
+    const older = history.filter(r => r.finishedAt < record.finishedAt).sort((a,b) => b.finishedAt.localeCompare(a.finishedAt));
+    const comparison = TypeInsights.compare(record, older, recordScope);
+    dialog("练习详情", reportHtml(record) + (comparison ? '<section class="personal-comparison"><h3>同课对照</h3>' + comparisonHtml(comparison) + '</section>' : ""), actions);
   };
   $("language").onchange = () => {
     const next = $("language").value;

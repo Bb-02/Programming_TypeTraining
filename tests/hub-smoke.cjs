@@ -372,6 +372,39 @@ async function run() {
     await click("#workspace-back");
     await eventually(() => pageIs("library"));
     await checkVectorOrigin();
+    // Independent, repeatable measurements in this temporary profile.
+    await evaluate(`(() => {
+      const source = TypeCatalog.getLesson("cpp","stl-map").code;
+      const store = TypePracticeStore.create("programming");
+      for (let n=0; n<3; n++) {
+        const tracker = TypeInsights.tracker(source);
+        let now = 0;
+        for (let i=0; i<source.length; i++) {
+          now += source[i] === ";" ? 650 : 110;
+          tracker.observe(i,!source.startsWith("counts",i),now);
+        }
+        store.saveResult({language:"cpp",lessonId:"stl-map",round:1,materialVersion:1,
+          finishedAt:new Date(Date.now() - (3-n)*60000).toISOString(), wpm:35+n*4,accuracy:92+n*2,
+          errors:3,backspaces:5-n,elapsedMs:80000,characters:source.length,insights:tracker.finish()});
+      }
+    })()`);
+    await cdp("Page.reload");
+    await eventually(() => evaluate("document.querySelector('#home-keyboard')?.offsetWidth"));
+    await click("#home-history");
+    await chooseRecordFilter("cpp");
+    assert.match(await value(".personal-comparison"), /中位数/);
+    const pattern = '[data-insight="focus~stl-map~1~words~counts"][data-reason="miss"]';
+    await click(pattern);
+    assert.equal(await value("#page-title"), "巩固 · counts");
+    assert.match(await value("#code"),/counts/);
+    const fragment = await evaluate("TypeActivities.getLesson('cpp','focus~stl-map~1~words~counts').code");
+    await insert(fragment);
+    assert.equal(await evaluate("document.querySelector('#completion').open"), true);
+    await click("#finish-next");
+    await eventually(() => pageIs("history"));
+    assert.equal(await recordFilter(), "cpp");
+    assert.equal(await focusedAttr("data-insight"), "focus~stl-map~1~words~counts");
+    assert.ok((await rows()).some(row => row.includes("巩固 · counts")));
     assert.deepEqual(exceptions, [], "No uncaught browser exceptions");
     console.log("PASS lobby → topic chapters → explicit practice, narrow chapter navigation, independent drafts, native browser back/forward to the selected chapter and lesson, preserved search and history focus, pointer focus, bilingual IME and C++ STL");
   } finally {

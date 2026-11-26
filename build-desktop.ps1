@@ -68,7 +68,7 @@ foreach ($asset in @('index.html', 'style.css', 'keyboard.css', 'editor-view.css
     'articles.js', 'articles.css', 'activities.js', 'programming-courses.js', 'workspace-nav.js', 'workspace-nav.css',
     'chapter-catalog.js', 'topic-dashboard.js', 'topic-dashboard.css',
     'fonts/NotoSansSC.woff2', 'fonts/JetBrainsMono.woff2', 'fonts/OFL-NotoSansSC.txt', 'fonts/OFL-JetBrainsMono.txt',
-    'courses.js', 'development-courses.js', 'keywords.js', 'catalog.js', 'engine.js', 'editor-view.js', 'keyboard.js', 'app.js', 'mark.svg')) {
+    'courses.js', 'development-courses.js', 'keywords.js', 'catalog.js', 'insights.js', 'engine.js', 'editor-view.js', 'keyboard.js', 'app.js', 'mark.svg')) {
     $file = Join-Path $root $asset
     if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing frontend file: $file" }
     $flags += "/resource:$file,site.$asset"

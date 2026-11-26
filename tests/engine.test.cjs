@@ -5,16 +5,18 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const source = readFileSync(path.join(__dirname, '..', 'engine.js'), 'utf8');
+const insightsSource = readFileSync(path.join(__dirname, '..', 'insights.js'), 'utf8');
 
 function exercise(text) {
   let now = 0;
   const results = [];
   const feedback = [];
   const window = {};
-  vm.runInNewContext(source, {
+  vm.runInNewContext(insightsSource + '\n' + source, {
     window, performance: { now: () => now }, setInterval: () => 1, clearInterval() {}, queueMicrotask
   });
-  const engine = window.TypeEngine.create({ onComplete: result => results.push(result), onFeedback: cue => feedback.push(cue) });
+  const engine = window.TypeEngine.create({ createTracker:window.TypeInsights.tracker,
+    onComplete: result => results.push(result), onFeedback: cue => feedback.push(cue) });
   const field = Object.assign(new EventTarget(), {
     value: '', selectionStart: 0, selectionEnd: 0, setAttribute() {},
     setSelectionRange(from, to) { this.selectionStart = from; this.selectionEnd = to; }
@@ -53,6 +55,46 @@ test('plain passages and game prompts run independently and reserve Tab for focu
   const { engine, key } = exercise({ text: '    int x;', indentWithTab: true });
   assert.ok(key('Tab').defaultPrevented);
   assert.equal(engine.snapshot().index, 4);
+});
+
+test('first attempts survive a draft; retries, batch input, IME, correction and pauses do not create slow keys', async () => {
+  const prompt = 'abcdefghijklmnopq abra abra tail 中 end';
+  const run = exercise(prompt);
+  for (const ch of 'abcdefghijklmnopq ') { run.advance(120); run.type(ch); }
+  run.type('x');
+  run.type('x');
+  run.key('Backspace');
+  run.key('Backspace');
+  run.type('a');
+  const checkpoint = JSON.parse(JSON.stringify(run.engine.checkpoint()));
+  const rest = exercise(prompt);
+  assert.ok(rest.engine.restore(prompt,checkpoint));
+  rest.engine.resume();
+  for (const ch of 'bra abra ') { rest.advance(ch === 'b' ? 650 : 120); rest.type(ch); }
+  rest.type('tail ');
+  rest.event('compositionstart');
+  rest.field.value += '中';
+  rest.event('compositionend');
+  await Promise.resolve();
+  rest.type(' ');
+  rest.engine.pause();
+  rest.advance(9000);
+  rest.engine.resume();
+  rest.type('e');
+  rest.advance(4000);
+  rest.type('n');
+  rest.advance(100);
+  rest.type('d');
+  const result = rest.results[0];
+  assert.equal(result.errors,2);
+  assert.equal(result.insights.keys.a.misses,1);
+  assert.equal(result.insights.words.abra.seen,2);
+  assert.equal(result.insights.words.abra.misses,1);
+  assert.equal(result.insights.keys.b.slow,1, 'first key after reopening is untimed');
+  assert.equal(result.insights.words.tail,undefined);
+  assert.equal(result.insights.keys['中'],undefined);
+  assert.equal(result.insights.words.end.timed,0);
+  assert.equal(result.positions,undefined);
 });
 
 test('committed edit feedback fires once per input, ignores IME preedit and resolves corrections and completion', async () => {

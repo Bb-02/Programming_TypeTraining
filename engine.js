@@ -31,7 +31,7 @@
     return true;
   }
 
-  function create({ onChange = () => {}, onComplete = () => {}, onFeedback = () => {}, correctionMode = 'backspace' } = {}) {
+  function create({ onChange = () => {}, onComplete = () => {}, onFeedback = () => {}, correctionMode = 'backspace', createTracker } = {}) {
     if (correctionMode !== 'retry') correctionMode = 'backspace';
     let text = '';
     let indentWithTab = false;
@@ -52,6 +52,7 @@
     let field = null;
     let composing = false;
     let compositionVersion = 0;
+    let tracker;
 
     function elapsed() {
       return accumulated + (startedAt === null ? 0 : performance.now() - startedAt);
@@ -108,6 +109,7 @@
     function start(material) {
       stopClock();
       useMaterial(material);
+      tracker = createTracker?.(text);
       index = characters = attempts = correct = errors = backspaces = replacedErrors = accumulated = 0;
       wrong = pausedBy = '';
       misses = Object.create(null);
@@ -125,6 +127,7 @@
       }
       stopClock();
       useMaterial(material);
+      tracker = createTracker?.(text, saved.positions);
       ({ index, wrong, attempts, correct, errors, backspaces } = saved);
       replacedErrors = saved.replacedErrors ?? 0;
       characters = countCharacters(text.slice(0, index));
@@ -140,6 +143,7 @@
     }
 
     function pause(reason = 'manual') {
+      tracker?.interrupt();
       if (status === 'complete' || (status === 'ready' && reason === 'blur')) return;
       if (status === 'running') stopClock();
       if (status !== 'paused' || reason !== 'blur') pausedBy = reason;
@@ -178,6 +182,8 @@
           attempts, correct, errors, backspaces, replacedErrors, characters, misses: { ...misses },
           finishedAt: new Date().toISOString()
         };
+        result.correctionMode = correctionMode;
+        if (tracker) result.insights = tracker.finish();
         onChange(state);
         onFeedback('complete');
         onComplete(result, state);
@@ -187,14 +193,17 @@
       }
     }
 
-    function append(value, finishComposition = false) {
+    function append(value, finishComposition = false, direct = true) {
       if (!editable(finishComposition) || !value) return;
       if (status === 'ready') startClock();
       const priorErrors = errors;
       const priorReplaced = replacedErrors;
+      const measure = direct && !finishComposition && value.length === 1 && !wrong && status === 'running';
+      if (!measure) tracker?.interrupt();
       for (const character of value) {
         const target = index < text.length ? String.fromCodePoint(text.codePointAt(index)) : '';
         attempts++;
+        if (measure && target) tracker?.observe(index, character === target, performance.now());
         if (wrong && correctionMode === 'retry' && character === target) {
           replacedErrors += countCharacters(wrong);
           wrong = '';
@@ -213,6 +222,7 @@
     }
 
     function removeLast() {
+      tracker?.interrupt();
       const source = wrong || text.slice(0, index);
       if (!source) return;
       const last = source.charCodeAt(source.length - 1);
@@ -225,7 +235,7 @@
       backspaces++;
     }
 
-    function readInput(finishComposition = false) {
+    function readInput(finishComposition = false, direct = true) {
       if (!field || composing) return;
       if (!editable(finishComposition)) {
         syncField();
@@ -235,7 +245,7 @@
       const previous = buffer();
       if (value === previous) return;
       if (value.startsWith(previous)) {
-        append(value.slice(previous.length), finishComposition);
+        append(value.slice(previous.length), finishComposition, direct);
         return;
       }
       if (previous.startsWith(value)) {
@@ -260,7 +270,7 @@
         const inserted = text[index] === '\t' ? '\t' : indentation && indentation[0];
         if (inserted) {
           event.preventDefault();
-          if (!wrong || correctionMode === 'retry') append(inserted);
+          if (!wrong || correctionMode === 'retry') append(inserted, false, false);
         }
       } else if (event.key === 'Backspace' && !event.altKey && !event.ctrlKey && !event.metaKey) {
         event.preventDefault();
@@ -284,11 +294,12 @@
 
     function input(event) {
       if (blockedType(event.inputType)) syncField();
-      else if (!event.isComposing) readInput();
+      else if (!event.isComposing) readInput(false, !/Composition|Replacement/i.test(event.inputType || ''));
     }
 
     function compositionstart() {
       if (!editable()) return;
+      tracker?.interrupt();
       composing = true;
       compositionVersion++;
       if (status === 'ready') {
@@ -344,7 +355,10 @@
       syncField();
     }
 
-    return { start, restore, reset: () => start({ text, indentWithTab }), bind, pause, resume, snapshot, setCorrectionMode };
+    function checkpoint() {
+      return {...snapshot(), positions:tracker?.checkpoint()};
+    }
+    return { start, restore, reset: () => start({ text, indentWithTab }), bind, pause, resume, snapshot, checkpoint, setCorrectionMode };
   }
 
   window.TypeEngine = { create, validCheckpoint };
