@@ -293,6 +293,18 @@ p {
   margin: 0;
 }
 
+#reaction-settings label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 4px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+#reaction-settings select { width: 108px; }
+.display-sheet { max-height: calc(100dvh - 75px); overflow-y: auto; }
+
 .display-sheet fieldset + fieldset {
   margin-top: 14px;
 }

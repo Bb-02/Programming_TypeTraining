@@ -69,6 +69,16 @@ $query = @'
             document.querySelector('#crumb').textContent === window.TypeCatalog.getLesson('keyboard', 'home-left').title &&
             document.querySelector('#workspace-back').offsetWidth > 0;
     }
+    if (!window.packagedVoiceProbe && window.TypeReactions) {
+        window.packagedVoiceProbe = Promise.all(TypeReactions.clips.map(clip => new Promise(resolve => {
+            const media = new Audio();
+            media.onloadedmetadata = () => resolve(media.duration > 0 && Number.isFinite(media.duration));
+            media.onerror = () => resolve(false);
+            media.src = 'audio/candidates/' + clip.file + '.wav';
+            media.preload = 'metadata';
+            media.load();
+        }))).then(results => { window.loadedVoices = results.filter(Boolean).length; });
+    }
     return JSON.stringify({
         url: location.href,
         languages: document.querySelectorAll('#language option').length,
@@ -86,6 +96,7 @@ $query = @'
         courseNavigation: Boolean(window.drawerVerified),
         handOverlay: Boolean(document.querySelector('.tk-keyboard > .tk-overlay')),
         soundLevels: window.TypeSound && document.querySelectorAll('#sound-level option').length,
+        voices: window.loadedVoices,
         practiceStages: window.TypeCatalog.getLesson('cpp', 'home-anchors').stages?.length,
         statementPhases: window.TypeCatalog.getLesson('java', 'dev-validate').steps.length,
         statementLines: window.TypeCatalog.getLesson('cpp', 'stl-sort').code.split('\n').length,
@@ -112,7 +123,7 @@ $timer.Add_Tick({
                     $state.javaKeywords -ge 51 -and $state.keyboard -gt 0 -and $state.editorThemes -eq 4 -and
                     $state.inputView -and $state.correctionModes -eq 2 -and $state.loadedFaces -eq 2 -and
                     $state.chapterSelection -and $state.guidedStart -and $state.courseNavigation -and $state.handOverlay -and $state.soundLevels -eq 3 -and $state.practiceStages -eq 4 -and
-                    $state.statementPhases -eq 3 -and $state.statementLines -eq 6) {
+                    $state.statementPhases -eq 3 -and $state.statementLines -eq 6 -and $state.voices -eq 8) {
                     $script:status = $state
                     $timer.Stop()
                     $form.Close()

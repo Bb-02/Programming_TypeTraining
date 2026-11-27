@@ -30,6 +30,7 @@
     <script defer src="engine.js"></script>
     <script defer src="practice-store.js"></script>
     <script defer src="sound.js"></script>
+    <script defer src="reactions.js"></script>
     <script defer src="editor-view.js"></script>
     <script defer src="completion.js"></script>
     <script defer src="articles.js"></script>
@@ -82,7 +83,7 @@
           </div>
           <b class="vr"></b>
           <details class="display-options" id="display-options">
-            <summary aria-label="练习显示设置"><i data-icon="sliders"></i><span>显示</span></summary>
+            <summary aria-label="练习设置"><i data-icon="sliders"></i><span>设置</span></summary>
             <div class="display-sheet">
               <fieldset>
                 <legend>练习字号</legend>
@@ -97,6 +98,12 @@
                   <label><input type="radio" name="motion" value="system" checked><span>跟随系统</span></label>
                   <label><input type="radio" name="motion" value="reduced"><span>减少动效</span></label>
                 </div>
+              </fieldset>
+              <fieldset id="reaction-settings">
+                <legend>角色反应</legend>
+                <label>音量<select id="reaction-level"><option value="off">关闭</option><option value="soft">轻声</option><option value="normal">标准</option></select></label>
+                <label>出现频率<select id="reaction-frequency"><option value="rare">很少</option><option value="occasional">偶尔</option></select></label>
+                <label>声音范围<select id="reaction-lines"><option value="short">仅短反应</option><option value="all">含稀有台词</option></select></label>
               </fieldset>
             </div>
           </details>
@@ -194,7 +201,7 @@
                   <div class="panel-title"><i data-icon="keyboard"></i><h2 id="mapping-title">键位引导</h2></div>
                   <div class="mapping-tools">
                     <button id="toggle-article-keys" type="button" aria-expanded="false" aria-controls="keyboard" hidden>显示键盘</button>
-                    <label class="sound-control"><span>音效</span><select id="sound-level" aria-label="练习音效"><option value="off">关闭</option><option value="soft">轻声</option><option value="normal">标准</option></select></label>
+                    <label class="sound-control"><span>击键音</span><select id="sound-level" aria-label="击键与结算音效"><option value="off">关闭</option><option value="soft">轻声</option><option value="normal">标准</option></select></label>
                     <button id="toggle-hands" class="hand-switch" type="button" aria-pressed="true" aria-label="键盘手影">手影<span aria-hidden="true"></span></button>
                   </div>
                 </div>

@@ -636,6 +636,8 @@ function exerciseBrowser() {
         'Editor appearance survives a full browser restart');
       expect(get('#correction-mode').value === 'retry', 'The preferred correction mode survives reopening');
       expect(get('#sound-level').value === 'soft', 'The selected sound level survives a full browser restart');
+      expect(get('#reaction-level').value === 'soft' && get('#reaction-frequency').value === 'rare' &&
+        get('#reaction-lines').value === 'short', 'The independent voice settings survive reopening');
       expect(get('#after-lesson').value === 'repeat' && get('#toggle-hands').getAttribute('aria-pressed') === 'false' &&
         get('.tk-overlay').getBoundingClientRect().width === 0, 'Hands visibility and completion policy survive reopening');
       click('#toggle-hands');
@@ -710,6 +712,10 @@ function exerciseBrowser() {
       'The nearby source follows the editor by one character');
     const standardSize = parseFloat(getComputedStyle(get('#code')).fontSize);
     openDisplay();
+    expect(get('#reaction-level').value === 'off', 'Voice reactions start muted');
+    setValue('#reaction-frequency', 'rare', 'change');
+    setValue('#reaction-lines', 'short', 'change');
+    setValue('#reaction-level', 'soft', 'change');
     expect(get('#editor-scroll').dataset.inputState === 'paused', 'Leaving the input pauses the exercise');
     chooseDisplay('codeSize', 'large');
     expect(parseFloat(getComputedStyle(get('#code')).fontSize) > standardSize, 'Large code visibly increases glyph size');
@@ -936,6 +942,7 @@ try {
     fs.copyFileSync(path.join(source, asset), path.join(temporary, asset));
   }
   fs.cpSync(path.join(source, 'fonts'), path.join(temporary, 'fonts'), { recursive: true });
+  fs.cpSync(path.join(source, 'audio'), path.join(temporary, 'audio'), { recursive: true });
   fs.writeFileSync(pagePath, sourceHtml.replace('</head>', '<script defer src="smoke-probe.js"></script></head>'));
   fs.writeFileSync(path.join(temporary, 'smoke-probe.js'), '(' + exerciseBrowser.toString() + ')();');
   checkPage(browser, temporary, pagePath, 'practice');

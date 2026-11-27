@@ -158,6 +158,21 @@
   const langLabel = scope => activities.labels[scope] || scope;
   const recordFilters = [{id:"all", label:"全部记录"}, ...activities.scopes.map(id => ({id,label:langLabel(id)}))];
   const sound = TypeSound.create(read("soundLevel", "off"));
+  const reactions = TypeReactions.create();
+  function applyReactionSettings(value) {
+    const prefs = reactions.configure(value);
+    $("reaction-level").value = prefs.level;
+    $("reaction-frequency").value = prefs.frequency;
+    $("reaction-lines").value = prefs.lines ? "all" : "short";
+  }
+  applyReactionSettings(read("reactions", {}));
+  $("reaction-settings").addEventListener("change", e => {
+    e.stopPropagation();
+    const prefs = {level:$("reaction-level").value, frequency:$("reaction-frequency").value,
+      lines:$("reaction-lines").value === "all"};
+    applyReactionSettings(prefs);
+    write("reactions", prefs);
+  });
   const engine = TypeEngine.create({
     createTracker:(text, saved) => language === "zh" || !TypeInsights.ordinary({lessonId}) ? null :
       TypeInsights.tracker(text, saved, language !== "keyboard"),
@@ -415,6 +430,7 @@
     const previous = state;
     state = s;
     if (!lesson) return;
+    if (page === "practice") reactions.observe(previous,s);
     if (previous && s.index > previous.index) {
       const committed = s.text.slice(previous.index, s.index).trimEnd().at(-1);
       if (committed && pendingEnglish !== (committed.charCodeAt(0) > 127)) {
@@ -500,6 +516,7 @@
     const saved = !restart && stores.forScope(lang).readDraft(lang, draftId(id, variant));
     const next = activities.lessonForDraft(lang, id, variant, saved);
     if (!next) return;
+    reactions.stop();
     round = variant;
     lessonId = id;
     language = lang;
@@ -710,6 +727,7 @@
       if (next === "practice" && previous !== "practice") practiceOrigin = oldLocation;
     }
     if (next !== "practice" && previous === "practice") {
+      reactions.stop();
       if (state.status === "running") engine.pause("blur");
       saveDraft();
     }
@@ -1230,6 +1248,7 @@
     editorView.locate();
   });
   window.addEventListener("storage", e => {
+    if (e.key === "typecraft.reactions" || e.key === null) applyReactionSettings(read("reactions", {}));
     if (e.key === "typecraft.soundLevel" || e.key === null) {
       sound.setLevel(read("soundLevel", "off"));
       soundControl.value = sound.level;

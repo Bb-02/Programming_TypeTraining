@@ -58,9 +58,11 @@
 
 中英文提示跟随原文。到汉字时提示切到中文，确认最后一个汉字后提示切回英文半角。换行、缩进、尚未提交的拼音和全角误输都会保留相应提示。正确输入接下来的第一个可见半角字符，提示才会收起。输入法的实际切换键由系统和所用输入法决定。
 
-键盘上方可以关掉手影，也可以选择「音效 → 轻声」或「标准」。音效默认关闭，偏好保存在本机。正确输入、误键和纠错分别使用不同的轻击声，练完整轮会听到短双音。中文候选词确认后才触发反馈。声音在本机合成，离线可用。
+键盘上方可以关掉手影，也可以选择「击键音 → 轻声」或「标准」。正确输入、误键和纠错分别使用不同的轻击声，练完整轮会听到短双音。中文候选词确认后才触发反馈。
 
-代码框顶栏可以选择 VS Code Dark+、IntelliJ IDEA Darcula、Monokai 或 GitHub Light 风格的配色。工作台右上角的「显示」可以放大代码字号，或选择「减少动效」让光标即时定位。默认动效跟随系统。这些偏好会在本机保存。
+在右上角「设置 → 角色反应」可以单独调节人声的音量、频率，以及是否包含三句稀有英文台词。击键音和人声默认都关闭，偏好保存在本机。连续遇到几处不同的错误时，偶尔会听到一声轻啧或低叹。一直按退格不会增加触发机会。冷却从人声结束时算起，随已播放次数延长；两句完整台词之间至少相隔十五分钟。所有声音均可离线播放。
+
+代码框顶栏可以选择 VS Code Dark+、IntelliJ IDEA Darcula、Monokai 或 GitHub Light 风格的配色。工作台右上角的「设置」可以放大代码字号，或选择「减少动效」让光标即时定位。默认动效跟随系统。这些偏好会在本机保存。
 
 中文文章以字/分统计，按保留下来的汉字和标点计算，段落换行不计字数。英文文章、键盘基础和编程使用 WPM，每 5 个保留下来的正确输入字符折算为 1 个标准词。准确率按全部输入统计，退格次数和原位替换的误输字符数分别记录。训练记录可在各练习类型中查看，编程记录按语言区分。
 
@@ -88,7 +90,7 @@
 
 ```powershell
 .\build-desktop.ps1
-node --test tests/engine.test.cjs tests/catalog.test.cjs tests/practice-material.test.cjs tests/sound.test.cjs tests/insights.test.cjs
+node --test tests/engine.test.cjs tests/catalog.test.cjs tests/practice-material.test.cjs tests/sound.test.cjs tests/insights.test.cjs tests/reactions.test.cjs
 node tests/app-smoke.cjs
 node tests/hub-smoke.cjs
 powershell.exe -NoProfile -STA -File .\desktop\verify-desktop.ps1
