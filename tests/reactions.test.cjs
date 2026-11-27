@@ -79,7 +79,7 @@ test('Cooldown starts when playback ends, grows with use, and the last clip cann
   assert.equal(r.players.length, 3);
 });
 
-test('Full lines share one rare opportunity, a fifteen-minute interval, and a user opt-out', () => {
+test('Bonus reactions share one rare opportunity, a fifteen-minute interval, and a user opt-out', () => {
   const r = room();
   r.reactions.configure({level:'soft'});
   r.burst(); r.finish();

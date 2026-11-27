@@ -4,8 +4,8 @@
   const clips = [
     {file:"01-sigh", weight:1}, {file:"02-tsk", weight:5},
     {file:"03-nasal-exhale", weight:2}, {file:"04-no", weight:4},
-    {file:"05-ouch", weight:4}, {file:"06-seen-this-before", line:true, weight:1},
-    {file:"07-slippery", line:true, weight:1}, {file:"08-couple-of-minutes", line:true, weight:1}
+    {file:"05-ouch", weight:4}, {file:"06-no-alt", line:true, weight:1},
+    {file:"07-yes", line:true, weight:1}, {file:"08-gameover", line:true, weight:1}
   ];
   const gains = {off:0, soft:.48, normal:.85};
   const minute = 60000;
