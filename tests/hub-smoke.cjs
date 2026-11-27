@@ -340,6 +340,20 @@ async function run() {
     await click('[data-topic-lesson="stl-map-clear"]');
     assert.match(await value("#code"), /counts\.clear\(\)/);
     assert.doesNotMatch(await value("#code"), /#include/);
+    const visibleSentence = () => value("#code .code-line:not([hidden]) .source");
+    assert.equal(await visibleSentence(), "counts.clear();");
+    await insert("counts.clear();");
+    await key("Enter", "Enter", 13);
+    assert.equal(await visibleSentence(), "counts.clear();");
+    assert.match(await value("#position"), /2 \/ 6/);
+    await key("Backspace", "Backspace", 8);
+    assert.match(await value("#position"), /1 \/ 6/);
+    await key("Enter", "Enter", 13);
+    await insert("counts.clear();");
+    await key("Enter", "Enter", 13);
+    assert.equal(await visibleSentence(), "++counts[id];");
+    assert.equal(await evaluate("document.querySelectorAll('#code .code-line:not([hidden])').length"), 1);
+    assert.equal(await evaluate("document.querySelector('#completion').open"), false);
     assert.equal(await evaluate("document.querySelector('#step-body').hidden"), true);
     await click("#code-note");
     assert.equal(await evaluate("document.querySelector('#step-body').hidden"), false);
@@ -354,7 +368,7 @@ async function run() {
     await click("#search");
     await insert("vector");
     await click('#course-list [data-lesson="stl-vector"]');
-    assert.match(await value("#code"), /std::vector/);
+    assert.equal(await visibleSentence(), "scores.push_back(8);");
     await insert(await evaluate("TypeCatalog.getLesson('cpp','stl-vector').code.slice(0,3)"));
     assert.equal(await value("#progress"), "3");
     await evaluate("history.back()");
@@ -367,7 +381,7 @@ async function run() {
     await checkVectorOrigin();
     await evaluate("history.forward()");
     await eventually(() => pageIs("practice"));
-    assert.match(await value("#code"), /std::vector/);
+    assert.equal(await visibleSentence(), "scores.push_back(8);");
     assert.equal(await value("#progress"), "3");
     await click("#workspace-back");
     await eventually(() => pageIs("library"));
@@ -383,7 +397,7 @@ async function run() {
           now += source[i] === ";" ? 650 : 110;
           tracker.observe(i,!source.startsWith("counts",i),now);
         }
-        store.saveResult({language:"cpp",lessonId:"stl-map",round:1,materialVersion:1,
+        store.saveResult({language:"cpp",lessonId:"stl-map",round:1,materialVersion:3,
           finishedAt:new Date(Date.now() - (3-n)*60000).toISOString(), wpm:35+n*4,accuracy:92+n*2,
           errors:3,backspaces:5-n,elapsedMs:80000,characters:source.length,insights:tracker.finish()});
       }
@@ -393,17 +407,17 @@ async function run() {
     await click("#home-history");
     await chooseRecordFilter("cpp");
     assert.match(await value(".personal-comparison"), /中位数/);
-    const pattern = '[data-insight="focus~stl-map~1~words~counts"][data-reason="miss"]';
+    const pattern = '[data-insight="focus~stl-map~1~words~counts~v3"][data-reason="miss"]';
     await click(pattern);
     assert.equal(await value("#page-title"), "巩固 · counts");
     assert.match(await value("#code"),/counts/);
-    const fragment = await evaluate("TypeActivities.getLesson('cpp','focus~stl-map~1~words~counts').code");
+    const fragment = await evaluate("TypeActivities.getLesson('cpp','focus~stl-map~1~words~counts~v3').code");
     await insert(fragment);
     assert.equal(await evaluate("document.querySelector('#completion').open"), true);
     await click("#finish-next");
     await eventually(() => pageIs("history"));
     assert.equal(await recordFilter(), "cpp");
-    assert.equal(await focusedAttr("data-insight"), "focus~stl-map~1~words~counts");
+    assert.equal(await focusedAttr("data-insight"), "focus~stl-map~1~words~counts~v3");
     assert.ok((await rows()).some(row => row.includes("巩固 · counts")));
     assert.deepEqual(exceptions, [], "No uncaught browser exceptions");
     console.log("PASS lobby → topic chapters → explicit practice, narrow chapter navigation, independent drafts, native browser back/forward to the selected chapter and lesson, preserved search and history focus, pointer focus, bilingual IME and C++ STL");

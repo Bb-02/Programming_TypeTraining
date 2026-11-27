@@ -1,12 +1,13 @@
 /* Keep the source and its keyboard on one axis. The guide sizes to its text. */
-#io-example { margin-top: 13px; border-top: 1px solid var(--faint); padding-top: 9px; }
-#io-example summary { width: fit-content; color: var(--muted); font-size: 13px; cursor: pointer; }
+.statement-drill .code-line[hidden] { display: none !important; }
+:is(#io-example, #statement-reference) { margin-top: 13px; border-top: 1px solid var(--faint); padding-top: 9px; }
+:is(#io-example, #statement-reference) summary { width: fit-content; color: var(--muted); font-size: 13px; cursor: pointer; }
 #code-note { display: inline-flex; align-items: center; gap: 6px; padding: 3px 2px; margin-top: 6px; color: var(--muted); font-size: 13px; }
 #code-note::before { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 1px 1px 0 0; transform: rotate(45deg); }
 #code-note[aria-expanded=true]::before { transform: rotate(135deg); }
 #example-program { margin-top: 8px; }
 #io-example small { display: block; margin-top: 8px; color: var(--muted); }
-#io-example pre { margin: 4px 0 0; padding: 6px 9px; background: var(--well); color: var(--ink); border-radius: 4px; font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+:is(#io-example, #statement-reference) pre { margin: 4px 0 0; padding: 6px 9px; background: var(--well); color: var(--ink); border-radius: 4px; font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 main:has(#practice:not([hidden])) { max-width: 1660px; }
 #practice {
   display: grid;
@@ -51,6 +52,10 @@ main:has(#practice:not([hidden])) { max-width: 1660px; }
   box-shadow: none;
 }
 body.wide #practice { grid-template-columns: minmax(0, 1fr); --editor-limit: min(45vh, 485px); }
+#practice[data-layout="single"] .statement-drill .code-line {
+  justify-content: flex-start;
+  padding-inline: clamp(20px, 4vw, 64px);
+}
 body.wide main:has(#practice:not([hidden])) { max-width: 1430px; }
 
 .practice-surface .tk-training { width: 100%; }

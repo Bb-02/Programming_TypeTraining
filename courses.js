@@ -408,7 +408,7 @@
           braces("统计比较", "每趟让 j 从 0 走到 end - 1。三趟一共进行 3 + 2 + 1 次比较。",
             "    for (int j = 0; j < end; j++) {\n        checks++;\n    }\n}", "    for j in range(end):\n        checks += 1")
         ),
-        lesson("bubble-sort", "完整冒泡排序", "把边界、比较和交换连接起来，将四个整数从小到大排序。",
+        lesson("bubble-sort", "冒泡排序语句连打", "交替练习排序中常用的语句。",
           numbers("写入输入", "目标是把这四个元素排成 1、2、4、5。", "5, 2, 4, 1"),
           block("安排排序轮次", "end 标出当前待排区间的最后一个位置。每趟完成后，下次少检查一个元素。",
             "for (int end = 3; end > 0; end--) {", "for (int end = 3; end > 0; end--) {", "for end in range(len(a) - 1, 0, -1):", "for (int end = a.length - 1; end > 0; end--) {"),

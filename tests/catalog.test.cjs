@@ -5,11 +5,31 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const context = vm.createContext({ window: {} });
-for (const file of ["courses.js", "development-courses.js", "programming-courses.js", "keywords.js", "catalog.js"]) {
+for (const file of ["courses.js", "development-courses.js", "programming-courses.js", "statement-drills.js", "keywords.js", "catalog.js"]) {
   const source = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
   vm.runInContext(source, context, { filename: file });
 }
 const catalog = context.window.TypeCatalog;
+
+test("all programming paths and keyword drills repeat short authored lines and finish with interleaved practice", () => {
+  for (const {id:lang} of catalog.languages) {
+    const lessons = [...catalog.unitsFor(lang).flatMap(unit => unit.lessons), ...catalog.keywords(lang)];
+    for (const {id} of lessons) {
+      const lesson = catalog.getLesson(lang, id);
+      const lines = lesson.code.split("\n");
+      const phrases = Array.from(lesson.phrases);
+      const label = lang + "/" + id;
+      assert.equal(lesson.materialVersion, 3, label);
+      assert.equal(lesson.steps.length, 3, label);
+      assert.equal(new Set(phrases).size, phrases.length, label);
+      assert.ok(phrases.length >= 2 && phrases.length <= 3, label);
+      assert.deepEqual(Array.from(lines), [...phrases.flatMap(line => [line, line]), ...phrases], label);
+      assert.ok(phrases.every(line => line && line === line.trim() && !/^[{};]+$/.test(line)), label);
+      assert.ok(!/#include|\bmain\(/.test(lesson.code) || id === "program-entry", label);
+      if (lesson.example) assert.ok(lesson.example.source.includes("\n"), label);
+    }
+  }
+});
 
 test("guided routes stay in the chosen activity and language, visit each lesson, and fill earlier gaps", () => {
   for (const track of ["keyboard", "cpp", "c", "java", "python"]) {
@@ -132,7 +152,7 @@ test("each foundation round has four distinct, reachable stages on already intro
 test("short keyword and code extensions retain their original spelling example and line numbering", () => {
   for (const {id: lang} of catalog.languages) {
     for (const {id} of catalog.keywords(lang)) {
-      const drill = catalog.getLesson(lang, id);
+      const drill = catalog.getLesson(lang, id, 1, 2);
       assert.equal(drill.firstCodeLine, 3, id);
       if (drill.legacyText) {
         assert.ok(drill.code.startsWith(drill.legacyText + "\n"), id);
@@ -140,10 +160,10 @@ test("short keyword and code extensions retain their original spelling example a
       }
     }
   }
-  const python = catalog.getLesson("python", "substring");
+  const python = catalog.getLesson("python", "substring", 1, 2);
   assert.equal(python.legacyText, 'word = "coding"\npart = word[1:4]');
   assert.ok(python.code.startsWith(python.legacyText + "\n"));
-  const java = catalog.getLesson("java", "kw-int");
+  const java = catalog.getLesson("java", "kw-int", 1, 2);
   assert.equal(java.legacyText, "i n t\nint int int\nint count = 0;");
   assert.ok(java.code.includes("int total = count + skipped;"));
 });
@@ -182,7 +202,7 @@ test("mastery requires two distinct passing rounds and uses unrounded accuracy a
 test("weak-key reviews keep source lines and reproduce the same lesson after reopening", () => {
   const record = { lessonId: "string-basics", misses: { ":": 3, "\n": 2, "拼": 1 } };
   const id = catalog.reviewId(record);
-  const original = catalog.getLesson("cpp", record.lessonId);
+  const original = catalog.getLesson("cpp", record.lessonId, 1, 2);
   const review = catalog.getLesson("cpp", id);
   for (const line of review.code.split("\n")) assert.ok(original.code.split("\n").includes(line));
   for (const char of Object.keys(record.misses)) assert.ok(review.code.includes(char));

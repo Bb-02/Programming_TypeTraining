@@ -183,7 +183,7 @@
         board.querySelectorAll("[data-code]").forEach(cap => cap.classList.toggle("lit", keys.has(cap.dataset.code)));
         find(".topic-material-sample").textContent = stage;
       } else if (!article) {
-        find(".topic-material-sample").textContent = lesson.code.split("\n").slice(0, 5).join("\n").trimEnd();
+        find(".topic-material-sample").textContent = (lesson.phrases || lesson.code.split("\n").slice(0, 5)).join("\n").trimEnd();
       }
       find(".topic-preview-label").textContent = (keyboard ? "键位预览" : "代码预览") + " · " + lesson.title;
       const index = current.lessons.findIndex(item => item.id === lesson.id);
@@ -206,14 +206,11 @@
         const copy = node("span", "topic-lesson-copy");
         copy.append(node("strong", "", item.title));
         if (view.mode === "programming") {
-          const lines = full.code.split("\n");
-          const step = full.steps[1] || full.steps[0];
-          const line = lines.slice(step.from - 1, step.to).find(text => /[\p{L}\d]/u.test(text));
-          const sample = node("code", "topic-line-preview", full.preview || (line || lines[0]).trim());
+          const sample = node("code", "topic-line-preview", full.preview);
           sample.dir = "ltr";
           copy.append(sample);
-          button.title = full.description;
-          ordinal.append(node("small", "topic-line-count", lines.length + " 行"));
+          button.title = full.phrases.join("\n");
+          ordinal.append(node("small", "topic-line-count", full.steps.at(-1).to + " 句"));
         } else copy.append(node("small", "", full.description));
         const next = view.lesson.id === item.id && !done;
         const action = drafted || next && view.draft ? "续练" : done ? "重练" : next ? "开始练习" : "单练";
@@ -321,7 +318,7 @@
       find("#dashboard-rounds").textContent = view.scope === "keyboard" ? "第 " + view.round + " / " + window.TypeCatalog.requiredRounds + " 轮 · " +
         (view.lesson.roundTitle || (view.round === 2 ? "巩固练习" : "定位练习")) + " · 目标准确率 " + window.TypeCatalog.minAccuracy + "%" :
         article ? view.lesson.paragraphCount + " 段 · " + (view.scope === "zh" ? view.lesson.characterCount + " 字符" : view.lesson.wordCount + " 个英文词") :
-        view.lesson.filename + " · " + view.lesson.code.split("\n").length + " 行代码";
+        view.lesson.phrases.length + " 种写法 · 每句练 3 遍";
       start.firstElementChild.textContent = article ? "查看篇目" : "查看第 " + (groups.indexOf(recommended) + 1) + " 章课程";
       const destination = find(preview ? ".topic-preview-actions" : ".topic-route-actions");
       if (start.parentElement !== destination) destination.prepend(start);

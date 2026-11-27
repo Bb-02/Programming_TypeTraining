@@ -13,6 +13,34 @@ function load(files, globals = {}) {
   return context;
 }
 
+test("statement drills restore the right edition of a draft, review or focus exercise", () => {
+  const {TypeActivities:activity, TypeCatalog:catalog, TypeInsights:insights} = load([
+    "engine.js", "courses.js", "development-courses.js", "programming-courses.js", "statement-drills.js",
+    "keywords.js", "catalog.js", "programming-material.js", "articles.js", "insights.js", "activities.js"
+  ]);
+  const lang = "cpp", id = "stl-sort";
+  const old = catalog.getLesson(lang, id, 1, 2);
+  const fresh = catalog.getLesson(lang, id);
+  for (const edition of [old, fresh]) {
+    const saved = {version:1, text:edition.code, index:4, wrong:"x", attempts:5, correct:4, errors:1,
+      backspaces:0, replacedErrors:0, elapsedMs:1300, status:"running", misses:{[edition.code[4]]:1}};
+    const resolved = activity.lessonForDraft(lang, id, 1, saved);
+    assert.equal(resolved.code, edition.code);
+    assert.equal(activity.compatibleDraft(resolved, saved).index, 4);
+  }
+  assert.equal(activity.lessonForDraft(lang, id, 1, null).code, fresh.code);
+  for (const [version, word] of [[1, "include"], [3, "ids"]]) {
+    const record = {lessonId:id, materialVersion:version, misses:{[word[0]]:1}};
+    const focus = activity.getLesson(lang, insights.focusId(record, "words", word));
+    assert.ok(focus.code.includes(word));
+    if (version === 3) assert.ok(focus.statementDrill && focus.code.split("\n").length >= 3);
+    const review = catalog.reviewId(record);
+    assert.equal(catalog.reviewId({...record,lessonId:review}), review);
+    assert.ok(catalog.getLesson(lang, review).code.split("\n").every(line =>
+      (version === 1 ? old : fresh).code.split("\n").includes(line)));
+  }
+});
+
 test("activity drafts and results stay isolated and programming retains the original storage keys", () => {
   const data = new Map();
   const storage = {
@@ -59,7 +87,7 @@ test("only an exact legacy checkpoint migrates, preserving the cursor, error buf
 });
 
 test("new reviews select short practice stages and old review ids still open their original lines", () => {
-  const { TypeCatalog: catalog } = load(["courses.js", "development-courses.js", "programming-courses.js", "keywords.js", "catalog.js"]);
+  const { TypeCatalog: catalog } = load(["courses.js", "development-courses.js", "programming-courses.js", "statement-drills.js", "keywords.js", "catalog.js"]);
   const source = catalog.getLesson("cpp", "home-left", 2);
   const result = { lessonId:"home-left", round:2, materialVersion:2, misses:{ f:3 } };
   const id = catalog.reviewId(result);

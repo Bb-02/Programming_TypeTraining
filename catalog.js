@@ -109,14 +109,16 @@
       .slice(0, 3)
       .map(([key]) => key.codePointAt(0).toString(16));
     const isSecondRound = record.round === 2 || record.lessonId.split("~")[3] === "2";
-    const currentText = record.materialVersion === 2 || record.lessonId.endsWith("~v2");
-    return missed.length ? ["review", originalId, missed.join("-")].join("~") + (isSecondRound ? "~2" : "") + (currentText ? "~v2" : "") : null;
+    const version = record.lessonId.match(/~v[23]$/)?.[0] ||
+      ([2, 3].includes(record.materialVersion) ? "~v" + record.materialVersion : "");
+    return missed.length ? ["review", originalId, missed.join("-")].join("~") + (isSecondRound ? "~2" : "") + version : null;
   }
 
   function reviewLesson(language, id) {
     const [, originalId, encoded, round] = id.split("~");
     if (!encoded || !/^[0-9a-f]{1,6}(-[0-9a-f]{1,6}){0,2}$/.test(encoded)) return null;
-    const original = round === "2" && foundationIds.has(originalId) ?
+    const original = id.endsWith("~v3") ? getLesson(language, originalId) :
+      round === "2" && foundationIds.has(originalId) ?
       core.practiceVariant(language, originalId, 2) : originalLesson(language, originalId);
     if (!original) return null;
     const codes = encoded.split("-").map(value => parseInt(value, 16));
@@ -144,6 +146,11 @@
     const codeStart = original.firstCodeLine ? selected.findIndex(line => line + 1 >= original.firstCodeLine) : -1;
     const keyNames = keys.map(key => labels[key] || key).join("、");
     const fragments = selected.map(line => lines[line]);
+    if (original.statementDrill) {
+      return {id, originalId, filename:original.filename, title:"易错片段 · " + original.title,
+        description:"重练包含 " + keyNames + " 的写法。",
+        ...window.TypeStatementDrills.practiceLines([...new Set(fragments)])};
+    }
     if (stages) {
       let start = 0;
       const notes = selected.map((section, i) => {
@@ -170,10 +177,13 @@
     };
   }
 
-  function getLesson(language, id, round = 1) {
+  function getLesson(language, id, round = 1, version = 3) {
     if (typeof id !== "string" || !tracks.has(language)) return null;
     if (round === 2 && foundationIds.has(id)) return core.practiceVariant(language, id, round);
-    return id.startsWith("review~") ? reviewLesson(language, id) : originalLesson(language, id);
+    if (id.startsWith("review~")) return reviewLesson(language, id);
+    const original = originalLesson(language, id);
+    if (!original || version < 3 || foundationIds.has(id)) return original;
+    return window.TypeStatementDrills.fromLesson(original, language);
   }
   window.TypeCatalog = { languages: core.languages, units, unitsFor, nextGuided, getLesson, reviewId, keywords: keywords.list,
     foundationIds, minAccuracy, requiredRounds, qualifies, learningProgress, stageIndex, stageText };

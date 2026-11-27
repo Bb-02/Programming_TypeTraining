@@ -8,6 +8,7 @@
 
     function fromLesson(lesson, language) {
       const material = { text: lesson.code };
+      if (lesson.statementDrill) material.statementDrill = true;
       if (lesson.stages) material.stages = lesson.stages;
       if (lesson.kind === "keys" && lesson.firstCodeLine == null) return material;
       const firstCodeLine = lesson.firstCodeLine || 1;

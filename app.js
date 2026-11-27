@@ -117,6 +117,7 @@
   function updateCodeNote() {
     const isCode = activities.programs.includes(language);
     $("code-note").hidden = !isCode;
+    $("code-note").textContent = lesson?.statementDrill ? "跟打提示" : "写法说明";
     $("code-note").setAttribute("aria-expanded", String(showCodeNote));
     $("step-body").hidden = isCode && !showCodeNote;
   }
@@ -393,7 +394,7 @@
     if (needsBackspace(s)) return target ? "按 Backspace 删除错字，再输入「" + (spokenKeys[target] || target) + "」" : "按 Backspace 删除多出的字符";
     if (s.wrong) return "重新输入「" + (spokenKeys[target] || target) + "」即可继续";
     if (s.status === "ready" && document.activeElement !== field) return "点击练习区，即可从光标处跟打";
-    if (target === "\n") return isArticle(language) ? "按 Enter，开始下一段" : "按 Enter 换行，继续下一行";
+    if (target === "\n") return lesson.statementDrill ? "按 Enter，接着敲下一句" : isArticle(language) ? "按 Enter，开始下一段" : "按 Enter 换行，继续下一行";
     if (target === "\t") return "按 Tab 输入制表符";
     if (target === " ") {
       const lineStart = s.text.lastIndexOf("\n", s.index - 1) + 1;
@@ -453,15 +454,16 @@
 
     const lines = s.text.slice(0, s.index).split("\n");
     const line = lines.length;
-    textIfChanged($("position"), article ? "第 " + line + " 段" : "行 " + line + "，列 " + ([...lines.at(-1)].length + 1));
+    textIfChanged($("position"), lesson.statementDrill ? "第 " + line + " / " + lesson.steps.at(-1).to + " 句" :
+      article ? "第 " + line + " 段" : "行 " + line + "，列 " + ([...lines.at(-1)].length + 1));
     const notes = lesson.stages || lesson.steps;
     const stepIndex = lesson.stages ? TypeCatalog.stageIndex(lesson, s.index) :
       Math.max(0, notes.findIndex(step => line >= step.from && line <= step.to));
     if (stepIndex !== displayedStep || s.status === "complete") {
       const step = notes[stepIndex];
-      $("step-label").textContent = (article ? "段落 " : lesson.stages ? "练习段 " : "步骤 ") + (stepIndex + 1) + " / " + notes.length;
+      $("step-label").textContent = (article ? "段落 " : lesson.statementDrill || lesson.stages ? "练习段 " : "步骤 ") + (stepIndex + 1) + " / " + notes.length;
       $("lesson-title").textContent = step.title;
-      $("lesson-no").textContent = lesson.stages || article ? "" : "第 " + step.from + (step.to === step.from ? "" : "–" + step.to) + " 行";
+      $("lesson-no").textContent = lesson.stages || lesson.statementDrill || article ? "" : "第 " + step.from + (step.to === step.from ? "" : "–" + step.to) + " 行";
       if (article) $("step-body").textContent = step.body;
       else showTeachingNote(step.body);
       Array.from($("guide-steps").children).forEach((segment, i) => {
@@ -494,9 +496,10 @@
   }
   function loadLesson(id, lang, restart = false, requestedRoute = null, requestedRound = null) {
     const variant = roundFor(id, lang, requestedRoute, requestedRound);
-    const next = getLesson(lang, id, variant);
-    if (!next) return;
     saveDraft();
+    const saved = !restart && stores.forScope(lang).readDraft(lang, draftId(id, variant));
+    const next = activities.lessonForDraft(lang, id, variant, saved);
+    if (!next) return;
     round = variant;
     lessonId = id;
     language = lang;
@@ -505,18 +508,22 @@
     const article = isArticle(lang);
     field.setAttribute("aria-label", article ? langLabel(lang) + "跟打输入框" : material.highlightLine ? "代码打字练习输入框" : "指法跟打输入框");
     $("practice-editor").setAttribute("aria-label", article ? "文章阅读区" : "练习输入区");
-    $("practice").dataset.layout = article ? "article" : material.text.includes("\n") ? "multiline" : "single";
+    $("practice").dataset.layout = article ? "article" : material.statementDrill || !material.text.includes("\n") ? "single" : "multiline";
     $("practice").dataset.locale = lang;
     $("toggle-article-keys").hidden = !article;
     showArticleKeys(article ? read("articleKeys." + lang, lang === "en") : true);
     $("speed-unit").textContent = lang === "zh" ? "字/分" : "WPM";
-    $("guide-title").textContent = article ? "阅读指引" : "课程指引";
+    $("guide-title").textContent = next.previousEdition ? "旧版续练" : article ? "阅读指引" : "课程指引";
+    if (next.previousEdition) notice("已恢复旧版进度。点击编辑器的「重新练习」可切到新版短句。");
     updateCodeNote();
     $("io-example").hidden = !next.example;
     $("io-example").open = false;
     $("example-program").open = false;
     $("example-program").hidden = !next.example?.source;
     $("example-program").querySelector("pre").textContent = next.example?.source || "";
+    $("statement-reference").hidden = !next.reference;
+    $("statement-reference").open = false;
+    $("statement-reference").querySelector("pre").textContent = next.reference || "";
     if (next.example) {
       $("example-in").textContent = next.example.input || "无需输入";
       $("example-out").textContent = next.example.output || "无输出";
@@ -531,7 +538,7 @@
     $("progress-total").textContent = "/ " + (article ? next.characterCount : [...material.text].length);
     editorView.load(material);
     if (restart) clearDraft(id, lang, round);
-    const draft = activities.compatibleDraft(next, stores.forScope(lang).readDraft(lang, draftId(id, round)));
+    const draft = activities.compatibleDraft(next, saved || null);
     route = resolveRoute(requestedRoute || draft?.route, id);
     carryEnglish = draft?.carryEnglish === true || pendingEnglish;
     if (draft) engine.restore(material, draft);
@@ -590,17 +597,17 @@
   }
   function resumeFor(lang, matches) {
     if (lang === language && state?.attempts && state.status !== "complete") {
-      const active = {id:lessonId, index:state.index, round, route, title:lesson.title};
+      const active = {id:lessonId, index:state.index, round, route, title:lesson.title, lesson};
       if (matches(active)) return active;
     }
     let latest = null;
     for (const {id: suffix, value: saved} of stores.forScope(lang).drafts(lang)) {
       const variant = suffix.endsWith("@2") ? 2 : 1;
       const id = variant === 2 ? suffix.slice(0, -2) : suffix;
-      const course = getLesson(lang, id, variant);
+      const course = activities.lessonForDraft(lang, id, variant, saved);
       if (recordScope({language:lang,lessonId:id}) !== lang || !course || !activities.compatibleDraft(course, saved)) continue;
       const stamp = Number.isFinite(saved.savedAt) ? saved.savedAt : 0;
-      const draft = {id,index:saved.index,stamp,round:variant,route:resolveRoute(saved.route, id),title:course.title};
+      const draft = {id,index:saved.index,stamp,round:variant,route:resolveRoute(saved.route, id),title:course.title,lesson:course};
       if ((!latest || stamp > latest.stamp) && matches(draft)) latest = draft;
     }
     return latest;
@@ -778,7 +785,7 @@
     const word = collection === "keywords";
     const draft = resumeFor(browseLanguage, item => (item.id.split("~")[1] || item.id).startsWith("kw-") === word);
     if (!draft) return "";
-    const saved = getLesson(browseLanguage, draft.id, draft.round);
+    const saved = draft.lesson;
     const source = saved.text || saved.code;
     const lineNumber = source.slice(0, draft.index).split("\n").length;
     const stage = TypeCatalog.stageIndex(saved, draft.index);
@@ -830,7 +837,7 @@
         const status = done ? "已完成" : partial ? "达标 1 / 2 轮" : current ? "当前课程" : "";
         return '<button class="unit-card" data-lesson="' + item.id + '"' + (current ? ' aria-current="true"' : '') + '><span class="ordinal">' +
           String(number).padStart(2,"0") + '</span><span class="course-copy"><strong>' + escape(item.title) + '</strong><small>' +
-          escape(full.description) + '</small></span>' + (status ? '<span class="course-status">' + (done ? icon("check") : "") + status +
+          escape(full.statementDrill ? full.preview : full.description) + '</small></span>' + (status ? '<span class="course-status">' + (done ? icon("check") : "") + status +
           '</span>' : '<span class="course-arrow">' + icon("forward") + '</span>') + '</button>';
       });
       if (!cards.length) continue;
@@ -957,7 +964,8 @@
   }
   function complete(result) {
     clearDraft(lessonId, language, round);
-    const materialVersion = lesson.legacyText || lessonId.endsWith("~v2") ? 2 : 1;
+    const materialVersion = lesson.materialVersion || (lessonId.endsWith("~v3") ? 3 :
+      lesson.legacyText || lessonId.endsWith("~v2") ? 2 : 1);
     if (language === "zh") result = { ...result, cpm:Math.round(lesson.characterCount * 60000 / Math.max(1000, result.elapsedMs)) };
     const lastResult = stores.forScope(language).saveResult({ ...result, language, lessonId, round, route, materialVersion });
     history.push(lastResult);

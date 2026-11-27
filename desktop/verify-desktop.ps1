@@ -87,6 +87,8 @@ $query = @'
         handOverlay: Boolean(document.querySelector('.tk-keyboard > .tk-overlay')),
         soundLevels: window.TypeSound && document.querySelectorAll('#sound-level option').length,
         practiceStages: window.TypeCatalog.getLesson('cpp', 'home-anchors').stages?.length,
+        statementPhases: window.TypeCatalog.getLesson('java', 'dev-validate').steps.length,
+        statementLines: window.TypeCatalog.getLesson('cpp', 'stl-sort').code.split('\n').length,
         loadedFaces: Array.from(document.fonts).filter(face => face.status === 'loaded' &&
             (face.family.includes('Typecraft Sans') || face.family.includes('Typecraft Mono'))).length,
         ready: Boolean(window.TypeEngine && document.querySelector('#code').textContent.length)
@@ -109,7 +111,8 @@ $timer.Add_Tick({
                     $state.activities -eq 4 -and $state.articles -eq 2 -and $state.stl -eq 14 -and
                     $state.javaKeywords -ge 51 -and $state.keyboard -gt 0 -and $state.editorThemes -eq 4 -and
                     $state.inputView -and $state.correctionModes -eq 2 -and $state.loadedFaces -eq 2 -and
-                    $state.chapterSelection -and $state.guidedStart -and $state.courseNavigation -and $state.handOverlay -and $state.soundLevels -eq 3 -and $state.practiceStages -eq 4) {
+                    $state.chapterSelection -and $state.guidedStart -and $state.courseNavigation -and $state.handOverlay -and $state.soundLevels -eq 3 -and $state.practiceStages -eq 4 -and
+                    $state.statementPhases -eq 3 -and $state.statementLines -eq 6) {
                     $script:status = $state
                     $timer.Stop()
                     $form.Close()

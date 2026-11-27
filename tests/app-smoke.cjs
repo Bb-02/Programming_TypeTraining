@@ -824,7 +824,7 @@ function exerciseBrowser() {
     expect(course, 'Filtered course can be selected');
     course.click();
     expect(get('#page-title').textContent.includes('第一次切换输入法'), 'Selected course is loaded');
-    const lesson = window.TypeCourses.getLesson('python', 'comment-switch');
+    const lesson = window.TypeCatalog.getLesson('python', 'comment-switch');
     const chinese = lesson.code.match(/[\u3400-\u9fff]+/);
     expect(chinese && chinese.index > 0, 'Mixed-language exercise contains a Chinese phrase');
     type('!');

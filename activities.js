@@ -19,10 +19,24 @@
   function unitsFor(scope) {
     return isArticle(scope) ? [{id:"articles", title:labels[scope], description:"按自然段练习阅读和输入。", lessons:articles.list(scope)}] : catalog.unitsFor(scope);
   }
-  function getLesson(scope, id, round = 1) {
+  function getLesson(scope, id, round = 1, version = 3) {
     if (typeof id !== "string") return null;
-    if (id.startsWith("focus~")) return window.TypeInsights.makeDrill(scope, id, getLesson);
-    return isArticle(scope) ? articles.getLesson(scope, id) : catalog.getLesson(scope, id, round);
+    if (id.startsWith("focus~")) {
+      const drill = window.TypeInsights.makeDrill(scope, id, getLesson);
+      if (!drill || !id.endsWith("~v3")) return drill;
+      const lines = [...new Set(drill.code.split("\n"))];
+      return {id, originalId:drill.originalId, title:drill.title, description:drill.description,
+        filename:drill.filename, ...window.TypeStatementDrills.practiceLines(lines)};
+    }
+    return isArticle(scope) ? articles.getLesson(scope, id) : catalog.getLesson(scope, id, round, version);
+  }
+  function lessonForDraft(scope, id, round, saved) {
+    const current = getLesson(scope, id, round);
+    if (current?.statementDrill && saved && saved.text !== current.code) {
+      const previous = getLesson(scope, id, round, 2);
+      if (compatibleDraft(previous, saved)) return {...previous, previousEdition:true};
+    }
+    return current;
   }
   function progress(records, scope) {
     if (!isArticle(scope)) return catalog.learningProgress(records, scope);
@@ -65,5 +79,5 @@
     return updated ? changed : null;
   }
   window.TypeActivities = { labels, scopes, programs, isArticle, modeFor, scopeFor, recordScope, unitsFor, getLesson,
-    progress, materialFor, compatibleDraft, createStores, importKeyboardDrafts };
+    progress, materialFor, compatibleDraft, lessonForDraft, createStores, importKeyboardDrafts };
 })();

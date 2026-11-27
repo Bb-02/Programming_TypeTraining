@@ -9,8 +9,8 @@
   const example = (input, output) => ({ input, output });
   const frames = [
     {
-      id: "program-entry", title: "写出第一个完整程序",
-      description: "从空文件写到输出 Ready，认清入口、程序主体和结束的位置。",
+      id: "program-entry", title: "程序入口与第一句输出",
+      description: "把入口的固定拼写练熟，再输入一条输出语句。",
       example: example("", "Ready\n"),
       variants: {
         cpp: [
@@ -277,7 +277,7 @@
       }}
   ];
   const chapters = [
-    { id:"program-frames", title:"常用程序骨架", description:"从入口和输入输出开始，写出可直接运行的程序，再练多组数据的解题模板。", lessons:frames },
+    { id:"program-frames", title:"入口、读写与函数", description:"每课挑两种常用写法，先复打原句，再把它们连起来敲。", lessons:frames },
     { id:"stl", title:"C++ 标准模板库（STL）", description:"用标准容器组织数据，再练查找、排序和去重。", lessons:stl },
     { id:"toolbox", title:"处理一组数据", description:"给名单编号，读入姓名和分数，再复制一份成绩单。", lessons:toolbox }
   ];

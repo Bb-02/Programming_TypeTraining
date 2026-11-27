@@ -123,16 +123,18 @@
   }
 
   function focusId(record, kind, target) {
-    return ["focus", record.lessonId, record.round || 1, kind, encodeURIComponent(target).replace(/~/g,"%7E")].join("~");
+    const id = ["focus", record.lessonId, record.round || 1, kind, encodeURIComponent(target).replace(/~/g,"%7E")].join("~");
+    return id + (record.materialVersion === 3 ? "~v3" : "");
   }
   function makeDrill(scope, id, lookup) {
     const parts = id.split("~");
-    if (parts.length !== 5 || !/^[\w-]+$/.test(parts[1]) || !/^[12]$/.test(parts[2])) return null;
+    if (!(parts.length === 5 || parts.length === 6 && parts[5] === "v3") ||
+        !/^[\w-]+$/.test(parts[1]) || !/^[12]$/.test(parts[2])) return null;
     const [,base,round,kind,encoded] = parts;
     let target;
     try { target = decodeURIComponent(encoded); } catch { return null; }
     if (kind === "keys" ? !directKey.test(target) : kind !== "words" || !/^[A-Za-z_][A-Za-z_0-9']{1,47}$/.test(target)) return null;
-    const original = lookup(scope,base,Number(round));
+    const original = lookup(scope,base,Number(round),parts[5] === "v3" ? 3 : 2);
     if (!original) return null;
     const source = original.code ?? original.text;
     if (!source.includes(target)) return null;

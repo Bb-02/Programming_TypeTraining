@@ -39,6 +39,7 @@
       caret.hidden = annotation.hidden = true;
       caret.classList.remove("can-glide");
       const isArticle = material.kind === "article";
+      code.classList.toggle("statement-drill", Boolean(material.statementDrill));
       scroll.classList.toggle("article-reader", isArticle);
       if (isArticle) {
         reflowObserver.observe(code);
@@ -57,6 +58,7 @@
         ? new Set(material.stages.map(stage => stage.start)) : null;
       lines.forEach((line, lineIndex) => {
         const row = isArticle ? element("p", "code-line article-paragraph") : element("div", "code-line");
+        if (material.statementDrill) row.hidden = lineIndex > 0;
         if (!isArticle) {
           const number = element("span", "ln");
           number.textContent = lineIndex + 1;
@@ -117,6 +119,10 @@
           activeStage = stage;
         }
         if (activeRow !== row) {
+          if (row && code.classList.contains("statement-drill")) {
+            (activeRow || code.firstElementChild).hidden = true;
+            row.hidden = false;
+          }
           activeRow?.classList.remove("active-line");
           row?.classList.add("active-line");
           activeRow = row;
