@@ -302,13 +302,14 @@
     const root = document.documentElement;
     root.dataset.codeSize = prefs?.codeSize === "large" ? "large" : "standard";
     root.dataset.motion = prefs?.motion === "reduced" ? "reduced" : "system";
-    for (const input of appearance.querySelectorAll("input")) {
+    for (const input of appearance.querySelectorAll('input[type="radio"]')) {
       input.checked = root.dataset[input.name] === input.value;
     }
     if (state && page === "practice") editorView.locate(true);
   }
   applyDisplayOptions(read("display", {}));
-  appearance.addEventListener("change", () => {
+  appearance.addEventListener("change", e => {
+    if (!e.target.matches('input[type="radio"]')) return;
     const codeSize = appearance.querySelector('input[name="codeSize"]:checked').value;
     const motion = appearance.querySelector('input[name="motion"]:checked').value;
     applyDisplayOptions({ codeSize, motion });

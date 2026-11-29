@@ -30,6 +30,17 @@ if (!$ProbeDirectory) {
 Add-Type -AssemblyName System.Windows.Forms
 [Windows.Forms.Application]::EnableVisualStyles()
 $package = [Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $Executable).Path)
+$channel = $package.GetType('Typecraft.UpdateChannel')
+$latest = $channel.GetMethod('Latest', [Reflection.BindingFlags]'Static,NonPublic')
+$sample = '[{"ref":"refs/tags/v1.10.2"},{"ref":"refs/tags/v1.9.9"},{"ref":"refs/tags/v2.0.0-beta.1"}]'
+if ($latest.Invoke($null, @($sample)) -ne '1.10.2') { throw 'Stable version comparison failed.' }
+$download = $channel.GetMethod('DownloadAddress', [Reflection.BindingFlags]'Static,NonPublic')
+$installed = $package.GetName().Version.ToString(3)
+$future = ([string]($package.GetName().Version.Major + 1)) + '.0.0'
+if ($download.Invoke($null, @($installed)) -or $download.Invoke($null, @('../main')) -or
+    $download.Invoke($null, @($future)) -ne "https://github.com/Bb-02/Programming_TypeTraining/raw/refs/tags/v$future/Typecraft.exe") {
+    throw 'Versioned desktop download validation failed.'
+}
 $session = $ProbeDirectory
 $method = $package.GetType('Typecraft.Program').GetMethod('PrepareAssets', [Reflection.BindingFlags]'Static,NonPublic')
 $assets = $method.Invoke($null, @([string]$session))
@@ -97,6 +108,8 @@ $query = @'
         handOverlay: Boolean(document.querySelector('.tk-keyboard > .tk-overlay')),
         soundLevels: window.TypeSound && document.querySelectorAll('#sound-level option').length,
         voices: window.loadedVoices,
+        installed: document.querySelector('#installed-version').textContent,
+        updateOptIn: !document.querySelector('#app-updates').hidden && !document.querySelector('#auto-update').checked,
         practiceStages: window.TypeCatalog.getLesson('cpp', 'home-anchors').stages?.length,
         statementPhases: window.TypeCatalog.getLesson('java', 'dev-validate').steps.length,
         statementLines: window.TypeCatalog.getLesson('cpp', 'stl-sort').code.split('\n').length,
@@ -123,7 +136,8 @@ $timer.Add_Tick({
                     $state.javaKeywords -ge 51 -and $state.keyboard -gt 0 -and $state.editorThemes -eq 4 -and
                     $state.inputView -and $state.correctionModes -eq 2 -and $state.loadedFaces -eq 2 -and
                     $state.chapterSelection -and $state.guidedStart -and $state.courseNavigation -and $state.handOverlay -and $state.soundLevels -eq 3 -and $state.practiceStages -eq 4 -and
-                    $state.statementPhases -eq 3 -and $state.statementLines -eq 6 -and $state.voices -eq 8) {
+                    $state.statementPhases -eq 3 -and $state.statementLines -eq 6 -and $state.voices -eq 8 -and
+                    $state.installed -eq "v$installed" -and $state.updateOptIn) {
                     $script:status = $state
                     $timer.Stop()
                     $form.Close()

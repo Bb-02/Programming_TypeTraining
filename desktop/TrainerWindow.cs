@@ -18,6 +18,7 @@ namespace Typecraft
         private readonly string profile;
         private readonly WebView2 browser;
         private bool showingError;
+        private bool checkingUpdate;
         public event Action<string> StartupFailed;
 
         public TrainerWindow(string assets, string profile)
@@ -56,6 +57,7 @@ namespace Typecraft
                 var core = browser.CoreWebView2;
                 core.SetVirtualHostNameToFolderMapping(Host, site, CoreWebView2HostResourceAccessKind.Deny);
                 core.Settings.IsStatusBarEnabled = false;
+                core.WebMessageReceived += OnUpdateMessage;
                 core.NewWindowRequested += (s, e) => { e.Handled = true; };
                 core.NavigationStarting += (s, e) => {
                     Uri address;
@@ -69,6 +71,39 @@ namespace Typecraft
                 core.Navigate("https://" + Host + "/index.html");
             }
             catch (Exception error) { Failed(error.Message); }
+        }
+
+        private async void OnUpdateMessage(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+        {
+            Uri source;
+            if (!Uri.TryCreate(e.Source, UriKind.Absolute, out source) ||
+                source.GetLeftPart(UriPartial.Path) != "https://" + Host + "/index.html") return;
+            string command;
+            try { command = e.TryGetWebMessageAsString(); }
+            catch (ArgumentException) { return; }
+            if (command == "update:init") Reply("ready", UpdateChannel.Installed);
+            else if (command == "update:check" && !checkingUpdate)
+            {
+                checkingUpdate = true;
+                try { Reply("checked", await UpdateChannel.CheckAsync()); }
+                catch (InvalidOperationException error) { Reply("error", error.Message); }
+                catch (Exception) { Reply("error", "暂时无法检查更新，请检查网络后重试。"); }
+                finally { checkingUpdate = false; }
+            }
+            else if (command != null && command.StartsWith("update:download:", StringComparison.Ordinal))
+            {
+                string url = UpdateChannel.DownloadAddress(command.Substring("update:download:".Length));
+                if (url == null) return;
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+                catch (Exception) { Reply("error", "无法打开默认浏览器，请检查浏览器设置。"); }
+            }
+        }
+
+        private void Reply(string state, string value)
+        {
+            if (IsDisposed || Disposing || browser.IsDisposed) return;
+            var json = new System.Web.Script.Serialization.JavaScriptSerializer();
+            browser.CoreWebView2.PostWebMessageAsJson(json.Serialize(new { channel = "updates", state, value }));
         }
 
         private void Failed(string message)

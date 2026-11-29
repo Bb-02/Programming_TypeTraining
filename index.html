@@ -39,6 +39,7 @@
     <script defer src="topic-dashboard.js"></script>
     <script defer src="workspace-nav.js"></script>
     <script defer src="app.js"></script>
+    <script defer src="update-settings.js"></script>
   </head>
   <body>
     <button type="button" id="scrim" class="scrim" aria-label="关闭课程目录" hidden></button>
@@ -104,6 +105,15 @@
                 <label>音量<select id="reaction-level"><option value="off">关闭</option><option value="soft">轻声</option><option value="normal">标准</option></select></label>
                 <label>出现频率<select id="reaction-frequency"><option value="rare">很少</option><option value="occasional">偶尔</option></select></label>
                 <label>声音范围<select id="reaction-lines"><option value="short">仅基础反应</option><option value="all">含彩蛋短声</option></select></label>
+              </fieldset>
+              <fieldset id="app-updates" hidden>
+                <legend>应用更新 <small id="installed-version"></small></legend>
+                <label class="auto-update"><input type="checkbox" id="auto-update"> 启动时自动检查</label>
+                <div class="update-actions">
+                  <button type="button" id="check-update">检查更新</button>
+                  <button type="button" id="download-update" hidden>下载新版</button>
+                </div>
+                <p id="update-status" role="status"></p>
               </fieldset>
             </div>
           </details>

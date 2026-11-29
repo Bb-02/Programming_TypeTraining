@@ -9,7 +9,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Typecraft")]
 [assembly: AssemblyProduct("Typecraft")]
 [assembly: AssemblyDescription("Offline typing practice")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
+[assembly: AssemblyVersion("1.1.0.0")]
 
 namespace Typecraft
 {

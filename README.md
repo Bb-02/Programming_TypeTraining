@@ -11,6 +11,8 @@
 
 两个入口分别在本机保存成绩和未完成的练习。桌面版将 WebView2 配置与学习数据保存在 `%LOCALAPPDATA%\Typecraft\Profile`。章节页按进度推荐下一门课，也提供上次自选课程的续练入口。续练从保存的字符和轮次开始，离开窗口的时间不计入成绩。
 
+**Windows 更新**　在大厅右上角打开「设置 → 应用更新」即可查看本机版本，点「检查更新」查询 GitHub。自动检查默认关闭，开启后会在启动时检查，两次自动检查至少相隔 24 小时。发现新版时，设置入口会亮起小圆点。点「下载新版」由默认浏览器下载，退出旧版后换用新的 `Typecraft.exe`，同一 Windows 用户的课程进度和训练记录会自动沿用。只有版本检查和下载需要联网。
+
 ## 在大厅、课程和记录之间切换
 
 - **按顺序学**　主题页列出章节、课程范围和进度。点推荐章查看课表，再选标出的具体课程。基础指法的每一课有定位与巩固两轮，完成后仍可回到首章复习。[键盘基础章节页](docs/chapters.png)
@@ -90,13 +92,15 @@
 
 ```powershell
 .\build-desktop.ps1
-node --test tests/engine.test.cjs tests/catalog.test.cjs tests/practice-material.test.cjs tests/sound.test.cjs tests/insights.test.cjs tests/reactions.test.cjs
+node --test tests/*.test.cjs
 node tests/app-smoke.cjs
 node tests/hub-smoke.cjs
 powershell.exe -NoProfile -STA -File .\desktop\verify-desktop.ps1
 ```
 
 浏览器验收使用独立临时配置，以本地文件方式启动 Chrome 或 Edge，检查四种入口、练习、纠错、选课、复练和重开后的记录。桌面验收启动真实的 WinForms 与 WebView2 窗口，检查打包后的内容能否加载。
+
+**发布桌面更新**　在 `desktop/Program.cs` 和 `desktop/app.manifest` 中同步递增版本，重新构建、验收并提交 `Typecraft.exe`。给这个提交打三段式标签（如 `v1.2.0`），用 `git push --atomic origin main v1.2.0` 同时推送分支和标签。公开仓库的用户可以免登录查询版本。程序从正式标签中按版本号取最大值，从对应标签下载程序；普通提交和预发布标签不会触发提示。
 
 带运行样例的 43 份代码均已用自带输入执行并核对标准输出，包括四种语言的 20 份骨架、14 份 C++ STL 材料及另外三种语言的 9 份工具练习。完整样例可在练习时展开查阅。[参考程序](programming-courses.js) · [逐句跟打材料](statement-drills.js)
 
