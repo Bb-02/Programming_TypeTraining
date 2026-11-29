@@ -42,6 +42,43 @@ if ($download.Invoke($null, @($installed)) -or $download.Invoke($null, @('../mai
     throw 'Versioned desktop download validation failed.'
 }
 $session = $ProbeDirectory
+[IO.Directory]::CreateDirectory($session) | Out-Null
+# Use a harmless next-version executable and an isolated update directory.
+# It records only its restart arguments, without opening the user's real profile.
+$sampleExe = Join-Path $session 'NextBuild.exe'
+$fixture = @"
+using System.IO;
+using System.Reflection;
+[assembly: AssemblyVersion("$future.0")]
+class NextBuild {
+    static void Main(string[] args) {
+        File.WriteAllText(Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory, "started.txt"), string.Join(" ", args));
+    }
+}
+"@
+Add-Type -TypeDefinition $fixture -OutputAssembly $sampleExe -OutputType WindowsApplication
+$releaseData = @{version=$future; size=(Get-Item $sampleExe).Length; notes='test'; sha256=(Get-FileHash $sampleExe).Hash}
+$release = $channel.GetMethod('ReadRelease', [Reflection.BindingFlags]'Static,NonPublic').Invoke($null, @(
+    [string](ConvertTo-Json $releaseData), [string]$future))
+$installer = $package.GetType('Typecraft.UpdateInstall').GetConstructor([Reflection.BindingFlags]'Instance,NonPublic', $null,
+    [type[]]@([string]), $null).Invoke(@([string]$session))
+$flags = [Reflection.BindingFlags]'Instance,NonPublic'
+$store = $installer.GetType().GetMethod('StorePackage', $flags)
+$bytes = [IO.File]::ReadAllBytes($sampleExe)
+$bytes[0] = $bytes[0] -bxor 1
+$rejected = $false
+try { $store.Invoke($installer, @($release, $bytes)) } catch { $rejected = $true }
+if (!$rejected -or (Test-Path (Join-Path $session 'Updates/active.json'))) { throw 'Damaged download accepted.' }
+$store.Invoke($installer, @($release, [IO.File]::ReadAllBytes($sampleExe)))
+if (Test-Path (Join-Path $session 'Updates/active.json')) { throw 'Staging activated the update too early.' }
+$token = [guid]::NewGuid().ToString('N')
+$installer.GetType().GetMethod('Activate', $flags).Invoke($installer, @($release, $token))
+$marker = Join-Path $session ("Updates/" + $future + "/" + $release.sha256.ToLowerInvariant() + "/started.txt")
+for ($i = 0; $i -lt 50 -and !(Test-Path $marker); $i++) { Start-Sleep -Milliseconds 100 }
+if ([IO.File]::ReadAllText($marker) -ne "--resume-update $token") { throw 'New process lost the recovery token.' }
+if (!$installer.GetType().GetMethod('LaunchActive', $flags).Invoke($installer, @($null))) { throw 'Original launcher missed the update.' }
+for ($i = 0; $i -lt 50 -and (Get-Item $marker).Length -ne 0; $i++) { Start-Sleep -Milliseconds 100 }
+if ((Get-Item $marker).Length -ne 0) { throw 'Regular startup replayed an update session.' }
 $method = $package.GetType('Typecraft.Program').GetMethod('PrepareAssets', [Reflection.BindingFlags]'Static,NonPublic')
 $assets = $method.Invoke($null, @([string]$session))
 $profile = Join-Path $session 'Profile'

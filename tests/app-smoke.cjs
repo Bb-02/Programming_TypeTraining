@@ -617,6 +617,31 @@ function exerciseBrowser() {
     expect(!get('#dashboard').hidden, 'Opening the app presents the training dashboard');
     if (phase === 'legacy-seed' || phase === 'legacy-reload') return checkLegacyData(phase === 'legacy-seed');
     if (phase === 'learning-flow') return checkLearningFlow();
+    if (phase === 'update-seed') {
+      click('#home-keyboard');
+      openRecommendedLesson();
+      const session = window.TypeUpdateSession;
+      const lesson = window.TypeCatalog.getLesson('keyboard', 'home-anchors');
+      session.hold(true);
+      setValue('#after-lesson', 'next', 'change');
+      type(lesson.code.slice(0, -1));
+      expect(session.inRound(), 'The updater waits until the final key');
+      window.addEventListener('typecraft-round-saved', () => session.checkpoint('update-smoke'), {once:true});
+      type(lesson.code.at(-1));
+      expect(get('#finish-countdown').hidden && localStorage.getItem('typecraft.updateResume.update-smoke'),
+        'The score and recovery location exist before restarting instead of taking auto-next');
+      return 'checkpoint after a saved round';
+    }
+    if (phase === 'update-reload') {
+      window.TypeUpdateSession.resume('update-smoke');
+      expect(get('#completion').open && get('#finish-note').textContent.includes('第一轮已达标'),
+        'The new process restores the actual completed round');
+      click('#finish-next');
+      expect(get('#page-sub').textContent.includes('第 2 / 2 轮') &&
+        Object.keys(localStorage).filter(k => k.startsWith('typecraft.activity.keyboard.record.')).length === 1,
+        'Continuation opens round two without replay or duplicate credit');
+      return 'after update, the saved score opens and the second round follows';
+    }
     if (phase === 'round-reload') {
       const lesson = window.TypeCatalog.getLesson('keyboard', 'home-left', 2);
       const saved = JSON.parse(localStorage.getItem('typecraft.activity.keyboard.draft.keyboard.home-left@2'));
@@ -911,7 +936,7 @@ function exerciseBrowser() {
 function checkPage(browser, temporary, pagePath, phase) {
   const url = pathToFileURL(pagePath);
   url.searchParams.set('phase', phase);
-  const profiles = { practice:'practice', reload:'practice', 'round-reload':'learning-flow', 'legacy-reload':'legacy-seed' };
+  const profiles = { practice:'practice', reload:'practice', 'round-reload':'learning-flow', 'legacy-reload':'legacy-seed', 'update-reload':'update-seed' };
   const result = spawnSync(browser, [
     '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
     '--disable-component-update', '--disable-sync', '--host-resolver-rules=MAP * ~NOTFOUND',
@@ -952,6 +977,8 @@ try {
   checkPage(browser, temporary, pagePath, 'round-reload');
   checkPage(browser, temporary, pagePath, 'legacy-seed');
   checkPage(browser, temporary, pagePath, 'legacy-reload');
+  checkPage(browser, temporary, pagePath, 'update-seed');
+  checkPage(browser, temporary, pagePath, 'update-reload');
 } finally {
   const ownedDirectory = fs.realpathSync(temporary);
   assert.equal(path.dirname(ownedDirectory), temporaryRoot);

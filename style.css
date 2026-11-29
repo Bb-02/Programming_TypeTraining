@@ -309,6 +309,9 @@ p {
 .update-actions { margin-top: 9px; display: flex; gap: 6px; }
 .update-actions button { border: 1px solid var(--border); border-radius: 5px; padding: 4px 9px; }
 #download-update { color: var(--accent); }
+#update-notes { margin-top: 10px; padding: 9px; border-radius: 6px; background: var(--bg); font-size: 12px; }
+#update-notes strong { color: var(--ink); }
+#update-changes { white-space: pre-line; overflow-wrap: anywhere; margin: 5px 0 0; line-height: 1.65; color: var(--muted); }
 #update-status { margin: 7px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .display-options.has-update summary::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .display-sheet { max-height: calc(100dvh - 75px); overflow-y: auto; }

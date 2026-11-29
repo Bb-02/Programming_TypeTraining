@@ -14,6 +14,7 @@
     let session = null;
     let policy = "ask";
     let timer = null;
+    let updatePending = false;
     let lastCommit = -Infinity;
     const held = new Set();
     const suppressRepeat = new Set();
@@ -53,7 +54,7 @@
     }
     function startCountdown() {
       stopCountdown();
-      if (!session || policy === "ask" || (policy === "next" && !session.hasNext) ||
+      if (updatePending || !session || policy === "ask" || (policy === "next" && !session.hasNext) ||
           document.hidden || !document.hasFocus()) return;
       const end = performance.now() + 3000;
       const update = () => {
@@ -122,7 +123,11 @@
       stopCountdown();
       if (panel.open) panel.close();
     }
-    return { show, setPolicy, guardHeldKeys, dismiss };
+    function holdForUpdate(value) {
+      updatePending = value;
+      if (session) startCountdown();
+    }
+    return { show, setPolicy, guardHeldKeys, dismiss, holdForUpdate };
   }
 
   window.TypeCompletion = { create };

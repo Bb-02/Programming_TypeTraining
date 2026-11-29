@@ -130,6 +130,7 @@
   let chapterId = null;
   let collection = "path";
   let practiceOrigin = null;
+  let completedRecord = null;
   const sessionKey = String(Math.random());
   const history = [];
   function validRecord(record) {
@@ -496,8 +497,8 @@
   function saveDraft() {
     clearTimeout(draftTimer);
     draftTimer = null;
-    if (!lesson || !state?.attempts || state.status === "complete") return;
-    stores.forScope(language).saveDraft(language, draftId(lessonId, round), { ...engine.checkpoint(), savedAt:Date.now(), route, round, carryEnglish });
+    if (!lesson || !state?.attempts || state.status === "complete") return true;
+    return stores.forScope(language).saveDraft(language, draftId(lessonId, round), { ...engine.checkpoint(), savedAt:Date.now(), route, round, carryEnglish });
   }
   function clearDraft(id, lang, variant) {
     stores.forScope(lang).removeDraft(lang, draftId(id, variant));
@@ -518,6 +519,7 @@
     const next = activities.lessonForDraft(lang, id, variant, saved);
     if (!next) return;
     reactions.stop();
+    completedRecord = null;
     round = variant;
     lessonId = id;
     language = lang;
@@ -799,6 +801,7 @@
     }
     const changedTopic = page === "topic" && (oldLocation.chapterId !== chapterId || oldLocation.scope !== scope);
     if (!options.restoring) storeLocation(viewLocation(), previous !== next || changedTopic);
+    if (previous === "practice" && next !== "practice") window.dispatchEvent(new Event("typecraft-left-practice"));
   }
   function resumeLessonRow() {
     const word = collection === "keywords";
@@ -902,7 +905,7 @@
     lang = recordScope({language:lang, lessonId:id});
     const variant = lesson && !requestedRoute && !requestedRound && id === lessonId && lang === language ?
       round : roundFor(id, lang, requestedRoute, requestedRound);
-    if (lesson && id === lessonId && lang === language && variant === round && state.status !== "complete") {
+    if (lesson && id === lessonId && lang === language && variant === round && state.status !== "complete" && !completedRecord) {
       if (requestedRoute) {
         route = resolveRoute(requestedRoute, id);
         write("selection", { language, lessonId, route, round });
@@ -992,6 +995,8 @@
     write("returnEnglish", pendingEnglish);
     updateSidebar();
     showCompletion(lastResult);
+    completedRecord = lastResult;
+    window.dispatchEvent(new Event("typecraft-round-saved"));
   }
   const historyDay = new Intl.DateTimeFormat("zh-CN", { year:"numeric", month:"long", day:"numeric" });
   const historyTime = new Intl.DateTimeFormat("zh-CN", { hour:"2-digit", minute:"2-digit", hour12:false });
@@ -1273,4 +1278,35 @@
   });
   drawIcons();
   navigate("dashboard");
+  window.TypeUpdateSession = {
+    hold:completion.holdForUpdate,
+    inRound:() => page === "practice" && !completedRecord,
+    continueTyping() {
+      if (page !== "practice" || completedRecord) return;
+      appearance.open = false;
+      focusEditor();
+      notice("新版正在后台下载，练完本轮后自动更新。");
+    },
+    notify:notice,
+    checkpoint(token) {
+      if (!saveDraft()) throw new Error("练习进度尚未保存。");
+      if (page === "practice" && !completedRecord) throw new Error("练完本轮后即可更新。");
+      if (completedRecord && !localStorage.getItem(completedRecord.id)) throw new Error("本轮成绩尚未保存。");
+      localStorage.setItem("typecraft.updateResume." + token, JSON.stringify({
+        view:viewLocation(), record:page === "practice" ? completedRecord?.id : null
+      }));
+    },
+    resume(token) {
+      const key = "typecraft.updateResume." + token;
+      const saved = JSON.parse(localStorage.getItem(key));
+      if (!saved?.view || !Object.hasOwn(pageNames, saved.view.page)) return;
+      restoreView(saved.view);
+      if (saved.record && page === "practice") {
+        const record = history.find(item => item.id === saved.record);
+        if (record) { completedRecord = record; showCompletion(record); }
+      }
+      localStorage.removeItem(key);
+      notice("更新完成，已恢复上次的位置。");
+    }
+  };
 })();

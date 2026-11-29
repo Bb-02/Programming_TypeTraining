@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
@@ -62,6 +63,32 @@ namespace Typecraft
             Version version;
             if (!StableVersion(text, out version) || version <= new Version(Installed)) return null;
             return "https://github.com/" + Repository + "/raw/refs/tags/v" + text + "/Typecraft.exe";
+        }
+
+        internal sealed class Release
+        {
+            public string version { get; set; }
+            public string notes { get; set; }
+            public string sha256 { get; set; }
+            public int size { get; set; }
+        }
+
+        internal static Release ReadRelease(string text, string version)
+        {
+            var release = new JavaScriptSerializer().Deserialize<Release>(text);
+            if (release == null || DownloadAddress(release.version) == null || release.version != version ||
+                !Regex.IsMatch(release.sha256 ?? "", @"\A[0-9a-fA-F]{64}\z") ||
+                release.size <= 0 || release.size > 64 * 1024 * 1024 ||
+                String.IsNullOrWhiteSpace(release.notes) || release.notes.Length > 8000)
+                throw new FormatException("更新信息不完整。");
+            return release;
+        }
+
+        internal static async Task<Release> GetReleaseAsync(string version)
+        {
+            if (DownloadAddress(version) == null) throw new FormatException();
+            string address = "https://raw.githubusercontent.com/" + Repository + "/refs/tags/v" + version + "/desktop/release.json";
+            return ReadRelease(await Client.GetStringAsync(address), version);
         }
     }
 }

@@ -80,6 +80,7 @@ foreach ($asset in (Get-ChildItem -LiteralPath (Join-Path $root 'audio/candidate
 }
 $flags += Join-Path $desktop 'TrainerWindow.cs'
 $flags += Join-Path $desktop 'UpdateChannel.cs'
+$flags += Join-Path $desktop 'UpdateInstall.cs'
 
 try {
     & $compiler @flags
@@ -89,6 +90,13 @@ try {
     } else {
         [IO.File]::Move($temporary, $result)
     }
+    $release = [ordered]@{
+        version = [Reflection.AssemblyName]::GetAssemblyName($result).Version.ToString(3)
+        notes = (Get-Content -LiteralPath (Join-Path $desktop 'release-notes.txt') -Encoding UTF8 -Raw).Trim()
+        sha256 = (Get-FileHash -LiteralPath $result -Algorithm SHA256).Hash
+        size = (Get-Item -LiteralPath $result).Length
+    }
+    [IO.File]::WriteAllText((Join-Path $desktop 'release.json'), (ConvertTo-Json $release), (New-Object Text.UTF8Encoding($false)))
     Get-Item -LiteralPath $result | Select-Object FullName, Length
 } finally {
     if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary }

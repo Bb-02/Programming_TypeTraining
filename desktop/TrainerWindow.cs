@@ -19,12 +19,16 @@ namespace Typecraft
         private readonly WebView2 browser;
         private bool showingError;
         private bool checkingUpdate;
+        private readonly UpdateInstall updates;
+        private UpdateChannel.Release offered, staged;
+        private bool downloading;
         public event Action<string> StartupFailed;
 
         public TrainerWindow(string assets, string profile)
         {
             this.site = Path.Combine(assets, "site");
             this.profile = profile;
+            updates = new UpdateInstall(Path.GetDirectoryName(profile));
             CoreWebView2Environment.SetLoaderDllFolderPath(assets);
 
             Text = Program.Title;
@@ -81,25 +85,51 @@ namespace Typecraft
             string command;
             try { command = e.TryGetWebMessageAsString(); }
             catch (ArgumentException) { return; }
-            if (command == "update:init") Reply("ready", UpdateChannel.Installed);
+            if (command == "update:init")
+            {
+                Reply("ready", UpdateChannel.Installed);
+                if (Program.ResumeToken != null) { Reply("resume", Program.ResumeToken); Program.ResumeToken = null; }
+            }
             else if (command == "update:check" && !checkingUpdate)
             {
                 checkingUpdate = true;
-                try { Reply("checked", await UpdateChannel.CheckAsync()); }
+                try {
+                    string latest = await UpdateChannel.CheckAsync();
+                    offered = UpdateChannel.DownloadAddress(latest) == null ? null : await UpdateChannel.GetReleaseAsync(latest);
+                    Reply("checked", latest);
+                    if (offered != null) Reply("release", offered);
+                }
                 catch (InvalidOperationException error) { Reply("error", error.Message); }
                 catch (Exception) { Reply("error", "暂时无法检查更新，请检查网络后重试。"); }
                 finally { checkingUpdate = false; }
             }
-            else if (command != null && command.StartsWith("update:download:", StringComparison.Ordinal))
+            else if (command != null && command.StartsWith("update:download:", StringComparison.Ordinal) && !downloading)
             {
-                string url = UpdateChannel.DownloadAddress(command.Substring("update:download:".Length));
-                if (url == null) return;
-                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
-                catch (Exception) { Reply("error", "无法打开默认浏览器，请检查浏览器设置。"); }
+                string version = command.Substring("update:download:".Length);
+                if (UpdateChannel.DownloadAddress(version) == null) return;
+                downloading = true;
+                try {
+                    var release = offered != null && offered.version == version ? offered : await UpdateChannel.GetReleaseAsync(version);
+                    await updates.StageAsync(release);
+                    staged = release;
+                    Reply("staged", version);
+                }
+                catch (InvalidOperationException error) { Reply("error", error.Message); }
+                catch (System.IO.InvalidDataException) { Reply("error", "安装包校验失败，请重新下载。"); }
+                catch (Exception) { Reply("error", "下载未完成，请检查网络与磁盘空间后重试。"); }
+                finally { downloading = false; }
+            }
+            else if (command != null && command.StartsWith("update:restart:", StringComparison.Ordinal) && staged != null)
+            {
+                try {
+                    updates.Activate(staged, command.Substring("update:restart:".Length));
+                    Close();
+                }
+                catch (Exception) { Reply("error", "未能启动新版。你的练习已保存，可稍后重试。"); }
             }
         }
 
-        private void Reply(string state, string value)
+        private void Reply(string state, object value)
         {
             if (IsDisposed || Disposing || browser.IsDisposed) return;
             var json = new System.Web.Script.Serialization.JavaScriptSerializer();

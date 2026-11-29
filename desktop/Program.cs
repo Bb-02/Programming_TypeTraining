@@ -10,7 +10,7 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("Typecraft")]
 [assembly: AssemblyDescription("Offline typing practice")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
 namespace Typecraft
 {
@@ -19,8 +19,10 @@ namespace Typecraft
         internal const string Title = "Typecraft · 打字练习";
         private static readonly Assembly Package = typeof(Program).Assembly;
 
+        internal static string ResumeToken;
+
         [STAThread]
-        private static void Main()
+        private static void Main(string[] args)
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -28,6 +30,10 @@ namespace Typecraft
             try
             {
                 string home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Typecraft");
+                Guid token;
+                if (args.Length == 2 && args[0] == "--resume-update" && Guid.TryParseExact(args[1], "N", out token))
+                    ResumeToken = token.ToString("N");
+                if (new UpdateInstall(home).LaunchActive(ResumeToken)) return;
                 string assets = PrepareAssets(home);
                 fallback = Path.Combine(assets, "site", "index.html");
                 Launch(assets, Path.Combine(home, "Profile"));
