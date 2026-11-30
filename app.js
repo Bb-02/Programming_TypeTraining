@@ -466,7 +466,7 @@
     textIfChanged($("ime-badge").firstElementChild, mode === "en" ? "切回英文半角" : mode === "zh" ? chineseInputLabel(s) : "");
     $("ime-badge").dataset.mode = mode;
     $("reading-strip").dataset.language = mode;
-    editorView.render(s, { composing, compositionText });
+    editorView.render(s, { composing, compositionText, imeBelow:composing || language === "zh" || mode === "zh" });
     if (previous && previous.index === s.index && previous.wrong === s.wrong &&
         previous.correctionMode === s.correctionMode && previous.status === s.status) return;
 

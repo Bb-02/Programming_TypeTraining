@@ -237,7 +237,21 @@ async function run() {
     const zh = await evaluate("TypeArticles.getLesson('zh')");
     assert.equal(await value("#speed-unit"), "字/分");
     assert.equal(await evaluate("document.querySelector('#keyboard').getBoundingClientRect().height"), 0);
+    async function checkChineseInputAnchor() {
+      const geometry = await evaluate(`(() => {
+        const glyph = document.querySelector('#code .here').getBoundingClientRect();
+        const input = document.querySelector('#typing').getBoundingClientRect();
+        const caret = document.querySelector('.editor-caret').getBoundingClientRect();
+        return {gap:input.top - glyph.bottom, dx:input.left - glyph.left,
+          caretY:caret.top - glyph.top, visible:input.bottom <= document.querySelector('#editor-scroll').getBoundingClientRect().bottom + 1};
+      })()`);
+      assert.ok(geometry.gap >= 3 && geometry.gap <= 10 && Math.abs(geometry.dx) <= 1 &&
+        Math.abs(geometry.caretY) <= 1 && geometry.visible,
+        'IME input belongs just below the highlighted character: ' + JSON.stringify(geometry));
+    }
+    await checkChineseInputAnchor();
     await cdp("Input.imeSetComposition", {text:"yu",selectionStart:2,selectionEnd:2});
+    await checkChineseInputAnchor();
     assert.equal(await value("#progress"), "0");
     await point(blank);
     assert.equal(await focused(), "typing");
@@ -432,7 +446,18 @@ async function run() {
         assert.ok(item.text.startsWith(await value(selector + " + details p")));
         await click(selector);
         assert.equal(await value("#page-title"), item.title);
-        await insert(item.text);
+        if (item.id === "half-a-bunch") {
+          await viewport(480,680);
+          const start = item.text.indexOf("面条");
+          await insert(item.text.slice(0,start));
+          await cdp("Input.imeSetComposition", {text:"mian'tiao", selectionStart:9, selectionEnd:9});
+          await checkChineseInputAnchor();
+          await insert("面条");
+          await insert(item.text.slice(start + 2,-1));
+          await checkChineseInputAnchor();
+          await insert(item.text.at(-1));
+          await viewport(1360,815);
+        } else await insert(item.text);
         assert.equal(await evaluate("document.querySelector('#completion').open"), true);
         await click("#finish-next");
         await eventually(() => pageIs("topic"));

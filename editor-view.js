@@ -190,15 +190,18 @@
       const oldLeft = scroll.scrollLeft;
       const oldTop = scroll.scrollTop;
 
-      // Move the real input immediately, so native IME never follows an animated position.
+      // Windows positions its candidate window from the real textarea, not the painted caret.
+      const imeGap = 6;
+      const below = previous?.imeBelow;
       field.style.left = x + "px";
-      field.style.top = y + "px";
+      field.style.top = (below ? y + height + imeGap : y) + "px";
       if (reveal) {
         const pad = 12;
         const verticalPreview = scroll.classList.contains("article-reader") ? Math.min(height + 6, scroll.clientHeight / 5) : 2;
+        const bottomSpace = Math.max(verticalPreview, below ? imeGap + field.offsetHeight : 0);
         if (y < oldTop + 2) scroll.scrollTop = Math.max(0, y - pad);
-        else if (y + height > oldTop + scroll.clientHeight - verticalPreview) {
-          scroll.scrollTop = y + height + Math.max(pad, verticalPreview) - scroll.clientHeight;
+        else if (y + height > oldTop + scroll.clientHeight - bottomSpace) {
+          scroll.scrollTop = y + height + Math.max(pad, bottomSpace) - scroll.clientHeight;
         }
         // A drill may exceed the width of a phone even one stage at a time.
         // Leave a few upcoming letters visible while the learner is moving right.
@@ -222,12 +225,12 @@
       positionAnnotation(x, y, width, height);
     }
 
-    function render(state, { composing = false, compositionText = "" } = {}) {
+    function render(state, { composing = false, compositionText = "", imeBelow = false } = {}) {
       const { index, wrong, status } = state;
       // Ignore timer-only updates. Geometry is read once per visual input change.
       if (previous && index === lastIndex && wrong === previous.wrong &&
           status === previous.status && composing === previous.composing &&
-          compositionText === previous.compositionText) return;
+          compositionText === previous.compositionText && imeBelow === previous.imeBelow) return;
 
       scroll.dataset.inputState = status;
       scroll.classList.toggle("has-typing-error", Boolean(wrong));
@@ -239,11 +242,12 @@
       updateTarget(status === "complete" ? null : glyphs[index], wrong);
       setAnnotation(wrong, composing, compositionText);
       const moved = index !== lastIndex;
-      const reveal = moved || wrong !== previous?.wrong || compositionText !== previous?.compositionText;
+      const reveal = moved || wrong !== previous?.wrong || compositionText !== previous?.compositionText || imeBelow !== previous?.imeBelow;
       const glide = moved && oldRow === activeRow && oldStage === activeStage && Math.abs(index - lastIndex) <= 4 &&
         status === "running" && !composing && !previous?.composing;
       lastIndex = index;
-      previous = { wrong, status, composing, compositionText };
+      previous = { wrong, status, composing, compositionText, imeBelow };
+      field.classList.toggle("ime-below", imeBelow);
       position(reveal, glide);
     }
 

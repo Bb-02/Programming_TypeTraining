@@ -9,6 +9,11 @@
   content: none;
 }
 
+#typing.ime-below {
+  height: 1em;
+  line-height: 1;
+}
+
 .editor-caret {
   position: absolute;
   z-index: 2;
