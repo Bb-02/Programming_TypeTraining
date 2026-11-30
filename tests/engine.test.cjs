@@ -90,12 +90,14 @@ test('Chinese wordlists distinguish selecting an IME candidate from typing the s
   assert.equal(run.field.value, first + ' ');
   await commit(second);
   assert.equal(run.engine.snapshot().index, first.length + 1 + second.length);
-  for (const word of rest) {
-    run.type(' ');
+  for (const [i, word] of rest.entries()) {
+    const separator = (i + 2) % 8 === 0 ? '\n' : ' ';
+    assert.equal(lesson.text[run.engine.snapshot().index], separator);
+    run.type(separator, separator === '\n' ? 'insertLineBreak' : 'insertText');
     await commit(word);
   }
   assert.equal(run.results.length, 1);
-  assert.equal(run.results[0].characters, lesson.characterCount);
+  assert.equal(run.results[0].characters, [...lesson.text].length);
   assert.equal(run.results[0].accuracy, 100);
   assert.equal(run.results[0].backspaces, 1);
 });

@@ -24,20 +24,26 @@
     if (id.startsWith("focus~")) {
       const drill = window.TypeInsights.makeDrill(scope, id, getLesson);
       const edition = id.match(/~v([34])$/);
-      if (!drill || !edition) return drill;
+      if (!drill || !edition || isArticle(scope)) return drill;
       const lines = [...new Set(drill.code.split("\n"))];
       return {id, originalId:drill.originalId, title:drill.title, description:drill.description,
         filename:drill.filename, ...window.TypeStatementDrills.practiceLines(lines, Number(edition[1]))};
     }
     return isArticle(scope) ? articles.getLesson(scope, id) : catalog.getLesson(scope, id, round, version);
   }
+  function canResumeWithRows(lesson, saved) {
+    // Total correct keystrokes bound the farthest cursor, even after backspacing.
+    return saved.correct < lesson.text.indexOf("\n") && saved.text === lesson.targetWords.join(" ");
+  }
   function lessonForDraft(scope, id, round, saved) {
     const current = getLesson(scope, id, round);
-    if (current?.format === "wordlist" && scope === "zh" && saved && saved.text !== current.text) {
+    if (current?.format === "wordlist" && saved && saved.text !== current.text) {
       if (!TypeEngine.validCheckpoint(saved.text, saved)) return current;
       const words = current.targetWords;
-      const legacy = words.join("");
-      let omitted = current.text.length - saved.text.length;
+      const singleLine = words.join(" ");
+      if (canResumeWithRows(current, saved)) return current;
+      const legacy = scope === "zh" ? words.join("") : null;
+      let omitted = singleLine.length - saved.text.length;
       if (saved.text === legacy) {
         // A separator is needed only at boundaries the learner has not yet passed.
         omitted = 0;
@@ -47,11 +53,14 @@
           boundary += words[omitted].length;
         }
       }
-      if (omitted <= 0 || omitted >= words.length) return current;
+      if (omitted < 0 || omitted >= words.length || (scope !== "zh" && omitted !== 0)) return current;
       const text = words.slice(0, omitted).join("") + words.slice(omitted).join(" ");
       // A resaved transition must match this exact word sheet and gap pattern.
       if (saved.text !== legacy && text !== saved.text) return current;
-      return {...current, text, characterCount:[...text].length, materialVersion:1};
+      const body = scope === "zh" ? "确认候选词后，按原文中的空格分词。" : "逐词跟打，词与词之间输入一个空格。";
+      return {...current, text, characterCount:[...text].length, paragraphCount:1, previousEdition:true,
+        materialVersion:scope === "zh" && omitted === 0 ? 2 : 1,
+        steps:[{from:1, to:1, title:"连续跟打", body}]};
     }
     if (current?.statementDrill && saved && saved.text !== current.code) {
       for (let edition = current.materialVersion - 1; edition >= 2; edition--) {
@@ -72,6 +81,9 @@
   function compatibleDraft(lesson, saved) {
     if (lesson.kind !== "article") return TypeProgrammingMaterial.compatibleDraft(lesson, saved);
     if (TypeEngine.validCheckpoint(lesson.text, saved)) return saved;
+    if (lesson.format === "wordlist" && saved && canResumeWithRows(lesson, saved) && TypeEngine.validCheckpoint(saved.text, saved)) {
+      return {...saved, text:lesson.text};
+    }
     if (lesson.format !== "wordlist" || lesson.locale !== "zh" || !saved ||
         saved.text !== lesson.targetWords.join("") || !TypeEngine.validCheckpoint(saved.text, saved) ||
         !lesson.text.startsWith(saved.text.slice(0, saved.index))) return null;

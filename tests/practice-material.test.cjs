@@ -100,7 +100,7 @@ test("Chinese word lists introduce separators only from the saved cursor and pre
   }
   const firstEnd = words[0].length, secondEnd = firstEnd + words[1].length;
   const early = reopen(1);
-  assert.equal(early.material.text, fresh.text);
+  assert.equal(early.material.text, words.join(" "));
   assert.equal(early.draft.index, 1);
   const boundary = reopen(secondEnd);
   assert.equal(boundary.material.text, words[0] + words.slice(1).join(" "));
@@ -132,6 +132,34 @@ test("Chinese word lists introduce separators only from the saved cursor and pre
   for (const material of [fresh,midword.material]) {
     assert.equal(insights.compare({...originalRecord, materialVersion:material.materialVersion, characters:material.characterCount},
       [originalRecord], r => r.language), null, "different separator workloads stay out of same-material comparisons");
+  }
+});
+
+test("spaced word-list drafts adopt new rows only before the first changed target", () => {
+  const {TypeActivities:activity, TypeEngine:engine} = load([
+    "engine.js", "courses.js", "development-courses.js", "programming-courses.js", "statement-drills.js",
+    "keywords.js", "catalog.js", "programming-material.js", "articles.js", "insights.js", "activities.js"
+  ]);
+  for (const locale of ["zh", "en"]) {
+    const fresh = activity.unitsFor(locale)[0].lessons[0];
+    const singleLine = fresh.targetWords.join(" ");
+    const firstReturn = fresh.text.indexOf("\n");
+    for (const [index, backspaces, expectedRows] of [[1, 0, true], [firstReturn, 0, false],
+      [firstReturn + 1, 0, false], [firstReturn - 1, 3, false]]) {
+      const correct = index + backspaces;
+      const saved = {version:1, text:singleLine, index, wrong:"x", correct, errors:1, attempts:correct+1,
+        backspaces, elapsedMs:7300, status:"paused", misses:{[singleLine[index]]:1}};
+      const material = activity.lessonForDraft(locale, fresh.id, 1, saved);
+      assert.equal(material.text, expectedRows ? fresh.text : singleLine);
+      assert.equal(Boolean(material.previousEdition), !expectedRows);
+      assert.equal(material.paragraphCount, expectedRows ? 6 : 1);
+      assert.equal(material.materialVersion, fresh.materialVersion - (expectedRows ? 0 : 1));
+      const restored = activity.compatibleDraft(material, saved);
+      assert.ok(engine.validCheckpoint(material, restored));
+      assert.deepEqual({...restored, text:singleLine}, saved);
+      const again = activity.lessonForDraft(locale, fresh.id, 1, restored);
+      assert.equal(activity.compatibleDraft(again, restored), restored);
+    }
   }
 });
 

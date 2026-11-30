@@ -421,7 +421,10 @@
     if (needsBackspace(s)) return target ? "按 Backspace 删除错字，再输入「" + (spokenKeys[target] || target) + "」" : "按 Backspace 删除多出的字符";
     if (s.wrong) return "重新输入「" + (spokenKeys[target] || target) + "」即可继续";
     if (s.status === "ready" && document.activeElement !== field) return "点击练习区，即可从光标处跟打";
-    if (target === "\n") return lesson.statementDrill ? "按 Enter，接着敲下一句" : isArticle(language) ? "按 Enter，开始下一" + textUnit(lesson) : "按 Enter 换行，继续下一行";
+    if (target === "\n") {
+      if (lesson.format === "wordlist") return "按 Enter 换行，接着打下一行的词";
+      return lesson.statementDrill ? "按 Enter，接着敲下一句" : isArticle(language) ? "按 Enter，开始下一" + textUnit(lesson) : "按 Enter 换行，继续下一行";
+    }
     if (target === "\t") return "按 Tab 输入制表符";
     if (target === " ") {
       if (language === "zh" && lesson.format === "wordlist") return "按一次空格，接着打下一个词";
@@ -553,7 +556,8 @@
     showArticleKeys(article ? read("articleKeys." + lang, lang === "en") : true);
     $("speed-unit").textContent = lang === "zh" ? "字/分" : "WPM";
     $("guide-title").textContent = next.previousEdition ? "旧版续练" : article ? languageView(next).guide : "课程指引";
-    if (next.previousEdition) notice("已恢复旧版进度。点击编辑器的「重新练习」可切到新版短句。");
+    if (next.previousEdition) notice(next.format === "wordlist" ? "已接上这张词表的原有进度。重新练习可切换到分行词表。" :
+      "已恢复旧版进度。点击编辑器的「重新练习」可切到新版短句。");
     updateCodeNote();
     $("io-example").hidden = !next.example;
     $("io-example").open = false;

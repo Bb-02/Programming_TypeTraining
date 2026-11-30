@@ -90,3 +90,12 @@ test("English word-list reinforcement uses the same word boundaries as regular p
   assert.equal(drill.wordCount, drill.targetWords.length);
   assert.equal(drill.paragraphCount, 1);
 });
+
+test("reinforcing Enter in an English word list retains real line breaks", () => {
+  const base = {kind:"article", format:"wordlist", title:"Short words", text:"lake book\nwind star\nleaf tree"};
+  const id = insights.focusId(record(1,{language:"en"}),"keys","\n");
+  const drill = insights.makeDrill("en", id, () => base);
+  assert.ok(drill.text.includes(base.text));
+  assert.equal(drill.paragraphCount, drill.text.split("\n").length);
+  assert.deepEqual(Array.from(drill.targetWords), drill.text.split(/\s+/));
+});

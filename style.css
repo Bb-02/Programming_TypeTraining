@@ -897,7 +897,8 @@ main:has(#practice[hidden]) .stats { display: none; }
   background: var(--ed-error);
 }
 
-.here[data-cue]::after {
+.here[data-cue]::after,
+.wordlist-reader [data-cue]::after {
   content: attr(data-cue);
   position: absolute;
   left: 0;

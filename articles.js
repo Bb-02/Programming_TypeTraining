@@ -302,11 +302,14 @@
   function wordList(locale, id, title, description, rows) {
     const targetWords = rows.join(" ").split(" ");
     const chinese = locale === "zh";
-    const text = targetWords.join(" ");
-    const body = chinese ? "确认候选词后，再敲一次空格分词。最后一个词上屏即完成。" : "逐词跟打，词与词之间输入一个半角空格。";
-    return {...article(locale, id, title, description, [{text, title:"连续跟打", body}]),
-      format:"wordlist", targetWords, wordCount:targetWords.length,
-      ...(chinese ? {materialVersion:2, acceptFullWidthSpace:true} : {})};
+    const spacing = chinese ? "确认候选词后，遇到 · 再敲一次空格。" : "词间的 · 表示一个空格。";
+    const lines = rows.map((text, i) => ({
+      text, title:`第 ${i + 1} 行`,
+      body:spacing + (i === rows.length - 1 ? "打完最后一个词即完成。" : "看到行尾的 ↵ 时按回车。")
+    }));
+    return {...article(locale, id, title, description, lines),
+      format:"wordlist", targetWords, wordCount:targetWords.length, materialVersion:chinese ? 3 : 2,
+      ...(chinese ? {acceptFullWidthSpace:true} : {})};
   }
 
   // A resumed Chinese draft may have an unspaced prefix from its original edition.
@@ -316,7 +319,7 @@
     return material.targetWords.map(word => {
       const start = offset;
       offset += word.length;
-      if (material.text[offset] === " ") offset++;
+      if (material.text[offset] === " " || material.text[offset] === "\n") offset++;
       return start;
     });
   }
@@ -429,7 +432,7 @@
   function groups(locale) {
     const chinese = locale === "zh";
     return [
-      {id:"wordlists", title:"词汇连打", description:chinese ? "一张词表连续输入四十八个词。确认候选词后敲一次空格，再打下一个词。" : "每张词表有四十八个单词。词间按空格，连续跟打整张词表。",
+      {id:"wordlists", title:"词汇连打", description:"每行八个词，词间按空格，看到行尾的 ↵ 时按回车。",
         lessons:list(locale, "wordlist")},
       {id:"vocabulary", title:"场景练习", description:chinese ? "从出行、厨房或工作消息中挑一个场景，把相关词语从搭配练到句子。" : "从车站、厨房或办公桌等场景中挑一组词，在搭配和句子里练拼写。",
         lessons:list(locale, "vocabulary")},

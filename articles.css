@@ -27,7 +27,7 @@
   padding: 0;
   min-height: 1lh;
 }
-.article-reader .article-paragraph + .article-paragraph { margin-block-start: .65em; }
+.article-reader:not(.wordlist-reader) .article-paragraph + .article-paragraph { margin-block-start: .65em; }
 .article-reader .article-paragraph.active-line {
   background: transparent;
   box-shadow: none;
@@ -52,24 +52,20 @@
 .article-reader .here { border-radius: 3px; }
 .article-reader .editor-annotation { font-size: 13px; }
 
-.wordlist-reader .source {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: .2em .65em;
-}
-.wordlist-reader #code:lang(zh) .source {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(4.6em, 100%), 1fr));
-}
+.wordlist-reader #code:lang(zh) { --passage-measure: 40em; }
 .wordlist-reader .code-word {
+  display: inline-block;
   white-space: pre;
-  overflow-wrap: normal;
-  font-variant-ligatures: none;
 }
-.wordlist-reader [data-cue="␣"] { padding-inline: .3em; }
-.wordlist-reader .here[data-cue="␣"]::after { font: 600 .75em/1 var(--mono); }
-.wordlist-reader .article-paragraph.active-line::before { content: none; }
+.wordlist-reader [data-cue="·"] { padding-inline: .14em; }
+.wordlist-reader [data-cue]::after {
+  font-family: var(--mono);
+  font-size: .8em;
+}
+.wordlist-reader [data-cue]:not(.here)::after {
+  font-weight: inherit;
+  opacity: .8;
+}
 
 /* Both input hints and auxiliary controls stay near the actual keyboard. */
 #practice[data-layout="article"] .keyboard-inner {
@@ -108,7 +104,7 @@
 
 @media (max-width: 560px) {
   .article-reader #code { padding: 14px 21px; }
-  .article-reader .article-paragraph + .article-paragraph { margin-block-start: .55em; }
+  .article-reader:not(.wordlist-reader) .article-paragraph + .article-paragraph { margin-block-start: .55em; }
 }
 @media (forced-colors: active) {
   .article-reader .article-paragraph.active-line::before { background: Highlight; }

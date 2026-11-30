@@ -92,6 +92,34 @@ async function run() {
       await key("Enter", "Enter", 13);
       assert.ok(await pageIs("practice"));
     }
+    async function checkWordlistLayout(sheet) {
+      const layout = await evaluate(`(() => {
+        const sources = [...document.querySelectorAll('#code .source')];
+        const cues = [...document.querySelectorAll('#code [data-cue]')];
+        const words = [...sources[0].querySelectorAll('.code-word')];
+        const separator = words[0].lastElementChild;
+        const next = words[1].firstElementChild.getBoundingClientRect();
+        return {
+          lines:sources.map(row => row.textContent),
+          wordCounts:sources.map(row => row.querySelectorAll('[role=listitem]').length),
+          endings:sources.map(row => row.querySelector('.eol')?.dataset.cue || ''),
+          spaces:cues.filter(cue => cue.textContent === ' ' && cue.dataset.cue === '·').length,
+          marked:cues.every(cue => {
+            const mark = getComputedStyle(cue, '::after');
+            return !['none', 'normal', '""'].includes(mark.content) && mark.visibility === 'visible' && +mark.opacity > 0;
+          }),
+          gap:next.left - separator.getBoundingClientRect().right
+        };
+      })()`);
+      const lines = sheet.text.split("\n");
+      assert.deepEqual(layout.lines, lines, "Each printed row matches its input text");
+      assert.deepEqual(layout.wordCounts, Array(6).fill(8));
+      assert.deepEqual(layout.endings, ["↵", "↵", "↵", "↵", "↵", ""]);
+      assert.equal(layout.spaces, 42);
+      assert.ok(layout.marked, "Space and Enter cues are visible before reaching them");
+      assert.ok(Math.abs(layout.gap) <= 1, "The space glyph accounts for the whole gap between words");
+      assert.equal(await value("#progress-total"), "/ " + sheet.characterCount);
+    }
     const viewport = (width, height) => cdp("Emulation.setDeviceMetricsOverride", {width,height,deviceScaleFactor:1,mobile:false});
     const entry = pathToFileURL(path.resolve(__dirname, "..", "index.html")).href;
     await cdp("Runtime.enable");
@@ -238,8 +266,7 @@ async function run() {
     const zh = await evaluate("TypeArticles.getLesson('zh')");
     assert.equal(zh.format, "wordlist");
     assert.match(await value("#page-sub"), /48 个词/);
-    assert.equal(await evaluate("document.querySelectorAll('#code [role=listitem]').length"), 48);
-    assert.equal(await value("#code .source"), zh.targetWords.join(" "));
+    await checkWordlistLayout(zh);
     assert.equal(await value("#speed-unit"), "字/分");
     assert.equal(await evaluate("document.querySelector('#keyboard').getBoundingClientRect().height"), 0);
     async function checkChineseInputAnchor() {
@@ -279,6 +306,7 @@ async function run() {
     await openRecommendedLesson();
     const en = await evaluate("TypeArticles.getLesson('en')");
     assert.equal(en.format, "wordlist");
+    await checkWordlistLayout(en);
     assert.equal(await value("#speed-unit"), "WPM");
     assert.match(await value("#input-hint"), /切回英文/);
     await insert(en.targetWords[0]);
@@ -293,8 +321,27 @@ async function run() {
     await openRecommendedLesson();
     const enOffset = en.targetWords[0].length + 1;
     assert.equal(await value("#progress"), String(enOffset));
-    await insert(en.text.slice(enOffset));
+    await viewport(390,750);
+    const wrapIndex = await evaluate(`(() => {
+      const words = [...document.querySelector('#code .source').querySelectorAll('.code-word')];
+      const top = words[0].getBoundingClientRect().top;
+      return words.findIndex(word => word.getBoundingClientRect().top > top + 2);
+    })()`);
+    assert.ok(wrapIndex > 0, "A narrow viewport wraps the first source line between words");
+    const wrapOffset = en.targetWords.slice(0, wrapIndex).join(" ").length + 1;
+    if (wrapOffset > enOffset) await insert(en.text.slice(enOffset, wrapOffset));
+    assert.equal(await value("#code .here"), en.targetWords[wrapIndex][0]);
+    assert.equal(await value("#progress"), String(wrapOffset), "A visual wrap only consumes the space");
+    const enBreak = en.text.indexOf("\n");
+    await insert(en.text.slice(wrapOffset, enBreak));
+    assert.equal(await evaluate("document.querySelector('#code .here').dataset.cue"), "↵");
+    await key("Enter", "Enter", 13);
+    assert.match(await value("#position"), /第 9 \/ 48 个词/);
+    await viewport(1360,815);
+    await insert(en.text.slice(enBreak + 1));
     assert.equal(await evaluate("document.querySelector('#completion').open"), true);
+    const enRecord = await evaluate("TypePracticeStore.create('articles').records().find(r => r.language === 'en')");
+    assert.equal(enRecord.wpm, Math.round(en.text.length * 12000 / Math.max(1000, enRecord.elapsedMs)));
     await click("#finish-next");
     assert.equal(await value("#page-title"), await evaluate("TypeArticles.list('en','wordlist')[1].title"));
     await click("#workspace-home");
@@ -304,15 +351,26 @@ async function run() {
     assert.equal(await value("#code .here"), " ");
     await key(" ", "Space", 32);
     assert.match(await value("#position"), /第 2 \/ 48 个词/);
-    await insert(zh.text.slice(firstWord.length + 1));
+    const zhBreak = zh.text.indexOf("\n");
+    await insert(zh.text.slice(firstWord.length + 1, zhBreak));
+    assert.equal(await evaluate("document.querySelector('#code .here').dataset.cue"), "↵");
+    assert.match(await value("#input-hint"), /Enter/);
+    await key("Enter", "Enter", 13);
+    assert.match(await value("#position"), /第 9 \/ 48 个词/);
+    await checkChineseInputAnchor();
+    await key("Backspace", "Backspace", 8);
+    assert.equal(await evaluate("document.querySelector('#code .here').dataset.cue"), "↵");
+    await key("Enter", "Enter", 13);
+    await insert(zh.text.slice(zhBreak + 1));
     assert.match(await value("#finish-next"), /下一张词表/);
     assert.match(await value("#finish-score"), /字\/分/);
     assert.doesNotMatch(await value("#finish-note"), /切回英文/);
     const zhRecord = await evaluate("TypePracticeStore.create('articles').records().find(r => r.language === 'zh')");
     assert.equal(zhRecord.accuracy, 100);
-    assert.equal(zhRecord.characters, zh.text.length, "Progress includes typed separators");
+    assert.equal(await value("#progress"), String(zh.characterCount));
+    assert.equal(zhRecord.characters, zh.text.length, "Recorded keystrokes include typed spaces and hard breaks");
     assert.equal(zhRecord.cpm, Math.round(zh.targetWords.join("").length * 60000 / Math.max(1000, zhRecord.elapsedMs)),
-      "Chinese speed counts the words' characters, excluding separator spaces");
+      "Chinese speed counts the words' characters, excluding spaces and hard breaks");
     await click("#finish-home");
     await click("#home-keyboard");
     await click("#home-history");
@@ -587,6 +645,30 @@ async function run() {
     assert.equal(await value("#code .here"), "颜");
     assert.equal(await value("#accuracy"), "100");
     assert.match(await value("#position"), /第 5 \/ 48 个词/);
+
+    // A v1.5.1 draft that crossed a new line boundary keeps the learner's actual input.
+    await click("#workspace-home");
+    const oldPrefix = en.targetWords.slice(0, 9).join(" ");
+    await evaluate(`(() => {
+      const sheet = TypeArticles.getLesson('en');
+      const text = sheet.targetWords.join(' ');
+      const index = sheet.targetWords.slice(0, 9).join(' ').length;
+      TypePracticeStore.create('articles').saveDraft('en', sheet.id, {
+        version:1, text, index, correct:index, attempts:index, errors:0, backspaces:0,
+        misses:{}, wrong:'', elapsedMs:31000, status:'paused', round:1, route:'unit', savedAt:Date.now()
+      });
+    })()`);
+    await click("#home-english");
+    await click('[data-topic-chapter="wordlists"]');
+    await click('[data-topic-lesson="' + en.id + '"]');
+    assert.equal(await value("#guide-title"), "旧版续练");
+    assert.equal(await evaluate("document.querySelector('#typing').value"), oldPrefix);
+    assert.equal(await value("#progress"), String(oldPrefix.length));
+    assert.equal(await value("#code .source"), en.targetWords.join(" "));
+    await click("#restart");
+    await click("#dialog-actions button.primary");
+    assert.equal(await value("#progress"), "0");
+    await checkWordlistLayout(en);
     assert.deepEqual(exceptions, [], "No uncaught browser exceptions");
     console.log("PASS lobby → topic chapters → explicit practice, narrow chapter navigation, independent drafts, native browser back/forward to the selected chapter and lesson, preserved search and history focus, pointer focus, bilingual IME and C++ STL");
   } finally {

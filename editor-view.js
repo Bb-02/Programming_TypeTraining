@@ -85,9 +85,7 @@
           glyph.textContent = char;
           if (whitespaceMarks[char]) glyph.dataset.cue = whitespaceMarks[char];
           if (isWordlist) {
-            // Attach the separator to its preceding word, including at visual line ends.
-            if (char === " " && material.locale === "zh") glyph.dataset.cue = "␣";
-            if (wordStarts.has(offset)) {
+            if (wordStarts.has(glyphs.length)) {
               word = element("span", "code-word");
               word.setAttribute("role", "listitem");
               source.append(word);

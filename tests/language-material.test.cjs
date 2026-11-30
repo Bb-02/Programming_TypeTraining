@@ -67,14 +67,19 @@ test("language practice keeps published passages accessible and reuses vocabular
   }
 });
 
-test("word sheets have distinct standalone words and can be typed without manual line breaks", () => {
+test("word sheets have six lines of eight distinct words with ordinary spaces and line breaks", () => {
   for (const locale of ["zh", "en"]) {
     const words = new Set();
     const sheets = materials.list(locale, "wordlist");
     for (const sheet of sheets) {
-      assert.ok(sheet.targetWords.length >= 40, sheet.id);
-      assert.equal(sheet.text, sheet.targetWords.join(" "), sheet.id);
-      if (locale === "zh") assert.equal(sheet.materialVersion, 2);
+      const lines = sheet.text.split("\n");
+      assert.equal(lines.length, 6, sheet.id);
+      for (const [i, line] of lines.entries()) {
+        assert.equal(line, sheet.targetWords.slice(i * 8, i * 8 + 8).join(" "), sheet.id);
+        assert.equal(line.split(" ").length, 8, sheet.id);
+      }
+      assert.equal(sheet.targetWords.length, 48);
+      assert.equal(sheet.materialVersion, locale === "zh" ? 3 : 2);
       const starts = materials.wordStarts(sheet);
       for (const [i, word] of sheet.targetWords.entries()) assert.equal(sheet.text.slice(starts[i], starts[i] + word.length), word);
       for (const word of sheet.targetWords) {
@@ -88,6 +93,6 @@ test("word sheets have distinct standalone words and can be typed without manual
 });
 
 test("word boundaries follow actual separators in a resumed Chinese word sheet", () => {
-  const material = {text:"天空钥匙 出发 朋友", targetWords:["天空", "钥匙", "出发", "朋友"]};
+  const material = {text:"天空钥匙 出发\n朋友", targetWords:["天空", "钥匙", "出发", "朋友"]};
   assert.deepEqual(Array.from(materials.wordStarts(material)), [0, 2, 5, 8]);
 });
