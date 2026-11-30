@@ -302,10 +302,23 @@
   function wordList(locale, id, title, description, rows) {
     const targetWords = rows.join(" ").split(" ");
     const chinese = locale === "zh";
-    const text = targetWords.join(chinese ? "" : " ");
-    const body = chinese ? "逐词输入，确认候选词后直接打下一个词。" : "逐词跟打，词与词之间输入一个半角空格。";
+    const text = targetWords.join(" ");
+    const body = chinese ? "确认候选词后，再敲一次空格分词。最后一个词上屏即完成。" : "逐词跟打，词与词之间输入一个半角空格。";
     return {...article(locale, id, title, description, [{text, title:"连续跟打", body}]),
-      format:"wordlist", targetWords, wordCount:targetWords.length};
+      format:"wordlist", targetWords, wordCount:targetWords.length,
+      ...(chinese ? {materialVersion:2, acceptFullWidthSpace:true} : {})};
+  }
+
+  // A resumed Chinese draft may have an unspaced prefix from its original edition.
+  // Read each separator from the actual exercise so cursor and word highlights agree.
+  function wordStarts(material) {
+    let offset = 0;
+    return material.targetWords.map(word => {
+      const start = offset;
+      offset += word.length;
+      if (material.text[offset] === " ") offset++;
+      return start;
+    });
   }
 
   const wordLists = [
@@ -416,7 +429,7 @@
   function groups(locale) {
     const chinese = locale === "zh";
     return [
-      {id:"wordlists", title:"词汇连打", description:chinese ? "一张词表连续输入四十八个词。选词上屏后即可接着打下一个。" : "每张词表有四十八个单词。词间按空格，连续跟打整张词表。",
+      {id:"wordlists", title:"词汇连打", description:chinese ? "一张词表连续输入四十八个词。确认候选词后敲一次空格，再打下一个词。" : "每张词表有四十八个单词。词间按空格，连续跟打整张词表。",
         lessons:list(locale, "wordlist")},
       {id:"vocabulary", title:"场景练习", description:chinese ? "从出行、厨房或工作消息中挑一个场景，把相关词语从搭配练到句子。" : "从车站、厨房或办公桌等场景中挑一组词，在搭配和句子里练拼写。",
         lessons:list(locale, "vocabulary")},
@@ -425,5 +438,5 @@
         lessons:list(locale, "passage")}
     ];
   }
-  window.TypeArticles = { list, getLesson, groups };
+  window.TypeArticles = { list, getLesson, groups, wordStarts };
 })();

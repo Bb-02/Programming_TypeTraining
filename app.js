@@ -15,12 +15,7 @@
   const languageView = entry => languageViews[entry.format] || languageViews.passage;
   const textUnit = entry => languageView(entry).unit;
   function wordIndex(entry, cursor) {
-    let start = 0;
-    for (const [i, word] of entry.targetWords.entries()) {
-      start += word.length + (entry.locale === "en" ? 1 : 0);
-      if (cursor < start) return i;
-    }
-    return entry.targetWords.length - 1;
+    return TypeArticles.wordStarts(entry).findLastIndex(start => start <= cursor);
   }
   const pageNames = { dashboard:"练习大厅", topic:"章节目录", practice:"跟打练习", library:"课程目录", history:"训练记录" };
   const paths = {
@@ -429,6 +424,7 @@
     if (target === "\n") return lesson.statementDrill ? "按 Enter，接着敲下一句" : isArticle(language) ? "按 Enter，开始下一" + textUnit(lesson) : "按 Enter 换行，继续下一行";
     if (target === "\t") return "按 Tab 输入制表符";
     if (target === " ") {
+      if (language === "zh" && lesson.format === "wordlist") return "按一次空格，接着打下一个词";
       const lineStart = s.text.lastIndexOf("\n", s.index - 1) + 1;
       if (material.indentWithTab && /^[ \t]*$/.test(s.text.slice(lineStart, s.index))) {
         const spaces = s.text.slice(s.index).match(/^ +/)[0].length;
@@ -442,6 +438,11 @@
     }
     if (s.status === "ready") return "从「" + target + "」开始，照着虚字输入";
     return "正在跟打";
+  }
+  function chineseCpm(s) {
+    const uncounted = lesson.format === "wordlist" ? /[ \n]/g : /\n/g;
+    const characters = Array.from(s.text.slice(0, s.index).replace(uncounted, "")).length;
+    return Math.round(characters * 60000 / Math.max(1000, s.elapsedMs));
   }
   function showState(s) {
     const previous = state;
@@ -461,7 +462,7 @@
     }
     const article = isArticle(language);
     const visibleChars = article ? s.characters - (s.text.slice(0, s.index).split("\n").length - 1) : s.characters;
-    textIfChanged($("wpm"), language === "zh" ? Math.round(visibleChars * 60000 / Math.max(1000, s.elapsedMs)) : s.wpm);
+    textIfChanged($("wpm"), language === "zh" ? chineseCpm(s) : s.wpm);
     textIfChanged($("accuracy"), s.accuracy);
     textIfChanged($("progress"), article ? visibleChars : s.characters);
     textIfChanged($("elapsed"), duration(s.elapsedMs));
@@ -643,9 +644,11 @@
       const variant = suffix.endsWith("@2") ? 2 : 1;
       const id = variant === 2 ? suffix.slice(0, -2) : suffix;
       const course = activities.lessonForDraft(lang, id, variant, saved);
-      if (recordScope({language:lang,lessonId:id}) !== lang || !course || !activities.compatibleDraft(course, saved)) continue;
+      if (recordScope({language:lang,lessonId:id}) !== lang || !course) continue;
+      const checkpoint = activities.compatibleDraft(course, saved);
+      if (!checkpoint) continue;
       const stamp = Number.isFinite(saved.savedAt) ? saved.savedAt : 0;
-      const draft = {id,index:saved.index,stamp,round:variant,route:resolveRoute(saved.route, id),title:course.title,lesson:course};
+      const draft = {id,index:checkpoint.index,stamp,round:variant,route:resolveRoute(saved.route, id),title:course.title,lesson:course};
       if ((!latest || stamp > latest.stamp) && matches(draft)) latest = draft;
     }
     return latest;
@@ -1015,11 +1018,11 @@
       home:() => navigate("dashboard")
     });
   }
-  function complete(result) {
+  function complete(result, finalState) {
     clearDraft(lessonId, language, round);
     const materialVersion = lesson.materialVersion || (lessonId.endsWith("~v4") ? 4 : lessonId.endsWith("~v3") ? 3 :
       lesson.legacyText || lessonId.endsWith("~v2") ? 2 : 1);
-    if (language === "zh") result = { ...result, cpm:Math.round(lesson.characterCount * 60000 / Math.max(1000, result.elapsedMs)) };
+    if (language === "zh") result = { ...result, cpm:chineseCpm(finalState) };
     const lastResult = stores.forScope(language).saveResult({ ...result, language, lessonId, round, route, materialVersion });
     history.push(lastResult);
     pendingEnglish = language === "zh" || inputLanguage(state) === "en";

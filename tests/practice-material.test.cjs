@@ -76,6 +76,65 @@ test("activity drafts and results stay isolated and programming retains the orig
   assert.equal(reading.drafts("en.uk")[0].value.index, 7);
 });
 
+test("Chinese word lists introduce separators only from the saved cursor and preserve actual keystrokes", () => {
+  const {TypeActivities:activity, TypeEngine:engine, TypeInsights:insights} = load([
+    "engine.js", "courses.js", "development-courses.js", "programming-courses.js", "statement-drills.js",
+    "keywords.js", "catalog.js", "programming-material.js", "articles.js", "insights.js", "activities.js"
+  ]);
+  const fresh = activity.getLesson("zh", "zh-list-basic");
+  const words = fresh.targetWords;
+  const legacy = words.join("");
+  function reopen(index, wrong = "", text = legacy) {
+    const misses = wrong ? {[text[index]]:wrong.length} : {};
+    const saved = {version:1, text, index, wrong, correct:index, errors:wrong.length, attempts:index + wrong.length,
+      backspaces:0, elapsedMs:12500, status:"paused", route:"unit", misses};
+    const material = activity.lessonForDraft("zh", fresh.id, 1, saved);
+    const draft = activity.compatibleDraft(material, saved);
+    assert.ok(engine.validCheckpoint(material, draft));
+    assert.equal(draft.attempts, saved.attempts);
+    assert.equal(draft.elapsedMs, saved.elapsedMs);
+    assert.equal(draft.backspaces, saved.backspaces);
+    assert.equal(draft.route, saved.route);
+    assert.equal(material.characterCount, [...material.text].length);
+    return {material, draft};
+  }
+  const firstEnd = words[0].length, secondEnd = firstEnd + words[1].length;
+  const early = reopen(1);
+  assert.equal(early.material.text, fresh.text);
+  assert.equal(early.draft.index, 1);
+  const boundary = reopen(secondEnd);
+  assert.equal(boundary.material.text, words[0] + words.slice(1).join(" "));
+  assert.equal(boundary.material.text[boundary.draft.index], " ");
+  const midword = reopen(secondEnd + 1);
+  assert.equal(midword.material.text, words.slice(0, 2).join("") + words.slice(2).join(" "));
+  assert.equal(midword.draft.index, secondEnd + 1);
+  assert.equal(midword.draft.correct, secondEnd + 1);
+
+  for (const space of [" ", "　"]) {
+    const accepted = reopen(secondEnd, space + words[2] + "x").draft;
+    assert.equal(accepted.index, secondEnd + 1 + words[2].length);
+    assert.equal(accepted.wrong, "x");
+    assert.equal(accepted.correct, accepted.index);
+    assert.equal(accepted.errors, 1);
+    assert.equal(accepted.misses[" "], 1);
+    assert.equal(activity.compatibleDraft(activity.lessonForDraft("zh",fresh.id,1,accepted),accepted), accepted);
+  }
+  const replay = reopen(1, "", midword.material.text);
+  assert.equal(replay.material.text, midword.material.text, "backspacing before an omitted separator doesn't invalidate a resaved draft");
+  const unrelated = {...early.draft, text:fresh.text.replace(words[1], words[0])};
+  assert.equal(activity.compatibleDraft(activity.lessonForDraft("zh",fresh.id,1,unrelated),unrelated), null);
+  const lastBoundary = legacy.length - words.at(-1).length;
+  const almostDone = reopen(lastBoundary, " " + words.at(-1)).draft;
+  assert.equal(almostDone.index, lastBoundary);
+  assert.equal(almostDone.wrong, " " + words.at(-1));
+  const originalRecord = {language:"zh",lessonId:fresh.id,materialVersion:1,characters:legacy.length,cpm:80};
+  assert.ok(activity.progress([originalRecord], "zh").completed.has(fresh.id));
+  for (const material of [fresh,midword.material]) {
+    assert.equal(insights.compare({...originalRecord, materialVersion:material.materialVersion, characters:material.characterCount},
+      [originalRecord], r => r.language), null, "different separator workloads stay out of same-material comparisons");
+  }
+});
+
 test("only an exact legacy checkpoint migrates, preserving the cursor, error buffer, and target misses", () => {
   const { TypeProgrammingMaterial } = load(["engine.js", "programming-material.js"]);
   const old = { version:1, text:"f\nj", index:2, wrong:"x", attempts:5, correct:2, errors:3,

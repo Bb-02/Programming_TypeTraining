@@ -67,6 +67,8 @@
   overflow-wrap: normal;
   font-variant-ligatures: none;
 }
+.wordlist-reader [data-cue="␣"] { padding-inline: .3em; }
+.wordlist-reader .here[data-cue="␣"]::after { font: 600 .75em/1 var(--mono); }
 .wordlist-reader .article-paragraph.active-line::before { content: none; }
 
 /* Both input hints and auxiliary controls stay near the actual keyboard. */

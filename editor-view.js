@@ -40,14 +40,7 @@
       caret.classList.remove("can-glide");
       const isArticle = material.kind === "article";
       const isWordlist = material.format === "wordlist" && Boolean(material.targetWords?.length);
-      const wordStarts = new Set();
-      if (isWordlist) {
-        let start = 0;
-        for (const word of material.targetWords) {
-          wordStarts.add(start);
-          start += word.length + (material.locale === "zh" ? 0 : 1);
-        }
-      }
+      const wordStarts = isWordlist ? new Set(window.TypeArticles.wordStarts(material)) : null;
       code.classList.toggle("statement-drill", Boolean(material.statementDrill));
       scroll.classList.toggle("article-reader", isArticle);
       scroll.classList.toggle("wordlist-reader", isWordlist);
@@ -92,7 +85,8 @@
           glyph.textContent = char;
           if (whitespaceMarks[char]) glyph.dataset.cue = whitespaceMarks[char];
           if (isWordlist) {
-            // Keep spaces in the English input stream; Chinese gaps are purely visual.
+            // Attach the separator to its preceding word, including at visual line ends.
+            if (char === " " && material.locale === "zh") glyph.dataset.cue = "␣";
             if (wordStarts.has(offset)) {
               word = element("span", "code-word");
               word.setAttribute("role", "listitem");

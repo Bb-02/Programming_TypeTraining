@@ -73,7 +73,10 @@ test("word sheets have distinct standalone words and can be typed without manual
     const sheets = materials.list(locale, "wordlist");
     for (const sheet of sheets) {
       assert.ok(sheet.targetWords.length >= 40, sheet.id);
-      assert.equal(sheet.text, sheet.targetWords.join(locale === "zh" ? "" : " "), sheet.id);
+      assert.equal(sheet.text, sheet.targetWords.join(" "), sheet.id);
+      if (locale === "zh") assert.equal(sheet.materialVersion, 2);
+      const starts = materials.wordStarts(sheet);
+      for (const [i, word] of sheet.targetWords.entries()) assert.equal(sheet.text.slice(starts[i], starts[i] + word.length), word);
       for (const word of sheet.targetWords) {
         assert.match(word, locale === "zh" ? /^\p{Script=Han}+$/u : /^[a-z]+$/i);
         assert.ok(!words.has(word.toLowerCase()), "repeated word: " + word);
@@ -82,4 +85,9 @@ test("word sheets have distinct standalone words and can be typed without manual
     }
     assert.ok(sheets.length >= 6 && words.size >= 288);
   }
+});
+
+test("word boundaries follow actual separators in a resumed Chinese word sheet", () => {
+  const material = {text:"天空钥匙 出发 朋友", targetWords:["天空", "钥匙", "出发", "朋友"]};
+  assert.deepEqual(Array.from(materials.wordStarts(material)), [0, 2, 5, 8]);
 });

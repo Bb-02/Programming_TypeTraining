@@ -57,7 +57,7 @@ test('plain passages and game prompts run independently and reserve Tab for focu
   assert.equal(engine.snapshot().index, 4);
 });
 
-test('Chinese wordlists accept consecutive candidate commits across a restored word boundary', async () => {
+test('Chinese wordlists distinguish selecting an IME candidate from typing the separator after it', async () => {
   const window = {};
   vm.runInNewContext(readFileSync(path.join(__dirname, '..', 'articles.js'), 'utf8'), { window });
   const lesson = window.TypeArticles.list('zh', 'wordlist')[0];
@@ -68,6 +68,8 @@ test('Chinese wordlists accept consecutive candidate commits across a restored w
     const before = run.engine.snapshot().index;
     run.field.value += 'pin';
     run.event('input', {isComposing:true, inputType:'insertCompositionText'});
+    const selectCandidate = run.event('keydown', {key:' ', code:'Space', isComposing:true, keyCode:229});
+    assert.equal(selectCandidate.defaultPrevented, false);
     assert.equal(run.engine.snapshot().index, before);
     run.field.value = lesson.text.slice(0, before) + text;
     run.event('compositionend');
@@ -76,16 +78,36 @@ test('Chinese wordlists accept consecutive candidate commits across a restored w
   await commit(first);
   const draft = run.engine.checkpoint();
   assert.equal(draft.index, first.length);
+  assert.equal(lesson.text[draft.index], ' ');
   run.engine.reset();
   assert.ok(run.engine.restore(lesson, draft));
   run.engine.resume();
+  run.type(' ');
+  assert.equal(run.engine.snapshot().index, first.length + 1);
+  run.key('Backspace');
+  assert.equal(run.engine.snapshot().index, first.length);
+  run.type('\u3000');
+  assert.equal(run.field.value, first + ' ');
   await commit(second);
-  assert.equal(run.engine.snapshot().index, first.length + second.length);
-  for (const word of rest) await commit(word);
+  assert.equal(run.engine.snapshot().index, first.length + 1 + second.length);
+  for (const word of rest) {
+    run.type(' ');
+    await commit(word);
+  }
   assert.equal(run.results.length, 1);
   assert.equal(run.results[0].characters, lesson.characterCount);
   assert.equal(run.results[0].accuracy, 100);
-  assert.equal(run.results[0].backspaces, 0);
+  assert.equal(run.results[0].backspaces, 1);
+});
+
+test('full-width spaces remain strict in English wordlists, articles and code', () => {
+  for (const [kind, locale, format] of [['article','en','wordlist'], ['article','zh','passage'], ['code','cpp',undefined]]) {
+    const run = exercise({kind, locale, format, text:'one two'});
+    run.type('one');
+    run.type('\u3000');
+    assert.equal(run.engine.snapshot().index, 3);
+    assert.equal(run.engine.snapshot().errors, 1);
+  }
 });
 
 test('first attempts survive a draft; retries, batch input, IME, correction and pauses do not create slow keys', async () => {

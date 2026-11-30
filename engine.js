@@ -35,6 +35,7 @@
     if (correctionMode !== 'retry') correctionMode = 'backspace';
     let text = '';
     let indentWithTab = false;
+    let acceptFullWidthSpace = false;
     let index = 0;
     let characters = 0;
     let wrong = '';
@@ -104,6 +105,7 @@
       text = normalize(material);
       // The original string API used code indentation. Plain documents opt in.
       indentWithTab = typeof material === 'string' || material?.indentWithTab === true;
+      acceptFullWidthSpace = material?.acceptFullWidthSpace === true;
     }
 
     function start(material) {
@@ -204,6 +206,7 @@
         const target = index < text.length ? String.fromCodePoint(text.codePointAt(index)) : '';
         // An IME may alternate the two double quotes independently of our cursor.
         const matches = character === target ||
+          (acceptFullWidthSpace && target === ' ' && character === '\u3000') ||
           (target === '“' && character === '”') || (target === '”' && character === '“');
         attempts++;
         if (measure && target) tracker?.observe(index, matches, performance.now());

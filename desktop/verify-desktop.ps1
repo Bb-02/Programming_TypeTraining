@@ -135,7 +135,8 @@ $query = @'
         articles: window.TypeArticles.list(undefined, 'passage').length,
         vocabulary: ['zh','en'].every(scope => window.TypeArticles.list(scope,'vocabulary').length >= 5),
         wordlists: ['zh','en'].every(scope => window.TypeArticles.list(scope,'wordlist').length === 6 &&
-            window.TypeArticles.getLesson(scope).targetWords.length === 48),
+            window.TypeArticles.list(scope,'wordlist').every(sheet => sheet.targetWords.length === 48 &&
+                sheet.text === sheet.targetWords.join(' '))),
         stl: window.TypeCatalog.unitsFor('cpp').find(unit => unit.id === 'stl')?.lessons.length,
         javaKeywords: window.TypeCatalog.keywords('java').length,
         keyboard: document.querySelector('#keyboard').childElementCount,

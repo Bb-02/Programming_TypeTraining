@@ -75,7 +75,8 @@ async function run() {
     }
     async function key(key, code, windowsVirtualKeyCode, modifiers = 0) {
       const event = {key,code,windowsVirtualKeyCode,modifiers};
-      await cdp("Input.dispatchKeyEvent", {type:"keyDown",...event,...(key === "Enter" ? {text:"\r"} : {})});
+      const text = key === "Enter" ? "\r" : key === " " ? " " : undefined;
+      await cdp("Input.dispatchKeyEvent", {type:"keyDown",...event,text});
       await cdp("Input.dispatchKeyEvent", {type:"keyUp",...event});
     }
     const insert = text => cdp("Input.insertText", {text});
@@ -238,7 +239,7 @@ async function run() {
     assert.equal(zh.format, "wordlist");
     assert.match(await value("#page-sub"), /48 个词/);
     assert.equal(await evaluate("document.querySelectorAll('#code [role=listitem]').length"), 48);
-    assert.equal(await value("#code .source"), zh.targetWords.join(""));
+    assert.equal(await value("#code .source"), zh.targetWords.join(" "));
     assert.equal(await value("#speed-unit"), "字/分");
     assert.equal(await evaluate("document.querySelector('#keyboard').getBoundingClientRect().height"), 0);
     async function checkChineseInputAnchor() {
@@ -254,16 +255,23 @@ async function run() {
         'IME input belongs just below the highlighted character: ' + JSON.stringify(geometry));
     }
     await checkChineseInputAnchor();
-    await cdp("Input.imeSetComposition", {text:"yu",selectionStart:2,selectionEnd:2});
+    await cdp("Input.imeSetComposition", {text:"tian'kong",selectionStart:9,selectionEnd:9});
     await checkChineseInputAnchor();
     assert.equal(await value("#progress"), "0");
     await point(blank);
     assert.equal(await focused(), "typing");
     const firstWord = zh.targetWords[0];
     await insert(firstWord);
+    assert.equal(await value("#code .here"), " ");
+    assert.match(await value("#input-hint"), /空格/);
     assert.equal(await value("#progress"), String(firstWord.length));
-    assert.equal(await value("#code .current-word"), zh.targetWords[1]);
+    await key(" ", "Space", 32);
+    assert.equal(await value("#progress"), String(firstWord.length + 1));
+    assert.equal((await value("#code .current-word")).trim(), zh.targetWords[1]);
     assert.match(await value("#position"), /第 2 \/ 48 个词/);
+    await key("Backspace", "Backspace", 8);
+    assert.equal(await value("#code .here"), " ");
+    assert.equal(await value("#progress"), String(firstWord.length));
     await click("#workspace-home");
     await click("#home-english");
     assert.ok(await pageIs("topic"));
@@ -293,11 +301,18 @@ async function run() {
     await click("#home-chinese");
     await openRecommendedLesson();
     assert.equal(await value("#progress"), String(firstWord.length));
+    assert.equal(await value("#code .here"), " ");
+    await key(" ", "Space", 32);
     assert.match(await value("#position"), /第 2 \/ 48 个词/);
-    await insert(zh.text.slice(firstWord.length));
+    await insert(zh.text.slice(firstWord.length + 1));
     assert.match(await value("#finish-next"), /下一张词表/);
     assert.match(await value("#finish-score"), /字\/分/);
     assert.doesNotMatch(await value("#finish-note"), /切回英文/);
+    const zhRecord = await evaluate("TypePracticeStore.create('articles').records().find(r => r.language === 'zh')");
+    assert.equal(zhRecord.accuracy, 100);
+    assert.equal(zhRecord.characters, zh.text.length, "Progress includes typed separators");
+    assert.equal(zhRecord.cpm, Math.round(zh.targetWords.join("").length * 60000 / Math.max(1000, zhRecord.elapsedMs)),
+      "Chinese speed counts the words' characters, excluding separator spaces");
     await click("#finish-home");
     await click("#home-keyboard");
     await click("#home-history");
@@ -529,6 +544,49 @@ async function run() {
     await openRecommendedLesson();
     assert.equal(await value("#page-title"), "厨房里的动作");
     assert.equal(await value("#progress"), "2");
+
+    // Resume a v1.5 sheet whose error buffer holds the space after 天空钥匙.
+    await click("#workspace-home");
+    await cdp("Page.reload");
+    await eventually(() => evaluate("document.querySelector('#home-chinese')?.offsetWidth"));
+    const oldBoundary = await evaluate(`(() => {
+      const sheet = TypeArticles.getLesson('zh','zh-list-basic');
+      const field = document.createElement('textarea');
+      const engine = TypeEngine.create();
+      engine.bind(field);
+      engine.start({text:sheet.targetWords.join('')});
+      field.value = '天空钥匙 ';
+      field.dispatchEvent(new InputEvent('input', {inputType:'insertText'}));
+      engine.pause();
+      const checkpoint = engine.checkpoint();
+      TypePracticeStore.create('articles').saveDraft('zh', sheet.id,
+        {...checkpoint, round:1, route:'guided', savedAt:Date.now()});
+      return [checkpoint.index, checkpoint.wrong, checkpoint.errors, checkpoint.misses];
+    })()`);
+    assert.deepEqual(oldBoundary, [4, " ", 1, {"出":1}]);
+    await click("#home-chinese");
+    await openRecommendedLesson();
+    assert.equal(await evaluate("document.querySelector('#typing').value"), "天空钥匙 ");
+    assert.equal(await value("#accuracy"), "100");
+    assert.equal(await value("#progress"), "5");
+    assert.equal(await value("#code .here"), "出");
+    assert.match(await value("#position"), /第 3 \/ 48 个词/);
+    await insert("出发");
+    await key(" ", "Space", 32);
+    await insert("朋友");
+    await click("#workspace-home");
+    await cdp("Page.reload");
+    await eventually(() => evaluate("document.querySelector('#home-chinese')?.offsetWidth"));
+    await click("#home-chinese");
+    await openRecommendedLesson();
+    assert.equal(await evaluate("document.querySelector('#typing').value"), "天空钥匙 出发 朋友");
+    assert.equal(await value("#progress"), "10");
+    assert.equal(await value("#code .here"), " ");
+    assert.match(await value("#position"), /第 4 \/ 48 个词/);
+    await key(" ", "Space", 32);
+    assert.equal(await value("#code .here"), "颜");
+    assert.equal(await value("#accuracy"), "100");
+    assert.match(await value("#position"), /第 5 \/ 48 个词/);
     assert.deepEqual(exceptions, [], "No uncaught browser exceptions");
     console.log("PASS lobby → topic chapters → explicit practice, narrow chapter navigation, independent drafts, native browser back/forward to the selected chapter and lesson, preserved search and history focus, pointer focus, bilingual IME and C++ STL");
   } finally {

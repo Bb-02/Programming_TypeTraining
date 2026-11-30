@@ -33,6 +33,26 @@
   }
   function lessonForDraft(scope, id, round, saved) {
     const current = getLesson(scope, id, round);
+    if (current?.format === "wordlist" && scope === "zh" && saved && saved.text !== current.text) {
+      if (!TypeEngine.validCheckpoint(saved.text, saved)) return current;
+      const words = current.targetWords;
+      const legacy = words.join("");
+      let omitted = current.text.length - saved.text.length;
+      if (saved.text === legacy) {
+        // A separator is needed only at boundaries the learner has not yet passed.
+        omitted = 0;
+        let boundary = words[0].length;
+        while (omitted < words.length - 1 && boundary < saved.index) {
+          omitted++;
+          boundary += words[omitted].length;
+        }
+      }
+      if (omitted <= 0 || omitted >= words.length) return current;
+      const text = words.slice(0, omitted).join("") + words.slice(omitted).join(" ");
+      // A resaved transition must match this exact word sheet and gap pattern.
+      if (saved.text !== legacy && text !== saved.text) return current;
+      return {...current, text, characterCount:[...text].length, materialVersion:1};
+    }
     if (current?.statementDrill && saved && saved.text !== current.code) {
       for (let edition = current.materialVersion - 1; edition >= 2; edition--) {
         const previous = getLesson(scope, id, round, edition);
@@ -50,8 +70,39 @@
     return programming.fromLesson(lesson, scope);
   }
   function compatibleDraft(lesson, saved) {
-    if (lesson.kind === "article") return TypeEngine.validCheckpoint(lesson.text, saved) ? saved : null;
-    return TypeProgrammingMaterial.compatibleDraft(lesson, saved);
+    if (lesson.kind !== "article") return TypeProgrammingMaterial.compatibleDraft(lesson, saved);
+    if (TypeEngine.validCheckpoint(lesson.text, saved)) return saved;
+    if (lesson.format !== "wordlist" || lesson.locale !== "zh" || !saved ||
+        saved.text !== lesson.targetWords.join("") || !TypeEngine.validCheckpoint(saved.text, saved) ||
+        !lesson.text.startsWith(saved.text.slice(0, saved.index))) return null;
+    const draft = {...saved, text:lesson.text};
+    if (lesson.text[saved.index] !== " " || !saved.wrong) return draft;
+
+    // The v1.5 error buffer may already contain the new separator and the next word.
+    let matched = 0;
+    for (const char of saved.wrong) {
+      const normalized = char === "　" && lesson.acceptFullWidthSpace ? " " : char;
+      if (!lesson.text.startsWith(normalized, saved.index + matched)) break;
+      matched += char.length;
+    }
+    if (!matched) return draft;
+    const oldTarget = String.fromCodePoint(saved.text.codePointAt(saved.index));
+    const buffered = [...saved.wrong].length;
+    const misses = {...saved.misses};
+    if (!(misses[oldTarget] >= buffered)) return draft;
+    const wrong = saved.wrong.slice(matched);
+    const index = saved.index + matched;
+    // A draft cannot represent a completed result. Leave that buffer available for correction.
+    if (index === lesson.text.length && !wrong) return draft;
+    const remaining = [...wrong].length;
+    const accepted = buffered - remaining;
+    misses[oldTarget] -= buffered;
+    if (!misses[oldTarget]) delete misses[oldTarget];
+    if (remaining && index < lesson.text.length) {
+      const target = String.fromCodePoint(lesson.text.codePointAt(index));
+      misses[target] = (misses[target] || 0) + remaining;
+    }
+    return {...draft, index, wrong, correct:saved.correct + accepted, errors:saved.errors - accepted, misses};
   }
   function createStores(onWriteError) {
     const stores = new Map(["programming", "keyboard", "articles"].map(id => [id, TypePracticeStore.create(id, onWriteError)]));
