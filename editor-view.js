@@ -191,7 +191,7 @@
       const oldTop = scroll.scrollTop;
 
       // Windows positions its candidate window from the real textarea, not the painted caret.
-      const imeGap = 6;
+      const imeGap = 2;
       const below = previous?.imeBelow;
       field.style.left = x + "px";
       field.style.top = (below ? y + height + imeGap : y) + "px";
