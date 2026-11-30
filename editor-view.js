@@ -191,14 +191,15 @@
       const oldTop = scroll.scrollTop;
 
       // Windows positions its candidate window from the real textarea, not the painted caret.
-      const imeGap = 2;
+      // Align the bottom of the native editing line; its own height otherwise adds a second gap.
+      const imeGap = 6;
       const below = previous?.imeBelow;
       field.style.left = x + "px";
-      field.style.top = (below ? y + height + imeGap : y) + "px";
+      field.style.top = (below ? y + height + imeGap - field.offsetHeight : y) + "px";
       if (reveal) {
         const pad = 12;
         const verticalPreview = scroll.classList.contains("article-reader") ? Math.min(height + 6, scroll.clientHeight / 5) : 2;
-        const bottomSpace = Math.max(verticalPreview, below ? imeGap + field.offsetHeight : 0);
+        const bottomSpace = Math.max(verticalPreview, below ? imeGap : 0);
         if (y < oldTop + 2) scroll.scrollTop = Math.max(0, y - pad);
         else if (y + height > oldTop + scroll.clientHeight - bottomSpace) {
           scroll.scrollTop = y + height + Math.max(pad, bottomSpace) - scroll.clientHeight;

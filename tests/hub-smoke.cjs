@@ -242,10 +242,10 @@ async function run() {
         const glyph = document.querySelector('#code .here').getBoundingClientRect();
         const input = document.querySelector('#typing').getBoundingClientRect();
         const caret = document.querySelector('.editor-caret').getBoundingClientRect();
-        return {gap:input.top - glyph.bottom, dx:input.left - glyph.left,
+        return {gap:input.bottom - glyph.bottom, dx:input.left - glyph.left,
           caretY:caret.top - glyph.top, visible:input.bottom <= document.querySelector('#editor-scroll').getBoundingClientRect().bottom + 1};
       })()`);
-      assert.ok(Math.abs(geometry.gap - 2) <= 1 && Math.abs(geometry.dx) <= 1 &&
+      assert.ok(Math.abs(geometry.gap - 6) <= 1 && Math.abs(geometry.dx) <= 1 &&
         Math.abs(geometry.caretY) <= 1 && geometry.visible,
         'IME input belongs just below the highlighted character: ' + JSON.stringify(geometry));
     }

@@ -874,8 +874,8 @@ function exerciseBrowser() {
       input().dispatchEvent(new InputEvent('input', { data: 'ji', inputType: 'insertCompositionText', isComposing: true, bubbles: true }));
       expect(Number(get('#progress').textContent) === chinese.index && get('.preedit-text').textContent.includes('ji'),
         'Pinyin is visible near the target without advancing the lesson');
-      expect(Math.abs(input().getBoundingClientRect().top - get('#code .here').getBoundingClientRect().bottom - 2) <= 1,
-        'In a Chinese code comment the real IME input clears the target glyph');
+      expect(Math.abs(input().getBoundingClientRect().bottom - get('#code .here').getBoundingClientRect().bottom - 6) <= 1,
+        'In a Chinese code comment the bottom of the editing line stays just below the glyph');
     }
     startPinyin();
     input().value = prefix;
