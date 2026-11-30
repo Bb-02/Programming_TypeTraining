@@ -124,17 +124,17 @@
 
   function focusId(record, kind, target) {
     const id = ["focus", record.lessonId, record.round || 1, kind, encodeURIComponent(target).replace(/~/g,"%7E")].join("~");
-    return id + (record.materialVersion === 3 ? "~v3" : "");
+    return id + ([3, 4].includes(record.materialVersion) ? "~v" + record.materialVersion : "");
   }
   function makeDrill(scope, id, lookup) {
     const parts = id.split("~");
-    if (!(parts.length === 5 || parts.length === 6 && parts[5] === "v3") ||
+    if (!(parts.length === 5 || parts.length === 6 && /^v[34]$/.test(parts[5])) ||
         !/^[\w-]+$/.test(parts[1]) || !/^[12]$/.test(parts[2])) return null;
     const [,base,round,kind,encoded] = parts;
     let target;
     try { target = decodeURIComponent(encoded); } catch { return null; }
     if (kind === "keys" ? !directKey.test(target) : kind !== "words" || !/^[A-Za-z_][A-Za-z_0-9']{1,47}$/.test(target)) return null;
-    const original = lookup(scope,base,Number(round),parts[5] === "v3" ? 3 : 2);
+    const original = lookup(scope,base,Number(round),parts[5] ? Number(parts[5].slice(1)) : 2);
     if (!original) return null;
     const source = original.code ?? original.text;
     if (!source.includes(target)) return null;
@@ -159,7 +159,8 @@
     if (text.length < 70) text = Array(Math.min(4,Math.ceil(70 / Math.max(1,text.length)))).fill(text).join(joiner);
     const name = keyName(target);
     return {id, originalId:base, title:"巩固 · " + name, description:"重练《" + original.title + "》中的片段。",
-      kind:article ? "article" : original.kind === "keys" ? "keys" : "code", filename:original.filename, code:text, text, locale:scope,
+      kind:article ? "article" : original.kind === "keys" ? "keys" : "code", format:original.format,
+      filename:original.filename, code:text, text, locale:scope,
       paragraphCount:text.split("\n").length, characterCount:Array.from(text.replace(/\n/g,"")).length, wordCount:text.split(/\s+/).length,
       steps:[{from:1,to:text.split("\n").length,title:"练稳「" + name + "」",body:"按原文跟打，先保持准确，再让前后几个键连起来。"}]};
   }

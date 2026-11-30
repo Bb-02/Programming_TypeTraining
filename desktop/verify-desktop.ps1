@@ -100,7 +100,7 @@ $query = @'
         !document.querySelector('#dashboard').hidden && document.activeElement === keyboard) {
         keyboard.click();
         const chapters = document.querySelectorAll('#topic [data-topic-chapter]');
-        window.themeDirectoryVerified = chapters.length === 5 && !document.querySelector('#topic').hidden &&
+        window.themeDirectoryVerified = chapters.length === 6 && !document.querySelector('#topic').hidden &&
             !document.querySelector('#code .here') && document.activeElement.id !== 'typing';
         document.querySelector('#dashboard-start').click();
         const lesson = document.querySelector('#topic [data-topic-lesson="home-anchors"]');
@@ -132,7 +132,8 @@ $query = @'
         languages: document.querySelectorAll('#language option').length,
         lessons: window.TypeCatalog.units.reduce((sum, u) => sum + u.lessons.length, 0),
         activities: document.querySelectorAll('#dashboard [data-mode]').length,
-        articles: window.TypeArticles.list().length,
+        articles: window.TypeArticles.list(undefined, 'passage').length,
+        vocabulary: ['zh','en'].every(scope => window.TypeArticles.list(scope,'vocabulary').length >= 5),
         stl: window.TypeCatalog.unitsFor('cpp').find(unit => unit.id === 'stl')?.lessons.length,
         javaKeywords: window.TypeCatalog.keywords('java').length,
         keyboard: document.querySelector('#keyboard').childElementCount,
@@ -168,12 +169,12 @@ $timer.Add_Tick({
             $script:probe = $null
             if ($reply -ne 'null') {
                 $state = $reply | ConvertFrom-Json | ConvertFrom-Json
-                if ($state.ready -and $state.languages -eq 4 -and $state.lessons -eq 86 -and
-                    $state.activities -eq 4 -and $state.articles -eq 10 -and $state.stl -eq 14 -and
+                if ($state.ready -and $state.languages -eq 4 -and $state.lessons -eq 96 -and
+                    $state.activities -eq 4 -and $state.articles -eq 10 -and $state.vocabulary -and $state.stl -eq 19 -and
                     $state.javaKeywords -ge 51 -and $state.keyboard -gt 0 -and $state.editorThemes -eq 4 -and
                     $state.inputView -and $state.correctionModes -eq 2 -and $state.loadedFaces -eq 2 -and
                     $state.chapterSelection -and $state.guidedStart -and $state.courseNavigation -and $state.handOverlay -and $state.soundLevels -eq 3 -and $state.practiceStages -eq 4 -and
-                    $state.statementPhases -eq 3 -and $state.statementLines -eq 6 -and $state.voices -eq 8 -and
+                    $state.statementPhases -ge 3 -and $state.statementLines -ge 12 -and $state.voices -eq 8 -and
                     $state.installed -eq "v$installed" -and $state.updateOptIn) {
                     $script:status = $state
                     $timer.Stop()

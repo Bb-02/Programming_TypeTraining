@@ -5,7 +5,7 @@
   function article(locale, id, title, description, paragraphs) {
     const text = paragraphs.map(paragraph => paragraph.text).join("\n");
     return {
-      kind: "article", locale, id, title, description, text,
+      kind: "article", format: "passage", locale, id, title, description, text,
       paragraphCount: paragraphs.length,
       characterCount: Array.from(text.replace(/\n/g, "")).length,
       wordCount: locale === "en" ? text.match(/\S+/g).length : null,
@@ -201,8 +201,118 @@
     ])
   ];
 
-  const list = locale => catalog.filter(article => locale === undefined || article.locale === locale);
+  function vocabulary(locale, id, title, description, words, phrases, firstUse, secondUse) {
+    const chinese = locale === "zh";
+    const groups = [
+      { title:"认准这组词", text:words.join(chinese ? "、" : " "),
+        body:chinese ? "按屏幕上的词逐个选词上屏。词与词之间输入中文顿号。" : "每两个词之间按一次空格，到行尾按 Enter。" },
+      { title:"连成常用搭配", text:phrases.join(chinese ? "，" : ", "),
+        body:chinese ? "把熟悉的词连成短语，在中文逗号处停一下，再输入下一组。" : "把搭配连起来输入。相邻搭配之间有一个英文逗号和一个空格。" },
+      { title:"把词放进句子", text:firstUse,
+        body:chinese ? "可以按意思分词输入，确认候选词后接着打。" : "在句子里认出刚才的词，注意句首的大写字母。" },
+      { title:"换个语境再用一次", text:secondUse,
+        body:chinese ? "跟打最后一组，留意熟悉的词在新句子里的位置。" : "跟打最后一组，留意熟悉的词和前后单词之间的空格。" }
+    ];
+    return { ...article(locale, id, title, description, groups), format:"vocabulary", targetWords:words };
+  }
+
+  catalog.push(
+    vocabulary("zh", "zh-words-transit", "乘车与换乘", "从进站到出站，练出行时常用的双字词。",
+      ["入口", "车票", "站台", "车厢", "换乘", "出口", "方向", "终点"],
+      ["找到入口", "出示车票", "走上站台", "进入车厢", "换乘地铁", "寻找出口", "确认方向", "到达终点"],
+      "我在入口收好车票，走上站台，在第一节车厢旁等你。",
+      "这趟车的终点在城北。先确认方向，到下一站换乘，离南边的出口更近。"),
+    vocabulary("zh", "zh-words-kitchen", "厨房里的动作", "把洗、切、盛等动作连成一顿饭的准备过程。",
+      ["清洗", "沥干", "切片", "搅拌", "加热", "翻面", "调味", "装盘"],
+      ["清洗青菜", "沥干水分", "土豆切片", "轻轻搅拌", "小火加热", "用铲子翻面", "加盐调味", "出锅装盘"],
+      "土豆清洗后沥干水分，切片下锅。等一面变黄，再轻轻翻面。",
+      "小锅加热时慢慢搅拌汤汁，尝过味道再调味，等土豆装盘后浇上去。"),
+    vocabulary("zh", "zh-words-weather", "看懂天气预报", "练习描述天色、风向和气温变化的词。",
+      ["清晨", "多云", "阵雨", "雷声", "风向", "气温", "湿度", "傍晚"],
+      ["清晨出门", "多云转晴", "局部阵雨", "远处的雷声", "观察风向", "记录气温", "湿度上升", "傍晚回家"],
+      "清晨的预报说今天多云。中午传来雷声，一场阵雨把路面洗得发亮。",
+      "傍晚我又记了一次气温和湿度。爷爷看着阳台上飘动的布条，说风向也变了。"),
+    vocabulary("zh", "zh-words-files", "整理电脑文件", "选准常用操作词，写出整理文件的过程。",
+      ["新建", "文件夹", "复制", "粘贴", "重命名", "保存", "撤销", "备份"],
+      ["新建目录", "打开文件夹", "复制照片", "粘贴到桌面", "批量重命名", "保存修改", "撤销操作", "保留备份"],
+      "先新建一个文件夹，把照片复制过来，再粘贴刚才选中的几份笔记。",
+      "给笔记重命名以后记得保存。要是改错了，可以先撤销，再去备份里找原件。"),
+    vocabulary("zh", "zh-words-parcel", "收发一件包裹", "练习地址、签收和退换货消息里的常见词。",
+      ["包裹", "地址", "邮编", "寄件", "运费", "单号", "签收", "退货"],
+      ["打包包裹", "核对地址", "填写邮编", "预约寄件", "预付运费", "保留单号", "本人签收", "申请退货"],
+      "寄件前我又核对了一遍地址和邮编，把写好的标签贴在包裹侧面。",
+      "店员把运费和单号写在收据上。她说签收后可以凭这张收据申请退货。"),
+    vocabulary("zh", "zh-words-calendar", "约时间与改计划", "用时间和安排相关的词练习工作消息。",
+      ["日程", "预约", "推迟", "提前", "取消", "确认", "空档", "提醒"],
+      ["查看日程", "预约场地", "推迟见面", "提前通知", "取消聚会", "确认时间", "留个空档", "设置提醒"],
+      "我打开日程，发现周五下午有个空档，就发消息预约了楼下的场地。",
+      "请提前确认人数。打算推迟或取消的话，记得给大家发个提醒。"),
+    vocabulary("zh", "zh-words-homophones", "同音词挑字", "在不同的搭配里区分读音相同的常用词。",
+      ["公式", "公示", "期中", "其中", "权利", "权力", "工夫", "功夫"],
+      ["代入公式", "张榜公示", "期中考试", "其中一题", "维护权利", "行使权力", "抽点工夫", "功夫电影"],
+      "期中考试的答案已经公示，其中一道题只要代入公式就能算出来。",
+      "我抽了点工夫写影评。这部功夫电影讲的是普通人的权利，以及谁有权力替他们做决定。"),
+    vocabulary("zh", "zh-words-directions", "给朋友指路", "在连续输入中分清方向、距离和地点。",
+      ["路口", "直行", "左转", "右转", "对面", "附近", "斜坡", "尽头"],
+      ["穿过路口", "沿河直行", "靠边左转", "下桥右转", "马路对面", "车站附近", "走上斜坡", "来到尽头"],
+      "出了车站先直行，到第二个路口左转。我就在书店对面的树下等你。",
+      "附近还有一条近路。下桥后右转，走上斜坡，巷子尽头就是书店。"),
+    vocabulary("en", "en-words-station", "At the Station", "在常见出行词和站内短语里练习空格。",
+      ["ticket", "station", "platform", "train", "track", "seat", "gate", "exit"],
+      ["return ticket", "next station", "empty platform", "early train", "track number", "window seat", "south gate", "main exit"],
+      "Keep your ticket until you leave the station. Our train is waiting beside the long platform.",
+      "Check the track number at the gate. I saved you a seat near the exit."),
+    vocabulary("en", "en-words-desk", "On the Desk", "把桌面物品的名称连成常用搭配。",
+      ["paper", "pencil", "eraser", "folder", "stamp", "clip", "note", "label"],
+      ["plain paper", "sharp pencil", "small eraser", "blue folder", "postage stamp", "metal clip", "short note", "address label"],
+      "Take a sheet of paper from the folder. Write a note in pencil and leave room for the address label.",
+      "The stamp is under the metal clip. If the address looks wrong, use the eraser before you send it."),
+    vocabulary("en", "en-words-weather", "A Change in the Weather", "用描述天气的词练相似字母和词尾。",
+      ["cloud", "wind", "rain", "storm", "shade", "frost", "breeze", "fog"],
+      ["dark cloud", "strong wind", "light rain", "summer storm", "cool shade", "early frost", "gentle breeze", "thick fog"],
+      "A single cloud grew dark in the afternoon. The wind picked up, and a little rain soon became a storm.",
+      "In spring, frost still forms in the shade. A warm breeze usually clears the fog by noon."),
+    vocabulary("en", "en-words-kitchen", "From Bowl to Plate", "在食谱短语里练动词和词间空格。",
+      ["wash", "slice", "peel", "stir", "pour", "heat", "taste", "serve"],
+      ["wash the carrots", "slice the bread", "peel a potato", "stir the soup", "pour some milk", "heat the oil", "taste the sauce", "serve dinner"],
+      "First wash the carrots and peel the potato. Then slice them thinly and heat the oil in a deep pan.",
+      "Next pour in the milk and stir the soup slowly. Ask a friend to taste it before you serve dinner."),
+    vocabulary("en", "en-words-files", "Files and Folders", "用常见电脑操作词写出整理文件的顺序。",
+      ["open", "save", "copy", "paste", "rename", "close", "undo", "move"],
+      ["open a folder", "save a draft", "copy the title", "paste the text", "rename a file", "close the window", "undo a change", "move the photo"],
+      "First open the letter, copy the address, and paste it into the form. Remember to save your draft.",
+      "You can rename the file and move it into the folder. To undo the last change, press the arrow before you close the window."),
+    vocabulary("en", "en-words-contractions", "Everyday Contractions", "练习八个常用缩写里的英文直撇号。",
+      ["I'm", "you're", "it's", "we're", "don't", "can't", "we'll", "I'll"],
+      ["I'm ready", "you're early", "it's cold", "we're here", "don't wait", "can't stay", "we'll see", "I'll call"],
+      "I'm glad you're early. Since it's cold and we're both here, let's wait inside.",
+      "If I can't find a table, I'll call you. Please don't leave yet. I'm sure we'll think of something."),
+    vocabulary("en", "en-words-spellings", "One Letter Apart", "对照拼写相近的词，在句子中把词尾打稳。",
+      ["quiet", "quite", "later", "latter", "lose", "loose", "than", "then"],
+      ["quiet street", "quite close", "later today", "the latter choice", "lose a key", "loose change", "more than once", "just then"],
+      "The street was quiet and the shop was quite close. Of the two buses, I took the latter and arrived later than planned.",
+      "Keep the loose change in your pocket so you won't lose it. Pay the driver first, then find a seat."),
+    vocabulary("en", "en-words-calendar", "Making Time", "在日程消息中反复练习时间与安排的拼写。",
+      ["early", "late", "today", "tomorrow", "confirm", "cancel", "plan", "remind"],
+      ["early start", "late lunch", "free today", "until tomorrow", "confirm a time", "cancel a meeting", "plan ahead", "remind a friend"],
+      "Let's plan the trip today and confirm the time tomorrow. An early train would give us time for a late lunch.",
+      "Please remind me to call the station. If the last train is full, we can cancel the booking.")
+  );
+
+  const list = (locale, format) => catalog.filter(item =>
+    (locale === undefined || item.locale === locale) && (format === undefined || item.format === format));
   const getLesson = (locale, id) => catalog.find(article =>
     article.locale === locale && (id === undefined || article.id === id)) || null;
-  window.TypeArticles = { list, getLesson };
+  function groups(locale) {
+    const chinese = locale === "zh";
+    return [
+      {id:"articles", title:chinese ? "中文短篇" : "英文短篇",
+        description:chinese ? "逐段跟打原创短篇，练习中文组词、标点和换段。" : "逐段跟打原创短篇，练习大小写、空格和英文标点。",
+        lessons:list(locale, "passage")},
+      {id:"vocabulary", title:chinese ? "中文词汇" : "英文词汇",
+        description:chinese ? "从一组常用词开始，接着打词语搭配，再把它们放进两段话里。" : "每次练八个相关的词，从单词、常用搭配，练到句子里的拼写与空格。",
+        lessons:list(locale, "vocabulary")}
+    ];
+  }
+  window.TypeArticles = { list, getLesson, groups };
 })();

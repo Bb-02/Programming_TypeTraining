@@ -20,10 +20,15 @@
     "a = [" + values + "]", "int[] a = {" + values + "};");
   const lesson = (id, title, description, ...blocks) => ({ id, title, description, blocks, kind: "code" });
   const keys = (id, title, description, blocks, reinforcement) => ({ id, title, description, blocks, reinforcement, kind: "keys" });
+  const drillStage = (title, body, locating, consolidation) => ({ title, body, rounds: [locating, consolidation] });
+  function scenario(id, title, description, opening, ...stages) {
+    const rounds = opening.rounds.map(text => [common(opening.title, opening.body, text)]);
+    return {...keys(id, title, description, ...rounds), stages};
+  }
 
   const curriculum = [
     {
-      id: "keyboard", title: "键位与指法", description: "从 F、J 的凸点起步，逐排熟悉字母、数字与标点，最后将击键动作连成短词。",
+      id: "keyboard", title: "键位与指法", description: "从 F、J 的凸点起步，逐排熟悉字母、数字与标点，再把它们用在行程、文件名和日常留言里。",
       lessons: [
         keys("home-anchors", "F、J 与空格", "用两个食指找到凸点，再用拇指分开每组。",
           [
@@ -252,6 +257,56 @@
             common("练习交接处", "str 的三个字母都由左手开始处理；遇到 i 时让右中指接过去。", "str stri ing ring"),
             common("从短词扩展到完整词", "先写 ring，再写含同一结尾的 string。名字 strings 还需要左无名指收尾。", "ring string strings")
           ]
+        ),
+        scenario("mixed-tickets", "票面上的字母和编号", "把票面上的车次、站台和座位抄进一条行程记录。",
+          drillStage("认车次", "车次开头是大写字母。敲完字母就松开 Shift，再打同组的数字。",
+            "G12 D308 G17 D830", "G604 D913 G406 D319"),
+          drillStage("对站台", "站台编号有时先写字母，有时先写数字。字母和数字之间紧挨着。",
+            "Gate A3, Gate B12, Gate C7.", "Gate 2A, Gate 11B, Gate 3C."),
+          drillStage("找座位", "Car 后面是车厢号，Seat 或 Seats 后面是带字母的座位号。遇到并排座位就用斜杠隔开。",
+            "Car 04, Seat 12A. Car 08, Seat 6F.", "Seats 7C/7D (Car 11), Seat 15D (Car 02)."),
+          drillStage("抄一张票", "把车次、上车口和座位放在一行。逗号后空一格再接下一项。",
+            "Train G17, Gate B12, Car 04, Seat 12A.", "D319 (Gate 3C), Car 11, Seats 7C/7D.")
+        ),
+        scenario("mixed-schedule", "日期、时间与预约", "录入预约时间，把日期和地点连成一条日历提醒。",
+          drillStage("录入时间", "冒号和分号共用一个键。左手按住 Shift，右小指敲分号键，松开 Shift 再输分钟。",
+            "Mon 09:05 Tue 14:20 Fri 08:45", "Wed 07:50 Thu 16:05 Sat 10:30"),
+          drillStage("录入日期", "连字符把年月日分成三组。月和日开头的零也要保留。",
+            "2026-04-09 2026-10-16 2026-12-03", "2027-01-06 2027-08-12 2027-11-27"),
+          drillStage("写下时间段", "两个时刻用连字符相连，每个时刻里又有一个冒号。",
+            "Gym 08:30-09:15. Lab 14:00-15:00.", "Pool 07:45-08:30. Art 16:15-17:00."),
+          drillStage("填好预约", "先认出日期、时刻和房间号这三项，再按显示的顺序输入。标点都用英文半角。",
+            "Meet on 2026-04-09 at 09:05, Room 2B.", "Room 7C (2027-11-27), 10:30-11:15.")
+        ),
+        scenario("mixed-files", "文件名与版本号", "给照片和文档命名，再写出它们所在的文件夹。",
+          drillStage("分隔名称", "下划线和连字符共用一个键。输入下划线时按住左 Shift，随后松开再输数字。",
+            "Day_01 Day_02 Trip-03 Trip-04", "Day_12 Day_21 Walk-06 Walk-16"),
+          drillStage("保留后缀", "文件名中间用下划线，后缀前用句点。文件名里没有空格。",
+            "Lake_01.jpg Lake_02.jpg Map_3.pdf", "Park_07.jpg Park_08.jpg Route_2.pdf"),
+          drillStage("区分版本", "在 v 后输入版本号，两个数字之间的句点与后缀前的句点都要敲。",
+            "Plan_v1.0.txt Plan_v1.2.txt", "Notes_v2.1.txt Notes_v2.4.txt"),
+          drillStage("找到文件", "从文件夹接着打斜杠和文件名。看清每段首字母的大小写。",
+            "Trips/Day_01/Lake_02.jpg Docs/Plan_v1.2.txt", "Walks/2027-06/Park_08.jpg Docs/Day_12/Notes_v2.4.txt")
+        ),
+        scenario("mixed-contact", "邮箱与联系信息", "在一条简短的留言里准确写出收件人和邮箱。",
+          drillStage("找到邮箱分隔符", "美式键盘上按住右 Shift，用左无名指敲 2 得到 @。输入域名时松开 Shift。",
+            "amy@example.org li@example.org", "sam@example.org jo@example.org"),
+          drillStage("名字带上编号", "名字里的句点和编号都在 @ 前。完整输入地址再按空格。",
+            "amy.chen7@example.org li.wu2@example.org", "sam.li8@example.org jo.lin6@team.example.org"),
+          drillStage("区分联系人", "姓名的首字母要大写。括号里的房间号和姓名之间有一个空格。",
+            "Amy Chen (2B), Li Wu (5A).", "Sam Li (4D), Jo Lin (7C)."),
+          drillStage("留下联系方式", "先读出姓名、邮箱和房间号各占哪一段。地址中的句点紧连前后字母。",
+            "For Amy: amy.chen7@example.org, Room 2B.", "For Jo Lin (7C): jo.lin6@team.example.org.")
+        ),
+        scenario("mixed-handoff", "综合实战 · 活动交接", "把活动的时间、地点、资料和联系人连成一份交接便签。",
+          drillStage("确认活动时间", "日期里的数字用连字符分开，时刻里的数字用冒号分开。打完一项再看下一项。",
+            "Art Fair: 2026-05-16 at 09:00. Room 2B.", "Book Swap (5C), 2027-06-12, 14:30-16:00."),
+          drillStage("核对领取信息", "看清每件物品的字母编号和数量。带连字符的编号中间没有空格。",
+            "Box A-12 holds 8 pens. Box B-07 holds 3 maps.", "Boxes C-04/D-18: 6 books, 2 signs."),
+          drillStage("交代文件位置", "文件夹的斜杠、文件名的下划线和版本号的句点要连续切换。",
+            "Print Fair/Day_01/Map_v1.2.pdf (2 copies).", "Print Books/Day_02/List_v2.1.pdf (3 copies)."),
+          drillStage("写下交接留言", "把时间和邮箱写进同一句留言。核对小时、分钟和收件人名字末尾的数字。",
+            "At 16:45, send the count to amy7@example.org.", "By 16:15, email List_v2.1.pdf to jo6@example.org.")
         )
       ]
     },
@@ -533,7 +588,6 @@
 
   // Each row teaches one motion, with separate material for the locating and
   // consolidation rounds. The opening stage comes from the original lesson.
-  const drillStage = (title, body, locating, consolidation) => ({ title, body, rounds: [locating, consolidation] });
   const drillStages = {
     "home-anchors": [
       drillStage("辨认连续的同一键", "先看一组里有几个相同的字母。ff 由左食指连敲两次，jj 由右食指连敲两次。", "ff jj ffj jjf jff fjj ff jj", "jj ff jffj fjjf jjf fff jjj"),
@@ -718,7 +772,7 @@
       result.legacyText = legacyText;
       result.code = legacyText.replace(/\n/g, " ");
       result.stages = [{ start: 0, title: steps[0].title, body: item.description + " " + steps[0].body }];
-      for (const stage of drillStages[item.id]) {
+      for (const stage of item.stages || drillStages[item.id]) {
         const start = result.code.length + 1;
         result.code += " " + stage.rounds[round - 1];
         result.stages.push({ start, title: stage.title, body: stage.body });

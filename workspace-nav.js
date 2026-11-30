@@ -59,7 +59,7 @@
         const lessonsId = "directory-lessons-" + position;
         const open = single || group.id === expanded;
         if (single) {
-          section.append(element("h3", "directory-unit-label", group.title === view.topicLabel ? "本主题文章" : group.title));
+          section.append(element("h3", "directory-unit-label", group.title));
         } else {
           const toggle = element("button", "directory-toggle");
           toggle.type = "button";
@@ -121,7 +121,7 @@
       byId("workspace-topic").hidden = next.page === "topic" && !selectedChapter || next.page === "dashboard" || next.allHistory;
       byId("workspace-topic").title = "查看" + name + "的章节";
       const chapter = byId("workspace-chapter");
-      chapter.hidden = (next.page !== "practice" && !next.libraryChapter) || !owner || owner.id === keywordId || owner.id === "articles";
+      chapter.hidden = (next.page !== "practice" && !next.libraryChapter) || !owner || owner.id === keywordId;
       chapter.textContent = owner?.title || "";
       chapter.title = "返回" + chapter.textContent + "选课";
       const leaf = {topic:selectedChapter?.title || name, library:"课程目录", history:"训练记录", practice:next.lessonTitle}[next.page] || "练习大厅";

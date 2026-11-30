@@ -5,7 +5,7 @@
   const articles = window.TypeArticles;
   const programming = TypeProgrammingMaterial.createAdapter(catalog.keywords);
   const programs = catalog.languages.map(item => item.id);
-  const labels = { keyboard:"键盘基础", zh:"中文文章", en:"英文文章",
+  const labels = { keyboard:"键盘基础", zh:"中文练习", en:"英文练习",
     ...Object.fromEntries(catalog.languages.map(item => [item.id, item.label])) };
   const scopes = Object.keys(labels);
   const isArticle = scope => scope === "zh" || scope === "en";
@@ -17,24 +17,27 @@
     return catalog.foundationIds.has(id) ? "keyboard" : record.language;
   }
   function unitsFor(scope) {
-    return isArticle(scope) ? [{id:"articles", title:labels[scope], description:"按自然段练习阅读和输入。", lessons:articles.list(scope)}] : catalog.unitsFor(scope);
+    return isArticle(scope) ? articles.groups(scope) : catalog.unitsFor(scope);
   }
-  function getLesson(scope, id, round = 1, version = 3) {
+  function getLesson(scope, id, round = 1, version = 4) {
     if (typeof id !== "string") return null;
     if (id.startsWith("focus~")) {
       const drill = window.TypeInsights.makeDrill(scope, id, getLesson);
-      if (!drill || !id.endsWith("~v3")) return drill;
+      const edition = id.match(/~v([34])$/);
+      if (!drill || !edition) return drill;
       const lines = [...new Set(drill.code.split("\n"))];
       return {id, originalId:drill.originalId, title:drill.title, description:drill.description,
-        filename:drill.filename, ...window.TypeStatementDrills.practiceLines(lines)};
+        filename:drill.filename, ...window.TypeStatementDrills.practiceLines(lines, Number(edition[1]))};
     }
     return isArticle(scope) ? articles.getLesson(scope, id) : catalog.getLesson(scope, id, round, version);
   }
   function lessonForDraft(scope, id, round, saved) {
     const current = getLesson(scope, id, round);
     if (current?.statementDrill && saved && saved.text !== current.code) {
-      const previous = getLesson(scope, id, round, 2);
-      if (compatibleDraft(previous, saved)) return {...previous, previousEdition:true};
+      for (let edition = current.materialVersion - 1; edition >= 2; edition--) {
+        const previous = getLesson(scope, id, round, edition);
+        if (previous && compatibleDraft(previous, saved)) return {...previous, previousEdition:true};
+      }
     }
     return current;
   }

@@ -119,7 +119,7 @@ async function run() {
     assert.ok(await pageIs("topic"), "Entering a theme opens its chapter dashboard");
     assert.equal(await pageIs("practice"), false);
     assert.equal(await focusedAttr("data-topic-chapter"), "home-row");
-    assert.equal(await evaluate("document.querySelectorAll('#topic [data-topic-chapter]').length"), 5);
+    assert.equal(await evaluate("document.querySelectorAll('#topic [data-topic-chapter]').length"), 6);
     assert.equal(await evaluate("document.querySelectorAll('#topic [data-topic-lesson]').length"), 0);
     assert.equal(await value("#code"), "", "Browsing the first topic does not load a typing exercise");
     await key("Enter", "Enter", 13);
@@ -293,8 +293,8 @@ async function run() {
     const rows = () => evaluate("Array.from(document.querySelectorAll('.history-row'),row=>row.textContent)");
     const mixedRows = await rows();
     assert.equal(mixedRows.length, 2);
-    assert.match(mixedRows[0], /雨后的站台.*中文文章.*字\/分/);
-    assert.match(mixedRows[1], /The Spare Key.*英文文章.*WPM/);
+    assert.match(mixedRows[0], /雨后的站台.*中文练习.*字\/分/);
+    assert.match(mixedRows[1], /The Spare Key.*英文练习.*WPM/);
     await chooseRecordFilter("en");
     assert.deepEqual(await rows(), [mixedRows[1]]);
     await click(".history-row");
@@ -348,7 +348,7 @@ async function run() {
     assert.equal(await focusedAttr("data-topic-lesson"), "program-entry");
     await click('[data-topic-chapter="stl"]');
     assert.equal(await pageIs("practice"), false);
-    assert.equal(await evaluate("document.querySelectorAll('#topic [data-topic-lesson]').length"), 14);
+    assert.equal(await evaluate("document.querySelectorAll('#topic [data-topic-lesson]').length"), 19);
     assert.ok(await pageIs("topic"));
     await click('[data-topic-section="stl-map"]');
     await click('[data-topic-lesson="stl-map-clear"]');
@@ -359,9 +359,9 @@ async function run() {
     await insert("counts.clear();");
     await key("Enter", "Enter", 13);
     assert.equal(await visibleSentence(), "counts.clear();");
-    assert.match(await value("#position"), /2 \/ 6/);
+    assert.match(await value("#position"), /2 \/ 15/);
     await key("Backspace", "Backspace", 8);
-    assert.match(await value("#position"), /1 \/ 6/);
+    assert.match(await value("#position"), /1 \/ 15/);
     await key("Enter", "Enter", 13);
     await insert("counts.clear();");
     await key("Enter", "Enter", 13);
@@ -378,7 +378,7 @@ async function run() {
     await eventually(() => pageIs("topic"));
     assert.equal(await focusedAttr("data-topic-lesson"), "stl-map-clear");
     await click("#topic-library");
-    assert.equal(await evaluate("document.querySelectorAll('#course-list .unit-card').length"), 14);
+    assert.equal(await evaluate("document.querySelectorAll('#course-list .unit-card').length"), 19);
     await click("#search");
     await insert("vector");
     await click('#course-list [data-lesson="stl-vector"]');
@@ -402,7 +402,7 @@ async function run() {
     await checkVectorOrigin();
     // Independent, repeatable measurements in this temporary profile.
     await evaluate(`(() => {
-      const source = TypeCatalog.getLesson("cpp","stl-map").code;
+      const source = TypeCatalog.getLesson("cpp","stl-map",1,3).code;
       const store = TypePracticeStore.create("programming");
       for (let n=0; n<3; n++) {
         const tracker = TypeInsights.tracker(source);
@@ -437,7 +437,7 @@ async function run() {
       await click("#workspace-home");
       await click("#home-" + mode);
       await click("#dashboard-start");
-      const articles = await evaluate("TypeArticles.list(" + JSON.stringify(locale) + ")");
+      const articles = await evaluate("TypeArticles.list(" + JSON.stringify(locale) + ",'passage')");
       assert.equal(articles.length, 5);
       for (const item of articles.slice(1)) {
         const selector = '[data-topic-lesson="' + item.id + '"]';
@@ -467,6 +467,38 @@ async function run() {
         await eventually(() => pageIs("topic"));
         assert.equal(await focusedAttr("data-topic-lesson"), item.id);
       }
+      await click('[data-topic-chapter="vocabulary"]');
+      assert.ok(await pageIs("topic"));
+      const vocabulary = await evaluate("TypeArticles.list(" + JSON.stringify(locale) + ",'vocabulary')");
+      assert.equal(await evaluate("document.querySelectorAll('#topic [data-topic-lesson]').length"), vocabulary.length);
+      const [first, second] = vocabulary;
+      const firstRow = '[data-topic-lesson="' + first.id + '"]';
+      await click(firstRow + " + details summary");
+      assert.ok(await pageIs("topic"));
+      assert.deepEqual(await evaluate("Array.from(document.querySelector('.topic-sample-words').children, n => n.textContent)"), first.targetWords);
+      await click(firstRow);
+      assert.equal(await value("#guide-title"), "词汇指引");
+      assert.match(await value("#step-label"), /词汇组 1 \/ 4/);
+      if (locale === "zh") {
+        await cdp("Input.imeSetComposition", {text:"ru",selectionStart:2,selectionEnd:2});
+        assert.equal(await value("#progress"), "0");
+      }
+      const boundary = first.text.indexOf("\n");
+      await insert(first.text.slice(0, boundary));
+      assert.match(await value("#input-hint"), /下一组/);
+      await key("Enter", "Enter", 13);
+      assert.match(await value("#position"), /第 2 组/);
+      await click("#workspace-back");
+      await eventually(() => pageIs("topic"));
+      assert.equal(await focusedAttr("data-topic-lesson"), first.id);
+      await click(firstRow);
+      assert.match(await value("#position"), /第 2 组/);
+      await insert(first.text.slice(boundary + 1));
+      assert.equal(await evaluate("document.querySelector('#completion').open"), true);
+      assert.match(await value("#finish-next"), /下一节词汇/);
+      await key("Enter", "Enter", 13);
+      assert.equal(await value("#page-title"), second.title);
+      assert.equal(await focused(), "typing");
     }
     assert.deepEqual(exceptions, [], "No uncaught browser exceptions");
     console.log("PASS lobby → topic chapters → explicit practice, narrow chapter navigation, independent drafts, native browser back/forward to the selected chapter and lesson, preserved search and history focus, pointer focus, bilingual IME and C++ STL");

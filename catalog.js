@@ -27,12 +27,14 @@
     ["naming", "给变量和函数命名"], ["comments", "写注释，再切回代码"]
   ]);
   const developmentUnit = {...sourceUnits.get("development"), title:"处理校验、错误与资源"};
-  const stl = {...stlUnit, title:"调用 C++ 标准库（STL）", description:"用容器保存数据，再练排序、查询和出队。选一组展开，就能看到要敲的代码。", sections:[
+  const stl = {...stlUnit, title:"调用 C++ 标准库（STL）", description:"用容器存取数据，在区间里查找、排序和求和。展开一组，预览要敲的写法。", sections:[
     {start:"stl-vector", title:"vector · 保存、遍历和查找"},
     {start:"stl-sort", title:"sort 与 set · 排序、边界和去重"},
     {start:"stl-map", title:"map · 计数、遍历、查询和清空"},
     {start:"stl-hash", title:"unordered_map · 按键查库存"},
-    {start:"stl-queue", title:"queue 与堆 · 按顺序取任务"},
+    {start:"stl-queue", title:"queue 与优先队列 · 取出任务"},
+    {start:"stl-stack", title:"stack 与 deque · 撤销、配对和双端操作"},
+    {start:"stl-extrema", title:"区间运算 · 找极值与求和"},
     {start:"stl-ranks", title:"组合练习 · 为分数排名"}
   ]};
   const toolbox = programs.units.find(unit => unit.id === "toolbox");
@@ -109,15 +111,16 @@
       .slice(0, 3)
       .map(([key]) => key.codePointAt(0).toString(16));
     const isSecondRound = record.round === 2 || record.lessonId.split("~")[3] === "2";
-    const version = record.lessonId.match(/~v[23]$/)?.[0] ||
-      ([2, 3].includes(record.materialVersion) ? "~v" + record.materialVersion : "");
+    const version = record.lessonId.match(/~v[234]$/)?.[0] ||
+      ([2, 3, 4].includes(record.materialVersion) ? "~v" + record.materialVersion : "");
     return missed.length ? ["review", originalId, missed.join("-")].join("~") + (isSecondRound ? "~2" : "") + version : null;
   }
 
   function reviewLesson(language, id) {
     const [, originalId, encoded, round] = id.split("~");
     if (!encoded || !/^[0-9a-f]{1,6}(-[0-9a-f]{1,6}){0,2}$/.test(encoded)) return null;
-    const original = id.endsWith("~v3") ? getLesson(language, originalId) :
+    const edition = id.match(/~v([34])$/);
+    const original = edition ? getLesson(language, originalId, 1, Number(edition[1])) :
       round === "2" && foundationIds.has(originalId) ?
       core.practiceVariant(language, originalId, 2) : originalLesson(language, originalId);
     if (!original) return null;
@@ -149,7 +152,7 @@
     if (original.statementDrill) {
       return {id, originalId, filename:original.filename, title:"易错片段 · " + original.title,
         description:"重练包含 " + keyNames + " 的写法。",
-        ...window.TypeStatementDrills.practiceLines([...new Set(fragments)])};
+        ...window.TypeStatementDrills.practiceLines([...new Set(fragments)], original.materialVersion)};
     }
     if (stages) {
       let start = 0;
@@ -177,13 +180,13 @@
     };
   }
 
-  function getLesson(language, id, round = 1, version = 3) {
+  function getLesson(language, id, round = 1, version = 4) {
     if (typeof id !== "string" || !tracks.has(language)) return null;
     if (round === 2 && foundationIds.has(id)) return core.practiceVariant(language, id, round);
     if (id.startsWith("review~")) return reviewLesson(language, id);
     const original = originalLesson(language, id);
     if (!original || version < 3 || foundationIds.has(id)) return original;
-    return window.TypeStatementDrills.fromLesson(original, language);
+    return window.TypeStatementDrills.fromLesson(original, language, version);
   }
   window.TypeCatalog = { languages: core.languages, units, unitsFor, nextGuided, getLesson, reviewId, keywords: keywords.list,
     foundationIds, minAccuracy, requiredRounds, qualifies, learningProgress, stageIndex, stageText };

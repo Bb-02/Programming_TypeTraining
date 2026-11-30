@@ -19,9 +19,15 @@ test("statement drills restore the right edition of a draft, review or focus exe
     "keywords.js", "catalog.js", "programming-material.js", "articles.js", "insights.js", "activities.js"
   ]);
   const lang = "cpp", id = "stl-sort";
+  const formerEntry = ["int main() {", 'std::cout << "Ready\\n";'];
+  assert.deepEqual(Array.from(catalog.getLesson(lang, "program-entry", 1, 3).phrases), formerEntry);
+  assert.equal(catalog.getLesson(lang, "program-entry").preview, formerEntry[0]);
   const old = catalog.getLesson(lang, id, 1, 2);
+  const previous = catalog.getLesson(lang, id, 1, 3);
   const fresh = catalog.getLesson(lang, id);
-  for (const edition of [old, fresh]) {
+  assert.equal(previous.code.split("\n").length, 6);
+  assert.equal(fresh.code.split("\n").length, 15);
+  for (const edition of [old, previous, fresh]) {
     const saved = {version:1, text:edition.code, index:4, wrong:"x", attempts:5, correct:4, errors:1,
       backspaces:0, replacedErrors:0, elapsedMs:1300, status:"running", misses:{[edition.code[4]]:1}};
     const resolved = activity.lessonForDraft(lang, id, 1, saved);
@@ -29,15 +35,18 @@ test("statement drills restore the right edition of a draft, review or focus exe
     assert.equal(activity.compatibleDraft(resolved, saved).index, 4);
   }
   assert.equal(activity.lessonForDraft(lang, id, 1, null).code, fresh.code);
-  for (const [version, word] of [[1, "include"], [3, "ids"]]) {
+  for (const [version, word, source] of [[1, "include", old], [3, "ids", previous], [4, "largest", fresh]]) {
     const record = {lessonId:id, materialVersion:version, misses:{[word[0]]:1}};
     const focus = activity.getLesson(lang, insights.focusId(record, "words", word));
     assert.ok(focus.code.includes(word));
-    if (version === 3) assert.ok(focus.statementDrill && focus.code.split("\n").length >= 3);
+    if (version >= 3) {
+      assert.ok(focus.statementDrill && focus.code.split("\n").length >= 3);
+      assert.equal(focus.materialVersion, version);
+    }
     const review = catalog.reviewId(record);
     assert.equal(catalog.reviewId({...record,lessonId:review}), review);
     assert.ok(catalog.getLesson(lang, review).code.split("\n").every(line =>
-      (version === 1 ? old : fresh).code.split("\n").includes(line)));
+      source.code.split("\n").includes(line)));
   }
 });
 

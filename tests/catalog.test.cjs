@@ -19,10 +19,12 @@ test("all programming paths and keyword drills repeat short authored lines and f
       const lines = lesson.code.split("\n");
       const phrases = Array.from(lesson.phrases);
       const label = lang + "/" + id;
-      assert.equal(lesson.materialVersion, 3, label);
+      const keyword = id.startsWith("kw-");
+      assert.equal(lesson.materialVersion, keyword ? 3 : 4, label);
       assert.equal(lesson.steps.length, 3, label);
       assert.equal(new Set(phrases).size, phrases.length, label);
-      assert.ok(phrases.length >= 2 && phrases.length <= 3, label);
+      if (keyword) assert.equal(phrases.length, 2, label);
+      else assert.ok(phrases.length >= (id.startsWith("stl-") ? 5 : 4) && phrases.length <= 6, label);
       assert.deepEqual(Array.from(lines), [...phrases.flatMap(line => [line, line]), ...phrases], label);
       assert.ok(phrases.every(line => line && line === line.trim() && !/^[{};]+$/.test(line)), label);
       assert.ok(!/#include|\bmain\(/.test(lesson.code) || id === "program-entry", label);
@@ -58,11 +60,11 @@ test("the two foundation rounds introduce all 26 letters in stages and preserve 
     ["upper-left","qw"], ["upper-right","op"], ["upper-words",""], ["lower-cv","cv"],
     ["lower-zxb","zxb"], ["lower-nm","nm"],
   ];
-  assert.equal(catalog.foundationIds.size, 21);
+  assert.equal(catalog.foundationIds.size, 26);
   const keyboard = catalog.units.find(unit => unit.id === "keyboard");
-  assert.equal(keyboard.lessons.length, 21);
+  assert.equal(keyboard.lessons.length, 26);
   assert.deepEqual(Array.from(keyboard.lessons.slice(0, stages.length), l => l.id), stages.map(([id]) => id));
-  assert.equal(keyboard.lessons.at(-1).id, "string-keys");
+  assert.equal(keyboard.lessons[20].id, "string-keys");
   for (const {id: language} of catalog.languages) {
     const allowed = new Set();
     for (const [id, introduced] of stages) {
@@ -93,10 +95,10 @@ test("the two foundation rounds introduce all 26 letters in stages and preserve 
 test("every course in the library opens in its language with teaching notes for every line", () => {
   const pathLessons = catalog.units.flatMap(unit => unit.lessons);
   assert.equal(catalog.units.length, 8);
-  assert.equal(pathLessons.length, 86);
+  assert.equal(pathLessons.length, 96);
   for (const language of ["keyboard", ...catalog.languages.map(entry => entry.id)]) {
     const localLessons = catalog.unitsFor(language).flatMap(unit => unit.lessons);
-    const expectedCount = language === "keyboard" ? 21 : language === "cpp" ? 62 : 51;
+    const expectedCount = language === "keyboard" ? 26 : language === "cpp" ? 67 : 51;
     assert.equal(localLessons.length, expectedCount);
     const listed = [...localLessons, ...catalog.keywords(language)];
     assert.equal(new Set(listed.map(item => item.id)).size, listed.length);
@@ -117,7 +119,8 @@ test("every course in the library opens in its language with teaching notes for 
 
 test("each foundation round has four distinct, reachable stages on already introduced physical keys", () => {
   const introduced = ["fj", "asd", "kl;", "", "gh", "ei", "ru", "ty", "qw", "op", "", "cv",
-    "zxb", "nm", ",./", "12345", "67890", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "()[]{}'\"", "!=<>+-*", ""];
+    "zxb", "nm", ",./", "12345", "67890", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "()[]{}'\"", "!=<>+-*", "",
+    "", ":", "_", "@", ""];
   const allowed = new Set(" ");
   const lessons = [...catalog.foundationIds];
   assert.equal(introduced.length, lessons.length);
@@ -125,7 +128,7 @@ test("each foundation round has four distinct, reachable stages on already intro
     for (const key of introduced[index]) allowed.add(key);
     const first = catalog.getLesson("cpp", id, 1), second = catalog.getLesson("cpp", id, 2);
     for (const lesson of [first, second]) {
-      assert.ok(lesson.code.length >= 90 && lesson.code.length <= 145, id);
+      assert.ok(lesson.code.length >= 90 && lesson.code.length <= (id.startsWith("mixed-") ? 190 : 145), id);
       assert.equal(lesson.stages.length, 4, id);
       assert.equal(lesson.stages[0].start, 0, id);
       assert.ok([...lesson.code].every(ch => allowed.has(ch)), id + " must only use taught keys");
@@ -147,6 +150,29 @@ test("each foundation round has four distinct, reachable stages on already intro
     }
   }
   assert.equal(catalog.getLesson("python", "home-left").legacyText, "fd fd df fdd\nfs sf fa af asdf\nsad fad add");
+});
+
+test("returning keyboard graduates can continue into mixed real-world entries", () => {
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "chapter-catalog.js"), "utf8"), context);
+  const chapters = context.window.TypeChapters.forScope("keyboard");
+  const capstone = chapters.at(-1);
+  const earlier = chapters.slice(0, -1).flatMap(chapter => chapter.lessons);
+  assert.equal(capstone.id, "everyday-mix");
+  assert.equal(earlier.length, 21);
+  assert.equal(capstone.lessons.length, 5);
+  const records = earlier.flatMap(({id}) => [1, 2].map(round => ({
+    language:"keyboard", lessonId:id, round, accuracy:95
+  })));
+  const {completed} = catalog.learningProgress(records, "keyboard");
+  assert.equal(completed.size, 21);
+  assert.equal(catalog.nextGuided("keyboard", earlier.at(-1).id, completed).id, capstone.lessons[0].id);
+  for (const {id} of capstone.lessons) {
+    for (const round of [1, 2]) {
+      const lesson = catalog.getLesson("keyboard", id, round);
+      const closingEntry = catalog.stageText(lesson, lesson.stages.length - 1);
+      for (const pattern of [/[a-z]/, /[A-Z]/, /\d/, /[^\w\s]/]) assert.match(closingEntry, pattern, id);
+    }
+  }
 });
 
 test("short keyword and code extensions retain their original spelling example and line numbering", () => {

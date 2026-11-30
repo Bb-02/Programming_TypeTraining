@@ -150,6 +150,12 @@ main:has(#topic:not([hidden])) .stats { display: none; }
 .topic-article-sample summary { width: fit-content; padding: 3px 0; cursor: pointer; color: var(--topic-color); }
 .topic-article-sample p { margin: 6px 0 10px; white-space: pre-line; font-size: 14px; line-height: 1.75; color: var(--ink); }
 .topic-excerpt blockquote { white-space: pre-line; }
+.topic-sample-words { display: flex; flex-wrap: wrap; gap: 4px 7px; margin: 8px 0; }
+.topic-sample-words > span {
+  padding: 2px 8px; border: 1px solid var(--faint); border-radius: 4px;
+  background: var(--well); font: 500 14px/1.55 var(--ui); color: var(--ink);
+}
+.topic-sample-sentence { display: block; line-height: 1.65; }
 .topic-extra { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 10px 18px; justify-content: space-between; }
 #dashboard-resume-pick, #topic-keywords-form {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; min-width: 0; color: var(--muted);

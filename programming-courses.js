@@ -222,6 +222,31 @@
         part("加入三个优先级", "push 的顺序是 5、12、8。即使 12 第二个进入，也会成为 top。", "std::priority_queue<int> jobs;\njobs.push(5);\njobs.push(12);\njobs.push(8);"),
         part("按优先级处理", "先读 top 后执行 pop，输出依次为 12、8、5。同优先级的任务没有稳定的先后保证。", "while (!jobs.empty()) {\n    std::cout << jobs.top() << '\\n';\n    jobs.pop();\n}")
       ], "12\n8\n5\n"),
+    stlLesson("stl-stack", "stack · 撤销最近的操作", "保存操作编号，按下撤销时取出最后一次操作。", ["iostream", "stack"],
+      "stack 把最近加入的元素放在栈顶。", [
+        part("记录操作", "依次压入两个编号，最近一次操作的编号为 9。", "std::stack<int> history;\nhistory.push(4);\nhistory.push(9);"),
+        part("查看并撤销", "top() 读取栈顶，pop() 移除它。每次取值前先确认栈中还有记录。", "while (!history.empty()) {\n    int last = history.top();\n    history.pop();\n    std::cout << last << '\\n';\n}")
+      ], "9\n4\n"),
+    stlLesson("stl-brackets", "stack · 配对圆括号与方括号", "遇到左括号压栈，遇到右括号时检查栈顶。", ["iostream", "stack", "string"],
+      "栈顶保存最近一个还没配对的左括号。输入只含圆括号和方括号。", [
+        part("压入左括号", "先处理左括号，随后只需要检查右括号。", "std::stack<char> opens;\nstd::string text = \"([])\";\nbool matched = true;\nfor (char ch : text) {\n    if (ch == '(' || ch == '[') {\n        opens.push(ch);\n        continue;\n    }"),
+        part("匹配栈顶", "短路判断先检查是否为空。全部读完时，栈里也应恰好没有未配对的左括号。", "    char expected = ch == ')' ? '(' : '[';\n    if (opens.empty() || opens.top() != expected) {\n        matched = false;\n        break;\n    }\n    opens.pop();\n}\nstd::cout << (matched && opens.empty()) << '\\n';")
+      ], "1\n"),
+    stlLesson("stl-deque", "deque · 从两端安排任务", "普通任务从末尾入队，加急任务从队首加入。", ["deque", "iostream"],
+      "deque 的队首和队尾都支持插入与删除。", [
+        part("从两端加入", "把普通任务 8 和 13 放在队尾，再把加急的 3 放在队首。", "std::deque<int> jobs{8};\njobs.push_back(13);\njobs.push_front(3);"),
+        part("分别取出首尾", "先取队首的加急任务，再撤回队尾的任务，剩余编号为 8。", "int urgent = jobs.front();\njobs.pop_front();\nint newest = jobs.back();\njobs.pop_back();\nstd::cout << urgent << ' ' << newest << ' ' << jobs.front() << '\\n';")
+      ], "3 13 8\n"),
+    stlLesson("stl-extrema", "min 与 max · 找两端的数", "在整组数据中找极值，再用两个数更新已知范围。", ["algorithm", "iostream", "vector"],
+      "min_element 和 max_element 返回迭代器。这里的数据非空，可以取出它们指向的值。", [
+        part("查找两个极值", "同一组数据里，最小值在 2 的位置，最大值在 9 的位置。", "std::vector<int> scores{4, 9, 2};\nauto low = std::min_element(scores.begin(), scores.end());\nauto high = std::max_element(scores.begin(), scores.end());"),
+        part("加入新分数", "把新分数 11 纳入范围。std::min 和 std::max 在两个值之间选择。", "int next = 11;\nint smallest = std::min(*low, next);\nint largest = std::max(*high, next);\nstd::cout << smallest << ' ' << largest << '\\n';")
+      ], "2 11\n"),
+    stlLesson("stl-accumulate", "accumulate · 对区间求和", "先求整组总分，再单独累计首项之后的分数。", ["iostream", "numeric", "vector"],
+      "accumulate 属于 numeric。初值 0LL 指定用 long long 逐项累计。", [
+        part("累计整组", "把起点、终点和初始值依次写进调用。", "std::vector<int> scores{5, 8, 13};\nauto sum = std::accumulate(scores.begin(), scores.end(), 0LL);"),
+        part("缩小区间", "本组至少有一项，从第二项开始求和得到 21。空区间求和值等于初始值。", "auto start = scores.begin() + 1;\nauto tail = std::accumulate(start, scores.end(), 0LL);\nstd::cout << sum << ' ' << tail << '\\n';")
+      ], "26 21\n"),
     stlLesson("stl-ranks", "综合 · 为分数生成稠密排名", "保留原来的分数顺序，复制一份数据排序去重，再查出每个分数从低到高的名次。", ["algorithm", "iostream", "vector"],
       "原输入有重复值，且要按原顺序输出。用 vector 保存两份用途不同的序列。", [
         part("保留原序，整理副本", "scores 留作最后遍历。levels 是副本，排序、去重都在副本上进行。", "std::vector<int> scores{8, 3, 8, 5};\nauto levels = scores;\nstd::sort(levels.begin(), levels.end());\nlevels.erase(std::unique(levels.begin(), levels.end()), levels.end());"),
@@ -277,7 +302,7 @@
       }}
   ];
   const chapters = [
-    { id:"program-frames", title:"入口、读写与函数", description:"每课挑两种常用写法，先复打原句，再把它们连起来敲。", lessons:frames },
+    { id:"program-frames", title:"入口、读写与函数", description:"练习程序入口、标准输入输出和函数调用。先逐句复打，再换着敲。", lessons:frames },
     { id:"stl", title:"C++ 标准模板库（STL）", description:"用标准容器组织数据，再练查找、排序和去重。", lessons:stl },
     { id:"toolbox", title:"处理一组数据", description:"给名单编号，读入姓名和分数，再复制一份成绩单。", lessons:toolbox }
   ];

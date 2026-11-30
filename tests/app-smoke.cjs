@@ -397,8 +397,8 @@ function exerciseBrowser() {
       'The lobby opens with four topic choices and keyboard foundations focused');
     click('#home-keyboard');
     expect(!get('#topic').hidden && get('#practice').hidden && document.activeElement !== input() &&
-      get('#topic').querySelectorAll('[data-topic-chapter]').length === 5 && !get('#topic').querySelector('[data-topic-lesson]'),
-      'Entering keyboard foundations shows its five chapters before starting a lesson');
+      get('#topic').querySelectorAll('[data-topic-chapter]').length === 6 && !get('#topic').querySelector('[data-topic-lesson]'),
+      'Entering keyboard foundations shows its six chapters before starting a lesson');
     const chapterIds = Array.from(get('#topic').querySelectorAll('[data-topic-chapter]'), button => button.dataset.topicChapter);
     const lessonIds = [];
     for (const chapterId of chapterIds) {
@@ -408,9 +408,9 @@ function exerciseBrowser() {
       lessonIds.push(...Array.from(rows, row => row.dataset.topicLesson));
     }
     expect(lessonIds.join() === [...window.TypeCatalog.foundationIds].join(),
-      'Chapter lists include all 21 existing foundation lessons in curriculum order, once each');
+      'Chapter lists include all foundation lessons in curriculum order, once each');
     click('[data-topic-chapter="home-row"]');
-    expect(get('#dashboard-rounds').textContent.includes('90') && get('#dashboard-progress').max === 21,
+    expect(get('#dashboard-rounds').textContent.includes('90') && get('#dashboard-progress').max === 26,
       'The foundation track sets expectations for mastery and its own progress');
     openRecommendedLesson();
     const course = window.TypeCatalog;
@@ -500,7 +500,7 @@ function exerciseBrowser() {
     click('#home-programming');
     expect(get('#dashboard-language').options.length === 4, 'The programming track offers all four languages');
     click('[data-topic-chapter="stl"]');
-    expect(get('#topic').querySelectorAll('[data-topic-lesson]').length === 14, 'C++ exposes its complete STL chapter');
+    expect(get('#topic').querySelectorAll('[data-topic-lesson]').length === 19, 'C++ exposes its complete STL chapter');
     setValue('#dashboard-language', 'java', 'change');
     expect(get('#practice').hidden && !get('#topic').querySelector('[data-topic-chapter="stl"], [data-topic-lesson="stl-vector"]'),
       'Changing from C++ STL to Java leaves the language-specific chapter behind and keeps the learner browsing');

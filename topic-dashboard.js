@@ -8,9 +8,26 @@
     return item;
   }
 
-  function articleExcerpt(lesson) {
+  function passageOpening(lesson) {
     const [opening, next] = lesson.text.split("\n");
     return opening.length < 12 && next ? opening + "\n" + next : opening;
+  }
+
+  function renderLanguageSample(container, lesson) {
+    container.lang = lesson.locale === "zh" ? "zh-CN" : "en";
+    if (lesson.format !== "vocabulary") {
+      container.textContent = passageOpening(lesson);
+      return;
+    }
+    const words = node("span", "topic-sample-words");
+    words.setAttribute("role", "list");
+    for (const word of lesson.targetWords) {
+      const entry = node("span", "", word);
+      entry.setAttribute("role", "listitem");
+      words.append(entry);
+    }
+    const sentence = node("span", "topic-sample-sentence", lesson.text.split("\n")[2]);
+    container.replaceChildren(words, sentence);
   }
 
   function create({host, onStart, onLanguage, onBrowse, onChapter}) {
@@ -150,14 +167,15 @@
         const number = node("span", "topic-index-number", String(index + 1).padStart(2,"0"));
         number.setAttribute("aria-hidden", "true");
         const title = node("span", "topic-index-copy");
-        const count = done ? "已完成 " + done + " / " + group.lessons.length : group.lessons.length + (article ? " 篇文章" : " 节课");
+        const count = done ? "已完成 " + done + " / " + group.lessons.length :
+          group.lessons.length + (article ? (group.id === "vocabulary" ? " 组词汇" : " 篇文章") : " 节课");
         const suggested = !view.chapterId && current.id === group.id;
         button.classList.toggle("is-suggested", suggested);
-        title.append(node("strong", "", group.title), node("small", "", suggested ? count + " · 推荐章节" : count));
+        title.append(node("strong", "", group.title), node("small", "", suggested && !article ? count + " · 推荐章节" : count));
         const arrow = node("span", "topic-chapter-arrow");
         arrow.setAttribute("aria-hidden", "true");
         button.append(number, title, arrow);
-        button.setAttribute("aria-label", "查看第 " + (index + 1) + " 章，" + group.title + "，已完成 " + done + " / " + group.lessons.length);
+        button.setAttribute("aria-label", (article ? "查看" : "查看第 " + (index + 1) + " 章，") + group.title + "，已完成 " + done + " / " + group.lessons.length);
         return button;
       }));
     }
@@ -201,7 +219,9 @@
         const done = view.completed.has(item.id);
         const drafted = view.pickedDraft?.id === item.id;
         const partial = view.rounds?.[item.id] === 1;
-        const number = offset + index + 1;
+        const number = (article ? 0 : offset) + index + 1;
+        const vocabulary = full.format === "vocabulary";
+        const unit = article ? (vocabulary ? "组" : "篇") : "课";
         const row = document.createElement("li");
         const button = node("button", "topic-lesson");
         button.type = "button";
@@ -217,12 +237,13 @@
           button.title = full.phrases.join("\n");
           ordinal.append(node("small", "topic-line-count", full.steps.at(-1).to + " 句"));
         } else {
-          const length = article ? (view.scope === "zh" ? full.characterCount + " 字符" : full.wordCount + " 词") + " · " : "";
+          const length = vocabulary ? full.targetWords.length + " 个词 · " :
+            article ? (view.scope === "zh" ? full.characterCount + " 字符" : full.wordCount + " 词") + " · " : "";
           copy.append(node("small", "", length + full.description));
         }
         const next = view.lesson.id === item.id && !done;
         const action = drafted || next && view.draft ? "续练" : done ? "重练" : next ? "开始练习" : "单练";
-        const state = partial && !done ? "已达标 1 轮" : done ? "已完成" : next ? (article ? "下一篇" : "下一课") : "";
+        const state = partial && !done ? "已达标 1 轮" : done ? "已完成" : next ? "下一" + unit : "";
         const affordance = node("span", "topic-lesson-action", action);
         button.classList.toggle("is-next", next);
         const chevron = node("span", "topic-chapter-arrow");
@@ -231,14 +252,14 @@
         button.append(ordinal, copy);
         if (state) button.append(node("span", "topic-lesson-state", state));
         button.append(affordance);
-        button.setAttribute("aria-label", action + "第 " + number + (article ? " 篇" : " 课") + "，" + item.title + (state ? "，" + state : ""));
+        button.setAttribute("aria-label", action + "第 " + number + " " + unit + "，" + item.title + (state ? "，" + state : ""));
         row.append(button);
         if (article) {
           const sample = node("details", "topic-article-sample");
-          const summary = node("summary", "", "试读");
-          summary.setAttribute("aria-label", "试读 " + item.title);
-          const passage = node("p", "", articleExcerpt(full));
-          passage.lang = view.scope === "zh" ? "zh-CN" : "en";
+          const summary = node("summary", "", vocabulary ? "预览词汇" : "试读");
+          summary.setAttribute("aria-label", summary.textContent + " " + item.title);
+          const passage = node("p", "");
+          renderLanguageSample(passage, full);
           sample.append(summary, passage);
           row.append(sample);
         }
@@ -286,7 +307,7 @@
       if (changedScope || previousChapter !== current.id) locatedFirst = false;
       const article = window.TypeActivities.isArticle(view.scope);
       const preview = current.id !== view.chapterId;
-      const suffix = article ? " 篇" : " 课";
+      const suffix = article ? " 项" : " 课";
       const chapters = groups.flatMap(group => group.lessons);
       const position = chapters.findIndex(item => item.id === view.lesson.id) + 1;
       const offset = chapters.findIndex(item => item.id === current.lessons[0].id);
@@ -306,20 +327,18 @@
         search.placeholder = "例如 " + ({cpp:"constexpr", c:"struct", java:"throw", python:"yield"})[view.scope];
       }
       find("#topic-keywords-form").hidden = view.mode !== "programming";
-      find("#topic-index-title").textContent = article ? "选集" : "章节目录";
-      find("#topic-chapter-count").textContent = groups.length + (article ? " 册" : " 章");
-      const range = article ? current.lessons.length + " 篇原创文章" : "第 " + chapterNo + " 章　·　第 " +
+      find("#topic-index-title").textContent = article ? "练习类型" : "章节目录";
+      find("#topic-chapter-count").textContent = groups.length + (article ? " 类" : " 章");
+      const range = article ? current.lessons.length + (current.id === "vocabulary" ? " 组主题词汇" : " 篇原创短篇") : "第 " + chapterNo + " 章　·　第 " +
         (offset + 1) + (current.lessons.length > 1 ? "–" + (offset + current.lessons.length) : "") + " 课";
-      find("#topic-lesson-range").textContent = (preview ? "推荐章节预览　/　" : "") + range;
+      find("#topic-lesson-range").textContent = (preview && !article ? "推荐章节预览　/　" : "") + range;
       find("#topic-chapter-title").textContent = current.title;
       find("#topic-chapter-description").textContent = current.description;
       const excerpt = find(".topic-excerpt");
       excerpt.hidden = !article || !preview;
       if (!excerpt.hidden) {
-        excerpt.querySelector("figcaption").textContent = view.lesson.title + " · 原文选读";
-        const quote = excerpt.querySelector("blockquote");
-        quote.lang = view.scope === "zh" ? "zh-CN" : "en";
-        quote.textContent = articleExcerpt(view.lesson);
+        excerpt.querySelector("figcaption").textContent = view.lesson.title + (view.lesson.format === "vocabulary" ? " · 词汇选读" : " · 原文选读");
+        renderLanguageSample(excerpt.querySelector("blockquote"), view.lesson);
       }
       renderChapters(article);
       lessonList.hidden = preview;
@@ -328,15 +347,21 @@
       find("#topic-preview").hidden = !preview || article;
       if (preview && !article) renderPreview(article, view.lesson);
       find("#topic-library").hidden = preview;
+      find("#topic-library").firstChild.textContent = article ? "在目录中查看本类练习 " : "在目录中查看本章 ";
       find("#topic-chapter-picker").hidden = preview;
-      find("#topic-route-heading").textContent = article ? "按篇跟打" : view.mode === "programming" ? "按顺序练" : "按顺序学";
-      find("#topic-route-position").textContent = complete ? "已学完" : (view.draft ? "上次跟课 · " : "") + "第 " + position + suffix;
+      find("#topic-chapter-picker").textContent = article ? "返回选类型 ↑" : "返回选章 ↑";
+      find("#topic-route-heading").textContent = view.scope === "keyboard" ? "按顺序学" : "按顺序练";
+      const recommendedPosition = article ? recommended.lessons.findIndex(item => item.id === view.lesson.id) + 1 : position;
+      const recommendedUnit = article ? (view.lesson.format === "vocabulary" ? " 组" : " 篇") : suffix;
+      find("#topic-route-position").textContent = complete ? "已学完" : (view.draft ? "上次跟课 · " : "") +
+        (article ? recommended.title + " · " : "") + "第 " + recommendedPosition + recommendedUnit;
       find("#dashboard-lesson-title").textContent = view.lesson.title;
       find("#dashboard-rounds").textContent = view.scope === "keyboard" ? "第 " + view.round + " / " + window.TypeCatalog.requiredRounds + " 轮 · " +
         (view.lesson.roundTitle || (view.round === 2 ? "巩固练习" : "定位练习")) + " · 目标准确率 " + window.TypeCatalog.minAccuracy + "%" :
+        view.lesson.format === "vocabulary" ? view.lesson.targetWords.length + " 个词 · 从词汇到句子" :
         article ? view.lesson.paragraphCount + " 段 · " + (view.scope === "zh" ? view.lesson.characterCount + " 字符" : view.lesson.wordCount + " 个英文词") :
         view.lesson.phrases.length + " 种写法 · 每句练 3 遍";
-      start.firstElementChild.textContent = article ? "查看篇目" : "查看第 " + (groups.indexOf(recommended) + 1) + " 章课程";
+      start.firstElementChild.textContent = article ? (view.lesson.format === "vocabulary" ? "查看词汇" : "查看篇目") : "查看第 " + (groups.indexOf(recommended) + 1) + " 章课程";
       const destination = find(preview ? ".topic-preview-actions" : ".topic-route-actions");
       if (start.parentElement !== destination) destination.prepend(start);
       first.hidden = article || position <= 1;
