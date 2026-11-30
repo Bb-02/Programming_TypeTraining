@@ -419,6 +419,26 @@ async function run() {
     assert.equal(await recordFilter(), "cpp");
     assert.equal(await focusedAttr("data-insight"), "focus~stl-map~1~words~counts~v3");
     assert.ok((await rows()).some(row => row.includes("巩固 · counts")));
+    for (const [mode, locale] of [["chinese", "zh"], ["english", "en"]]) {
+      await click("#workspace-home");
+      await click("#home-" + mode);
+      await click("#dashboard-start");
+      const articles = await evaluate("TypeArticles.list(" + JSON.stringify(locale) + ")");
+      assert.equal(articles.length, 5);
+      for (const item of articles.slice(1)) {
+        const selector = '[data-topic-lesson="' + item.id + '"]';
+        await click(selector + " + details summary");
+        assert.ok(await pageIs("topic"), "Reading a sample does not start a session");
+        assert.ok(item.text.startsWith(await value(selector + " + details p")));
+        await click(selector);
+        assert.equal(await value("#page-title"), item.title);
+        await insert(item.text);
+        assert.equal(await evaluate("document.querySelector('#completion').open"), true);
+        await click("#finish-next");
+        await eventually(() => pageIs("topic"));
+        assert.equal(await focusedAttr("data-topic-lesson"), item.id);
+      }
+    }
     assert.deepEqual(exceptions, [], "No uncaught browser exceptions");
     console.log("PASS lobby → topic chapters → explicit practice, narrow chapter navigation, independent drafts, native browser back/forward to the selected chapter and lesson, preserved search and history focus, pointer focus, bilingual IME and C++ STL");
   } finally {

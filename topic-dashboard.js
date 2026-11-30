@@ -8,6 +8,11 @@
     return item;
   }
 
+  function articleExcerpt(lesson) {
+    const [opening, next] = lesson.text.split("\n");
+    return opening.length < 12 && next ? opening + "\n" + next : opening;
+  }
+
   function create({host, onStart, onLanguage, onBrowse, onChapter}) {
     host.innerHTML = `
       <div class="topic-tools">
@@ -211,10 +216,13 @@
           copy.append(sample);
           button.title = full.phrases.join("\n");
           ordinal.append(node("small", "topic-line-count", full.steps.at(-1).to + " 句"));
-        } else copy.append(node("small", "", full.description));
+        } else {
+          const length = article ? (view.scope === "zh" ? full.characterCount + " 字符" : full.wordCount + " 词") + " · " : "";
+          copy.append(node("small", "", length + full.description));
+        }
         const next = view.lesson.id === item.id && !done;
         const action = drafted || next && view.draft ? "续练" : done ? "重练" : next ? "开始练习" : "单练";
-        const state = partial && !done ? "已达标 1 轮" : done ? "已完成" : next ? "下一课" : "";
+        const state = partial && !done ? "已达标 1 轮" : done ? "已完成" : next ? (article ? "下一篇" : "下一课") : "";
         const affordance = node("span", "topic-lesson-action", action);
         button.classList.toggle("is-next", next);
         const chevron = node("span", "topic-chapter-arrow");
@@ -225,6 +233,15 @@
         button.append(affordance);
         button.setAttribute("aria-label", action + "第 " + number + (article ? " 篇" : " 课") + "，" + item.title + (state ? "，" + state : ""));
         row.append(button);
+        if (article) {
+          const sample = node("details", "topic-article-sample");
+          const summary = node("summary", "", "试读");
+          summary.setAttribute("aria-label", "试读 " + item.title);
+          const passage = node("p", "", articleExcerpt(full));
+          passage.lang = view.scope === "zh" ? "zh-CN" : "en";
+          sample.append(summary, passage);
+          row.append(sample);
+        }
         return row;
       });
       if (!current.sections) { lessonList.replaceChildren(...rows); return; }
@@ -297,12 +314,12 @@
       find("#topic-chapter-title").textContent = current.title;
       find("#topic-chapter-description").textContent = current.description;
       const excerpt = find(".topic-excerpt");
-      excerpt.hidden = !article || current.lessons.length !== 1;
+      excerpt.hidden = !article || !preview;
       if (!excerpt.hidden) {
-        excerpt.querySelector("figcaption").textContent = current.lessons[0].title + " · 原文选读";
+        excerpt.querySelector("figcaption").textContent = view.lesson.title + " · 原文选读";
         const quote = excerpt.querySelector("blockquote");
         quote.lang = view.scope === "zh" ? "zh-CN" : "en";
-        quote.textContent = current.lessons[0].text.split("\n")[0];
+        quote.textContent = articleExcerpt(view.lesson);
       }
       renderChapters(article);
       lessonList.hidden = preview;
