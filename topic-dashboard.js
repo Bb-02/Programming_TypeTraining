@@ -13,21 +13,30 @@
     return opening.length < 12 && next ? opening + "\n" + next : opening;
   }
 
+  const languageLabels = {
+    wordlist:{unit:"张", count:"张词表", preview:"预览词表", sample:"词表示例", browse:"查看词表"},
+    vocabulary:{unit:"节", count:"节场景练习", preview:"预览场景", sample:"场景选段", browse:"查看场景"},
+    passage:{unit:"篇", count:"篇短文", preview:"试读", sample:"原文选读", browse:"查看篇目"}
+  };
+
   function renderLanguageSample(container, lesson) {
     container.lang = lesson.locale === "zh" ? "zh-CN" : "en";
-    if (lesson.format !== "vocabulary") {
+    if (lesson.format === "passage") {
       container.textContent = passageOpening(lesson);
       return;
     }
     const words = node("span", "topic-sample-words");
     words.setAttribute("role", "list");
-    for (const word of lesson.targetWords) {
+    const wordlist = lesson.format === "wordlist";
+    words.classList.toggle("is-wordlist", wordlist);
+    const preview = wordlist ? lesson.targetWords.slice(0, 8) : lesson.targetWords;
+    for (const word of preview) {
       const entry = node("span", "", word);
       entry.setAttribute("role", "listitem");
       words.append(entry);
     }
-    const sentence = node("span", "topic-sample-sentence", lesson.text.split("\n")[2]);
-    container.replaceChildren(words, sentence);
+    container.replaceChildren(words);
+    if (!wordlist) container.append(node("span", "topic-sample-sentence", lesson.text.split("\n")[2]));
   }
 
   function create({host, onStart, onLanguage, onBrowse, onChapter}) {
@@ -168,7 +177,7 @@
         number.setAttribute("aria-hidden", "true");
         const title = node("span", "topic-index-copy");
         const count = done ? "已完成 " + done + " / " + group.lessons.length :
-          group.lessons.length + (article ? (group.id === "vocabulary" ? " 组词汇" : " 篇文章") : " 节课");
+          group.lessons.length + (article ? " " + languageLabels[group.lessons[0].format].count : " 节课");
         const suggested = !view.chapterId && current.id === group.id;
         button.classList.toggle("is-suggested", suggested);
         title.append(node("strong", "", group.title), node("small", "", suggested && !article ? count + " · 推荐章节" : count));
@@ -220,8 +229,8 @@
         const drafted = view.pickedDraft?.id === item.id;
         const partial = view.rounds?.[item.id] === 1;
         const number = (article ? 0 : offset) + index + 1;
-        const vocabulary = full.format === "vocabulary";
-        const unit = article ? (vocabulary ? "组" : "篇") : "课";
+        const labels = article && languageLabels[full.format];
+        const unit = article ? labels.unit : "课";
         const row = document.createElement("li");
         const button = node("button", "topic-lesson");
         button.type = "button";
@@ -237,9 +246,10 @@
           button.title = full.phrases.join("\n");
           ordinal.append(node("small", "topic-line-count", full.steps.at(-1).to + " 句"));
         } else {
-          const length = vocabulary ? full.targetWords.length + " 个词 · " :
+          const length = full.targetWords ? full.targetWords.length + " 个词 · " :
             article ? (view.scope === "zh" ? full.characterCount + " 字符" : full.wordCount + " 词") + " · " : "";
-          copy.append(node("small", "", length + full.description));
+          const contents = full.format === "wordlist" ? full.targetWords.slice(0, 4).join("　") + " …" : full.description;
+          copy.append(node("small", "", length + contents));
         }
         const next = view.lesson.id === item.id && !done;
         const action = drafted || next && view.draft ? "续练" : done ? "重练" : next ? "开始练习" : "单练";
@@ -256,7 +266,7 @@
         row.append(button);
         if (article) {
           const sample = node("details", "topic-article-sample");
-          const summary = node("summary", "", vocabulary ? "预览词汇" : "试读");
+          const summary = node("summary", "", labels.preview);
           summary.setAttribute("aria-label", summary.textContent + " " + item.title);
           const passage = node("p", "");
           renderLanguageSample(passage, full);
@@ -329,7 +339,7 @@
       find("#topic-keywords-form").hidden = view.mode !== "programming";
       find("#topic-index-title").textContent = article ? "练习类型" : "章节目录";
       find("#topic-chapter-count").textContent = groups.length + (article ? " 类" : " 章");
-      const range = article ? current.lessons.length + (current.id === "vocabulary" ? " 组主题词汇" : " 篇原创短篇") : "第 " + chapterNo + " 章　·　第 " +
+      const range = article ? current.lessons.length + " " + languageLabels[current.lessons[0].format].count : "第 " + chapterNo + " 章　·　第 " +
         (offset + 1) + (current.lessons.length > 1 ? "–" + (offset + current.lessons.length) : "") + " 课";
       find("#topic-lesson-range").textContent = (preview && !article ? "推荐章节预览　/　" : "") + range;
       find("#topic-chapter-title").textContent = current.title;
@@ -337,7 +347,7 @@
       const excerpt = find(".topic-excerpt");
       excerpt.hidden = !article || !preview;
       if (!excerpt.hidden) {
-        excerpt.querySelector("figcaption").textContent = view.lesson.title + (view.lesson.format === "vocabulary" ? " · 词汇选读" : " · 原文选读");
+        excerpt.querySelector("figcaption").textContent = view.lesson.title + " · " + languageLabels[view.lesson.format].sample;
         renderLanguageSample(excerpt.querySelector("blockquote"), view.lesson);
       }
       renderChapters(article);
@@ -349,19 +359,20 @@
       find("#topic-library").hidden = preview;
       find("#topic-library").firstChild.textContent = article ? "在目录中查看本类练习 " : "在目录中查看本章 ";
       find("#topic-chapter-picker").hidden = preview;
-      find("#topic-chapter-picker").textContent = article ? "返回选类型 ↑" : "返回选章 ↑";
+      find("#topic-chapter-picker").textContent = article ? "返回练习类型 ↑" : "返回选章 ↑";
       find("#topic-route-heading").textContent = view.scope === "keyboard" ? "按顺序学" : "按顺序练";
       const recommendedPosition = article ? recommended.lessons.findIndex(item => item.id === view.lesson.id) + 1 : position;
-      const recommendedUnit = article ? (view.lesson.format === "vocabulary" ? " 组" : " 篇") : suffix;
+      const recommendedUnit = article ? " " + languageLabels[view.lesson.format].unit : suffix;
       find("#topic-route-position").textContent = complete ? "已学完" : (view.draft ? "上次跟课 · " : "") +
         (article ? recommended.title + " · " : "") + "第 " + recommendedPosition + recommendedUnit;
       find("#dashboard-lesson-title").textContent = view.lesson.title;
       find("#dashboard-rounds").textContent = view.scope === "keyboard" ? "第 " + view.round + " / " + window.TypeCatalog.requiredRounds + " 轮 · " +
         (view.lesson.roundTitle || (view.round === 2 ? "巩固练习" : "定位练习")) + " · 目标准确率 " + window.TypeCatalog.minAccuracy + "%" :
-        view.lesson.format === "vocabulary" ? view.lesson.targetWords.length + " 个词 · 从词汇到句子" :
+        view.lesson.format === "wordlist" ? view.lesson.targetWords.length + " 个词 · 逐词连打" :
+        view.lesson.format === "vocabulary" ? view.lesson.targetWords.length + " 个词 · 搭配与例句" :
         article ? view.lesson.paragraphCount + " 段 · " + (view.scope === "zh" ? view.lesson.characterCount + " 字符" : view.lesson.wordCount + " 个英文词") :
         view.lesson.phrases.length + " 种写法 · 每句练 3 遍";
-      start.firstElementChild.textContent = article ? (view.lesson.format === "vocabulary" ? "查看词汇" : "查看篇目") : "查看第 " + (groups.indexOf(recommended) + 1) + " 章课程";
+      start.firstElementChild.textContent = article ? languageLabels[view.lesson.format].browse : "查看第 " + (groups.indexOf(recommended) + 1) + " 章课程";
       const destination = find(preview ? ".topic-preview-actions" : ".topic-route-actions");
       if (start.parentElement !== destination) destination.prepend(start);
       first.hidden = article || position <= 1;

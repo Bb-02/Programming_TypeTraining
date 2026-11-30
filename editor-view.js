@@ -39,8 +39,18 @@
       caret.hidden = annotation.hidden = true;
       caret.classList.remove("can-glide");
       const isArticle = material.kind === "article";
+      const isWordlist = material.format === "wordlist" && Boolean(material.targetWords?.length);
+      const wordStarts = new Set();
+      if (isWordlist) {
+        let start = 0;
+        for (const word of material.targetWords) {
+          wordStarts.add(start);
+          start += word.length + (material.locale === "zh" ? 0 : 1);
+        }
+      }
       code.classList.toggle("statement-drill", Boolean(material.statementDrill));
       scroll.classList.toggle("article-reader", isArticle);
+      scroll.classList.toggle("wordlist-reader", isWordlist);
       if (isArticle) {
         reflowObserver.observe(code);
         code.lang = material.locale === "zh" ? "zh-CN" : "en";
@@ -65,6 +75,7 @@
           row.append(number);
         }
         const source = element("span", "source");
+        if (isWordlist) source.setAttribute("role", "list");
         const types = material.highlightLine?.(line, lineIndex) || [];
         let offset = 0;
         let word = null;
@@ -80,8 +91,14 @@
           const glyph = element("span", types[offset] || "");
           glyph.textContent = char;
           if (whitespaceMarks[char]) glyph.dataset.cue = whitespaceMarks[char];
-          // Chinese text wraps between characters according to native punctuation rules.
-          if ((!isArticle || material.locale !== "zh") && wordCharacter.test(char)) {
+          if (isWordlist) {
+            // Keep spaces in the English input stream; Chinese gaps are purely visual.
+            if (wordStarts.has(offset)) {
+              word = element("span", "code-word");
+              word.setAttribute("role", "listitem");
+              source.append(word);
+            }
+          } else if ((!isArticle || material.locale !== "zh") && wordCharacter.test(char)) {
             if (!word) {
               word = element("span", "code-word");
               passage.append(word);
@@ -96,7 +113,7 @@
         }
         const end = element("span", "eol");
         if (lineIndex < lines.length - 1) end.dataset.cue = whitespaceMarks["\n"];
-        passage.append(end);
+        (isWordlist && word || passage).append(end);
         glyphs.push(end);
         row.append(source);
         fragment.append(row);

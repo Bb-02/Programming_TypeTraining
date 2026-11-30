@@ -52,6 +52,23 @@
 .article-reader .here { border-radius: 3px; }
 .article-reader .editor-annotation { font-size: 13px; }
 
+.wordlist-reader .source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .2em .65em;
+}
+.wordlist-reader #code:lang(zh) .source {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(4.6em, 100%), 1fr));
+}
+.wordlist-reader .code-word {
+  white-space: pre;
+  overflow-wrap: normal;
+  font-variant-ligatures: none;
+}
+.wordlist-reader .article-paragraph.active-line::before { content: none; }
+
 /* Both input hints and auxiliary controls stay near the actual keyboard. */
 #practice[data-layout="article"] .keyboard-inner {
   grid-template-columns: minmax(0, 1fr) auto;

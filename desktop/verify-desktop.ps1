@@ -134,6 +134,8 @@ $query = @'
         activities: document.querySelectorAll('#dashboard [data-mode]').length,
         articles: window.TypeArticles.list(undefined, 'passage').length,
         vocabulary: ['zh','en'].every(scope => window.TypeArticles.list(scope,'vocabulary').length >= 5),
+        wordlists: ['zh','en'].every(scope => window.TypeArticles.list(scope,'wordlist').length === 6 &&
+            window.TypeArticles.getLesson(scope).targetWords.length === 48),
         stl: window.TypeCatalog.unitsFor('cpp').find(unit => unit.id === 'stl')?.lessons.length,
         javaKeywords: window.TypeCatalog.keywords('java').length,
         keyboard: document.querySelector('#keyboard').childElementCount,
@@ -170,7 +172,7 @@ $timer.Add_Tick({
             if ($reply -ne 'null') {
                 $state = $reply | ConvertFrom-Json | ConvertFrom-Json
                 if ($state.ready -and $state.languages -eq 4 -and $state.lessons -eq 96 -and
-                    $state.activities -eq 4 -and $state.articles -eq 10 -and $state.vocabulary -and $state.stl -eq 19 -and
+                    $state.activities -eq 4 -and $state.articles -eq 10 -and $state.vocabulary -and $state.wordlists -and $state.stl -eq 19 -and
                     $state.javaKeywords -ge 51 -and $state.keyboard -gt 0 -and $state.editorThemes -eq 4 -and
                     $state.inputView -and $state.correctionModes -eq 2 -and $state.loadedFaces -eq 2 -and
                     $state.chapterSelection -and $state.guidedStart -and $state.courseNavigation -and $state.handOverlay -and $state.soundLevels -eq 3 -and $state.practiceStages -eq 4 -and

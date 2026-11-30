@@ -57,6 +57,37 @@ test('plain passages and game prompts run independently and reserve Tab for focu
   assert.equal(engine.snapshot().index, 4);
 });
 
+test('Chinese wordlists accept consecutive candidate commits across a restored word boundary', async () => {
+  const window = {};
+  vm.runInNewContext(readFileSync(path.join(__dirname, '..', 'articles.js'), 'utf8'), { window });
+  const lesson = window.TypeArticles.list('zh', 'wordlist')[0];
+  const run = exercise(lesson);
+  const [first, second, ...rest] = lesson.targetWords;
+  async function commit(text) {
+    run.event('compositionstart');
+    const before = run.engine.snapshot().index;
+    run.field.value += 'pin';
+    run.event('input', {isComposing:true, inputType:'insertCompositionText'});
+    assert.equal(run.engine.snapshot().index, before);
+    run.field.value = lesson.text.slice(0, before) + text;
+    run.event('compositionend');
+    await Promise.resolve();
+  }
+  await commit(first);
+  const draft = run.engine.checkpoint();
+  assert.equal(draft.index, first.length);
+  run.engine.reset();
+  assert.ok(run.engine.restore(lesson, draft));
+  run.engine.resume();
+  await commit(second);
+  assert.equal(run.engine.snapshot().index, first.length + second.length);
+  for (const word of rest) await commit(word);
+  assert.equal(run.results.length, 1);
+  assert.equal(run.results[0].characters, lesson.characterCount);
+  assert.equal(run.results[0].accuracy, 100);
+  assert.equal(run.results[0].backspaces, 0);
+});
+
 test('first attempts survive a draft; retries, batch input, IME, correction and pauses do not create slow keys', async () => {
   const prompt = 'abcdefghijklmnopq abra abra tail 中 end';
   const run = exercise(prompt);

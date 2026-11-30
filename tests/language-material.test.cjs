@@ -26,9 +26,10 @@ test("language practice keeps published passages accessible and reuses vocabular
     const groups = materials.groups(locale);
     const groupedIds = groups.flatMap(group => group.lessons.map(lesson => lesson.id));
     assert.deepEqual(Array.from(groupedIds), Array.from(list, lesson => lesson.id));
-    assert.equal(materials.getLesson(locale).id, originalIds[0], "existing starting passage");
+    assert.deepEqual(Array.from(groups, group => group.id), ["wordlists", "vocabulary", "articles"]);
+    assert.equal(materials.getLesson(locale), groups[0].lessons[0]);
     for (const id of originalIds) assert.equal(materials.getLesson(locale, id)?.format, "passage", id);
-    for (const [id, format] of [["articles", "passage"], ["vocabulary", "vocabulary"]]) {
+    for (const [id, format] of [["articles", "passage"], ["vocabulary", "vocabulary"], ["wordlists", "wordlist"]]) {
       const group = groups.find(group => group.id === id);
       assert.ok(group?.lessons.length);
       assert.deepEqual(Array.from(group.lessons), Array.from(materials.list(locale, format)));
@@ -41,7 +42,8 @@ test("language practice keeps published passages accessible and reuses vocabular
         assert.ok(lines.every(line => line.trim().length));
         assert.equal(lesson.paragraphCount, lines.length);
         assert.equal(lesson.characterCount, [...lines.join("")].length);
-        assert.equal(lesson.wordCount, locale === "en" ? lesson.text.trim().split(/\s+/).length : null);
+        assert.equal(lesson.wordCount, format === "wordlist" ? lesson.targetWords.length :
+          locale === "en" ? lesson.text.trim().split(/\s+/).length : null);
         assert.equal(lesson.steps.length, lines.length);
         lesson.steps.forEach((step, index) => {
           assert.equal(step.from, index + 1);
@@ -62,5 +64,22 @@ test("language practice keeps published passages accessible and reuses vocabular
         }
       }
     }
+  }
+});
+
+test("word sheets have distinct standalone words and can be typed without manual line breaks", () => {
+  for (const locale of ["zh", "en"]) {
+    const words = new Set();
+    const sheets = materials.list(locale, "wordlist");
+    for (const sheet of sheets) {
+      assert.ok(sheet.targetWords.length >= 40, sheet.id);
+      assert.equal(sheet.text, sheet.targetWords.join(locale === "zh" ? "" : " "), sheet.id);
+      for (const word of sheet.targetWords) {
+        assert.match(word, locale === "zh" ? /^\p{Script=Han}+$/u : /^[a-z]+$/i);
+        assert.ok(!words.has(word.toLowerCase()), "repeated word: " + word);
+        words.add(word.toLowerCase());
+      }
+    }
+    assert.ok(sheets.length >= 6 && words.size >= 288);
   }
 });

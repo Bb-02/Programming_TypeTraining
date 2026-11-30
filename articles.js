@@ -13,7 +13,7 @@
     };
   }
 
-  const catalog = [
+  const passages = [
     article("zh", "rain-on-the-platform", "雨后的站台", "一张旧车票，在列车到站前有了新的去处。", [
       {
         text: "雨停以后，站台上只剩屋檐还在滴水。候车的人都望着铁轨，一个孩子却盯着长椅底下的小水洼。",
@@ -216,7 +216,7 @@
     return { ...article(locale, id, title, description, groups), format:"vocabulary", targetWords:words };
   }
 
-  catalog.push(
+  const scenarios = [
     vocabulary("zh", "zh-words-transit", "乘车与换乘", "从进站到出站，练出行时常用的双字词。",
       ["入口", "车票", "站台", "车厢", "换乘", "出口", "方向", "终点"],
       ["找到入口", "出示车票", "走上站台", "进入车厢", "换乘地铁", "寻找出口", "确认方向", "到达终点"],
@@ -297,7 +297,117 @@
       ["early start", "late lunch", "free today", "until tomorrow", "confirm a time", "cancel a meeting", "plan ahead", "remind a friend"],
       "Let's plan the trip today and confirm the time tomorrow. An early train would give us time for a late lunch.",
       "Please remind me to call the station. If the last train is full, we can cancel the booking.")
-  );
+  ];
+
+  function wordList(locale, id, title, description, rows) {
+    const targetWords = rows.join(" ").split(" ");
+    const chinese = locale === "zh";
+    const text = targetWords.join(chinese ? "" : " ");
+    const body = chinese ? "逐词输入，确认候选词后直接打下一个词。" : "逐词跟打，词与词之间输入一个半角空格。";
+    return {...article(locale, id, title, description, [{text, title:"连续跟打", body}]),
+      format:"wordlist", targetWords, wordCount:targetWords.length};
+  }
+
+  const wordLists = [
+    wordList("zh", "zh-list-basic", "常用双音词（一）", "从日常听到的两个字的词开始，熟悉连续选词的节奏。", [
+      "天空 钥匙 出发 朋友 颜色 米饭 安静 课本",
+      "清晨 蓝色 发现 门口 认真 苹果 草地 温暖",
+      "雨伞 光线 讨论 洗手 声音 抽屉 早饭 风景",
+      "明天 铅笔 走路 笑容 公园 回答 方便 衣服",
+      "花园 照片 休息 故事 漂亮 早晚 城市 出现",
+      "窗户 帽子 打开 心情 旁边 河流 记住 时候"
+    ]),
+    wordList("zh", "zh-list-everyday", "常用双音词（二）", "在人、事物和动作之间切换，练习更多声母和韵母。", [
+      "桥梁 顺序 倾听 窗帘 勤快 选择 街道 翅膀",
+      "旋转 演员 附近 围巾 观察 稻田 银行 珍惜",
+      "努力 市场 亲切 照顾 晴朗 邮局 轮船 辨认",
+      "剪刀 需要 尺寸 耐心 储存 风筝 准备 树梢",
+      "列车 折叠 朗读 茶壶 凉爽 光滑 缘分 整齐",
+      "铃声 山谷 拍摄 落叶 打算 勇敢 约定 熟悉"
+    ]),
+    wordList("zh", "zh-list-three", "常用三字词", "把三个音节连起来，逐个输入物品、地点和人物的名称。", [
+      "自行车 图书馆 拉拉队 矿泉水 旅行箱 红绿灯 志愿者 售票员",
+      "电风扇 羽毛球 望远镜 休息室 三明治 指南针 班主任 防晒霜",
+      "纪念品 身份证 倒计时 咖啡馆 萤火虫 口香糖 方向盘 报刊亭",
+      "草稿纸 记事本 播音员 加油站 放大镜 彩虹桥 博物馆 蒲公英",
+      "停车场 数据线 游乐园 裁判员 收音机 冰淇淋 天文台 保温杯",
+      "目的地 圆珠笔 充电器 降落伞 自动门 纪录片 调色板 网球拍"
+    ]),
+    wordList("zh", "zh-list-four", "常见四字词语", "完整输入四个字，再看下一个词。", [
+      "春暖花开 全力以赴 井井有条 一目了然 千家万户 轻而易举 平易近人 四面八方",
+      "名副其实 恍然大悟 各抒己见 三思而行 兴致勃勃 持之以恒 时不我待 油然而生",
+      "日积月累 与众不同 精益求精 风和日丽 迎刃而解 和睦相处 大显身手 心平气和",
+      "脚踏实地 津津有味 自然而然 络绎不绝 小心翼翼 相辅相成 山清水秀 尽善尽美",
+      "聚精会神 实事求是 举一反三 井然有序 专心致志 欢声笑语 念念不忘 水到渠成",
+      "引人入胜 各有所长 迫不及待 见多识广 胸有成竹 物尽其用 不约而同 如愿以偿"
+    ]),
+    wordList("zh", "zh-list-sounds", "同音与近音", "相邻的两个词读音相同或相近，选词时看清字形。", [
+      "注视 注释 及时 即时 时事 实事 纪录 记录",
+      "经历 精力 事务 事物 交代 胶带 反映 反应",
+      "心声 新生 质疑 置疑 节制 截至 形势 形式",
+      "必需 必须 清净 清静 演示 掩饰 提名 题名",
+      "部署 部属 行李 行礼 事迹 试剂 权利 权力",
+      "功课 攻克 生效 生肖 适应 试映 粗心 初心"
+    ]),
+    wordList("zh", "zh-list-mixed", "不同词长混合", "在短词、三字词和四字词语之间交替。", [
+      "白云 路线图 专注 五颜六色 久违 放映厅 翻阅 不知不觉",
+      "加快 玻璃窗 默契 大街小巷 木盒 便利店 拥抱 千变万化",
+      "黄昏 风向标 明亮 循序渐进 枝头 候车厅 妥当 无边无际",
+      "迟早 饮水机 竹笛 千姿百态 配合 显微镜 阅览 取长补短",
+      "扉页 放大器 涟漪 寥寥无几 充沛 分界线 青翠 细水长流",
+      "踏青 测量仪 倒影 目不转睛 拐角 练习册 崭新 不慌不忙"
+    ]),
+    wordList("en", "en-list-short", "常用短词", "用三到五个字母的常见词练习基本拼写。", [
+      "day run cup see map ask red sky",
+      "bag wet sit top new key big fox",
+      "home door warm kind look milk road keep",
+      "hand open jump leaf soft book hill turn",
+      "light plant clean break chair sleep green reach",
+      "black thing house apple start brown lunch fresh"
+    ]),
+    wordList("en", "en-list-everyday", "日常单词", "在熟悉的名词、动词和形容词之间连续切换。", [
+      "market table forest travel pocket garden smooth choose",
+      "quiet letter coffee corner window borrow bottle narrow",
+      "dream river yellow manage gentle thread shovel water",
+      "bread gather summer repair middle follow bridge purple",
+      "cloud mirror basket bright winter cover silver answer",
+      "sugar remind wooden lesson arrive signal empty dinner"
+    ]),
+    wordList("en", "en-list-actions", "常用动词", "把表示动作的词连起来打，留意每个词的开头和结尾。", [
+      "accept search carry allow notice agree decide explain",
+      "build compare stretch listen repeat return imagine deliver",
+      "visit suggest change prepare finish believe collect protect",
+      "read share climb forget knock draw select avoid",
+      "offer discover improve measure prefer invite print settle",
+      "describe arrange handle connect attend watch create discuss"
+    ]),
+    wordList("en", "en-list-spelling", "相近拼写", "每次比较相邻两个词，留意多出的字母、词尾或字母顺序。", [
+      "form from trail trial angel angle dairy diary",
+      "quite quit breath breathe chose chosen affect effect",
+      "adapt adopt lose loose later latter desert dessert",
+      "cloth clothes plain plane sight site piece peace",
+      "where were sense since price prize hard hardly",
+      "sample simple advice advise coast toast habit habitat"
+    ]),
+    wordList("en", "en-list-long", "较长的单词", "连续输入较长的常用词，练习双写字母和常见词尾。", [
+      "different together important umbrella afternoon tomorrow mountain backpack",
+      "question calendar customer remember friendly movement beautiful sandwich",
+      "language shoulder exercise hospital complete notebook separate furniture",
+      "available beginning necessary attention yesterday passenger community decision",
+      "equipment comfortable conversation direction ordinary favorite photograph delicious",
+      "excellent experience knowledge restaurant vegetable temperature adventure successful"
+    ]),
+    wordList("en", "en-list-mixed", "长短词混合", "从短词切换到更长的拼写，再回到下一个短词。", [
+      "dew balance shelf library jumpy tradition soap natural",
+      "oak history glove character glow landscape fork handwriting",
+      "jam patience sweep bicycle wool portable coin refreshment",
+      "ink distance straw confident rice account twin thunderstorm",
+      "elm serious peach consider lift triangle drop wonderful",
+      "ash powerful burst neighborhood lock alphabet snow possible"
+    ])
+  ];
+
+  const catalog = [...wordLists, ...scenarios, ...passages];
 
   const list = (locale, format) => catalog.filter(item =>
     (locale === undefined || item.locale === locale) && (format === undefined || item.format === format));
@@ -306,12 +416,13 @@
   function groups(locale) {
     const chinese = locale === "zh";
     return [
+      {id:"wordlists", title:"词汇连打", description:chinese ? "一张词表连续输入四十八个词。选词上屏后即可接着打下一个。" : "每张词表有四十八个单词。词间按空格，连续跟打整张词表。",
+        lessons:list(locale, "wordlist")},
+      {id:"vocabulary", title:"场景练习", description:chinese ? "从出行、厨房或工作消息中挑一个场景，把相关词语从搭配练到句子。" : "从车站、厨房或办公桌等场景中挑一组词，在搭配和句子里练拼写。",
+        lessons:list(locale, "vocabulary")},
       {id:"articles", title:chinese ? "中文短篇" : "英文短篇",
         description:chinese ? "逐段跟打原创短篇，练习中文组词、标点和换段。" : "逐段跟打原创短篇，练习大小写、空格和英文标点。",
-        lessons:list(locale, "passage")},
-      {id:"vocabulary", title:chinese ? "中文词汇" : "英文词汇",
-        description:chinese ? "从一组常用词开始，接着打词语搭配，再把它们放进两段话里。" : "每次练八个相关的词，从单词、常用搭配，练到句子里的拼写与空格。",
-        lessons:list(locale, "vocabulary")}
+        lessons:list(locale, "passage")}
     ];
   }
   window.TypeArticles = { list, getLesson, groups };

@@ -155,6 +155,14 @@ main:has(#topic:not([hidden])) .stats { display: none; }
   padding: 2px 8px; border: 1px solid var(--faint); border-radius: 4px;
   background: var(--well); font: 500 14px/1.55 var(--ui); color: var(--ink);
 }
+.topic-sample-words.is-wordlist {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5em), 1fr));
+  gap: 0; max-width: 32em; border-block: 1px solid var(--border);
+}
+.topic-sample-words.is-wordlist > span {
+  padding: 7px 6px; border: 0; border-radius: 0; background: transparent; overflow-wrap: anywhere;
+}
+.topic-sample-words.is-wordlist:lang(en) > span { font-family: var(--mono); }
 .topic-sample-sentence { display: block; line-height: 1.65; }
 .topic-extra { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 10px 18px; justify-content: space-between; }
 #dashboard-resume-pick, #topic-keywords-form {

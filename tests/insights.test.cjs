@@ -79,3 +79,14 @@ test("drills use the original context and the chosen round, match whole identifi
   assert.equal(insights.makeDrill("cpp",id.replace("find","%QQ"),lookup),null);
   assert.equal(insights.makeDrill("cpp",id.replace("~2~","~1~"),lookup),null);
 });
+
+test("English word-list reinforcement uses the same word boundaries as regular practice", () => {
+  const base = {kind:"article", format:"wordlist", title:"Short words", text:"lake book wind star leaf"};
+  const id = insights.focusId(record(1,{language:"en"}),"words","wind");
+  const drill = insights.makeDrill("en", id, () => base);
+  assert.equal(drill.format, "wordlist");
+  assert.ok(drill.targetWords.includes("wind"));
+  assert.equal(drill.text, drill.targetWords.join(" "));
+  assert.equal(drill.wordCount, drill.targetWords.length);
+  assert.equal(drill.paragraphCount, 1);
+});

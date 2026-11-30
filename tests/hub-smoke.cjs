@@ -235,6 +235,10 @@ async function run() {
     assert.notEqual(await focused(), "typing");
     await openRecommendedLesson();
     const zh = await evaluate("TypeArticles.getLesson('zh')");
+    assert.equal(zh.format, "wordlist");
+    assert.match(await value("#page-sub"), /48 个词/);
+    assert.equal(await evaluate("document.querySelectorAll('#code [role=listitem]').length"), 48);
+    assert.equal(await value("#code .source"), zh.targetWords.join(""));
     assert.equal(await value("#speed-unit"), "字/分");
     assert.equal(await evaluate("document.querySelector('#keyboard').getBoundingClientRect().height"), 0);
     async function checkChineseInputAnchor() {
@@ -255,31 +259,43 @@ async function run() {
     assert.equal(await value("#progress"), "0");
     await point(blank);
     assert.equal(await focused(), "typing");
-    await insert(zh.text.slice(0,2));
-    assert.equal(await value("#progress"), "2");
+    const firstWord = zh.targetWords[0];
+    await insert(firstWord);
+    assert.equal(await value("#progress"), String(firstWord.length));
+    assert.equal(await value("#code .current-word"), zh.targetWords[1]);
+    assert.match(await value("#position"), /第 2 \/ 48 个词/);
     await click("#workspace-home");
     await click("#home-english");
     assert.ok(await pageIs("topic"));
     assert.notEqual(await focused(), "typing");
     await openRecommendedLesson();
     const en = await evaluate("TypeArticles.getLesson('en')");
+    assert.equal(en.format, "wordlist");
     assert.equal(await value("#speed-unit"), "WPM");
     assert.match(await value("#input-hint"), /切回英文/);
-    await insert(en.text.slice(0,4));
+    await insert(en.targetWords[0]);
+    assert.equal(await value("#code .here"), " ");
+    await insert(" ");
+    assert.match(await value("#position"), /第 2 \/ 48 个词/);
     await click("#workspace-home");
     await cdp("Page.reload");
     await eventually(() => evaluate("document.querySelector('#home-english')?.offsetWidth"));
     assert.equal(await focused(), "home-english");
     await click("#home-english");
     await openRecommendedLesson();
-    assert.equal(await value("#progress"), "4");
-    await insert(en.text.slice(4));
+    const enOffset = en.targetWords[0].length + 1;
+    assert.equal(await value("#progress"), String(enOffset));
+    await insert(en.text.slice(enOffset));
     assert.equal(await evaluate("document.querySelector('#completion').open"), true);
-    await click("#finish-home");
+    await click("#finish-next");
+    assert.equal(await value("#page-title"), await evaluate("TypeArticles.list('en','wordlist')[1].title"));
+    await click("#workspace-home");
     await click("#home-chinese");
     await openRecommendedLesson();
-    assert.equal(await value("#progress"), "2");
-    await insert(zh.text.slice(2));
+    assert.equal(await value("#progress"), String(firstWord.length));
+    assert.match(await value("#position"), /第 2 \/ 48 个词/);
+    await insert(zh.text.slice(firstWord.length));
+    assert.match(await value("#finish-next"), /下一张词表/);
     assert.match(await value("#finish-score"), /字\/分/);
     assert.doesNotMatch(await value("#finish-note"), /切回英文/);
     await click("#finish-home");
@@ -293,8 +309,8 @@ async function run() {
     const rows = () => evaluate("Array.from(document.querySelectorAll('.history-row'),row=>row.textContent)");
     const mixedRows = await rows();
     assert.equal(mixedRows.length, 2);
-    assert.match(mixedRows[0], /雨后的站台.*中文练习.*字\/分/);
-    assert.match(mixedRows[1], /The Spare Key.*英文练习.*WPM/);
+    assert.ok(mixedRows[0].includes(zh.title) && /中文练习.*字\/分/.test(mixedRows[0]));
+    assert.ok(mixedRows[1].includes(en.title) && /英文练习.*WPM/.test(mixedRows[1]));
     await chooseRecordFilter("en");
     assert.deepEqual(await rows(), [mixedRows[1]]);
     await click(".history-row");
@@ -436,10 +452,10 @@ async function run() {
     for (const [mode, locale] of [["chinese", "zh"], ["english", "en"]]) {
       await click("#workspace-home");
       await click("#home-" + mode);
-      await click("#dashboard-start");
+      await click('[data-topic-chapter="articles"]');
       const articles = await evaluate("TypeArticles.list(" + JSON.stringify(locale) + ",'passage')");
       assert.equal(articles.length, 5);
-      for (const item of articles.slice(1)) {
+      for (const item of articles) {
         const selector = '[data-topic-lesson="' + item.id + '"]';
         await click(selector + " + details summary");
         assert.ok(await pageIs("topic"), "Reading a sample does not start a session");
@@ -477,8 +493,8 @@ async function run() {
       assert.ok(await pageIs("topic"));
       assert.deepEqual(await evaluate("Array.from(document.querySelector('.topic-sample-words').children, n => n.textContent)"), first.targetWords);
       await click(firstRow);
-      assert.equal(await value("#guide-title"), "词汇指引");
-      assert.match(await value("#step-label"), /词汇组 1 \/ 4/);
+      assert.equal(await value("#guide-title"), "场景指引");
+      assert.match(await value("#step-label"), /练习组 1 \/ 4/);
       if (locale === "zh") {
         await cdp("Input.imeSetComposition", {text:"ru",selectionStart:2,selectionEnd:2});
         assert.equal(await value("#progress"), "0");
@@ -495,11 +511,24 @@ async function run() {
       assert.match(await value("#position"), /第 2 组/);
       await insert(first.text.slice(boundary + 1));
       assert.equal(await evaluate("document.querySelector('#completion').open"), true);
-      assert.match(await value("#finish-next"), /下一节词汇/);
+      assert.match(await value("#finish-next"), /下一个场景/);
       await key("Enter", "Enter", 13);
       assert.equal(await value("#page-title"), second.title);
       assert.equal(await focused(), "typing");
     }
+    // A v1.4 guided scene still resumes after word lists move to the front of the route.
+    await click("#workspace-home");
+    await evaluate(`(() => {
+      const scene = TypeArticles.getLesson('zh','zh-words-kitchen');
+      TypePracticeStore.create('articles').saveDraft('zh', scene.id, {
+        version:1, text:scene.text, index:2, attempts:2, correct:2, errors:0, backspaces:0, misses:{},
+        wrong:'', elapsedMs:2400, status:'paused', round:1, route:'guided', savedAt:Date.now()
+      });
+    })()`);
+    await click("#home-chinese");
+    await openRecommendedLesson();
+    assert.equal(await value("#page-title"), "厨房里的动作");
+    assert.equal(await value("#progress"), "2");
     assert.deepEqual(exceptions, [], "No uncaught browser exceptions");
     console.log("PASS lobby → topic chapters → explicit practice, narrow chapter navigation, independent drafts, native browser back/forward to the selected chapter and lesson, preserved search and history focus, pointer focus, bilingual IME and C++ STL");
   } finally {

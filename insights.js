@@ -154,12 +154,14 @@
     }
     if (!fragments.length) return null;
     const article = original.kind === "article";
-    const joiner = scope === "keyboard" && target !== "\n" ? " " : "\n";
+    const wordlist = original.format === "wordlist";
+    const joiner = wordlist || scope === "keyboard" && target !== "\n" ? " " : "\n";
     let text = fragments.join(joiner);
     if (text.length < 70) text = Array(Math.min(4,Math.ceil(70 / Math.max(1,text.length)))).fill(text).join(joiner);
     const name = keyName(target);
     return {id, originalId:base, title:"巩固 · " + name, description:"重练《" + original.title + "》中的片段。",
       kind:article ? "article" : original.kind === "keys" ? "keys" : "code", format:original.format,
+      ...(wordlist ? {targetWords:text.split(" ")} : {}),
       filename:original.filename, code:text, text, locale:scope,
       paragraphCount:text.split("\n").length, characterCount:Array.from(text.replace(/\n/g,"")).length, wordCount:text.split(/\s+/).length,
       steps:[{from:1,to:text.split("\n").length,title:"练稳「" + name + "」",body:"按原文跟打，先保持准确，再让前后几个键连起来。"}]};

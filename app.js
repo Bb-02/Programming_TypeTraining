@@ -7,7 +7,21 @@
   const { getLesson, isArticle, progress:learningProgress, recordScope } = activities;
   const unitsFor = TypeChapters.forScope;
   const pathFor = scope => unitsFor(scope).flatMap(unit => unit.lessons);
-  const textUnit = entry => entry.format === "vocabulary" ? "组" : "段";
+  const languageViews = {
+    wordlist:{badge:"词汇连打", region:"词表跟打区", guide:"词表指引", unit:"词"},
+    vocabulary:{badge:"场景练习", region:"场景跟打区", guide:"场景指引", unit:"组"},
+    passage:{badge:"Typecraft 原创", region:"文章阅读区", guide:"阅读指引", unit:"段"}
+  };
+  const languageView = entry => languageViews[entry.format] || languageViews.passage;
+  const textUnit = entry => languageView(entry).unit;
+  function wordIndex(entry, cursor) {
+    let start = 0;
+    for (const [i, word] of entry.targetWords.entries()) {
+      start += word.length + (entry.locale === "en" ? 1 : 0);
+      if (cursor < start) return i;
+    }
+    return entry.targetWords.length - 1;
+  }
   const pageNames = { dashboard:"练习大厅", topic:"章节目录", practice:"跟打练习", library:"课程目录", history:"训练记录" };
   const paths = {
     home: "m3 10 9-7 9 7v10H3z M9 20v-7h6v7",
@@ -41,7 +55,7 @@
     check: "m4 12 5 5L20 6"
   };
   const unitIcon = unit => foundationIds.has(unit.lessons[0]?.id) ? "keyboard" :
-    ({"program-frames":"terminal", stl:"layers", articles:"book", vocabulary:"language", naming:"code-file", development:"terminal"})[unit.id] || "braces";
+    ({"program-frames":"terminal", stl:"layers", articles:"book", wordlists:"language", vocabulary:"language", naming:"code-file", development:"terminal"})[unit.id] || "braces";
   const escape = value => String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   const icon = name => '<i data-icon="' + name + '" aria-hidden="true"></i>';
   function drawIcons(parent = document) {
@@ -91,7 +105,7 @@
       textIfChanged(option, article ? readingThemeNames[option.value] : editorThemeNames.get(option.value));
     }
     const filename = $("filename");
-    filename.textContent = article ? (lesson.format === "vocabulary" ? "词汇跟打" : "Typecraft 原创") : lesson.filename;
+    filename.textContent = article ? languageView(lesson).badge : lesson.filename;
     const symbol = filename.previousElementSibling;
     const symbolName = article ? "book" : "code-file";
     if (symbol.dataset.icon !== symbolName) {
@@ -473,14 +487,15 @@
 
     const lines = s.text.slice(0, s.index).split("\n");
     const line = lines.length;
+    const wordPosition = lesson.format === "wordlist" ? "第 " + (wordIndex(lesson, s.index) + 1) + " / " + lesson.wordCount + " 个词" : "";
     textIfChanged($("position"), lesson.statementDrill ? "第 " + line + " / " + lesson.steps.at(-1).to + " 句" :
-      article ? "第 " + line + " " + textUnit(lesson) : "行 " + line + "，列 " + ([...lines.at(-1)].length + 1));
+      wordPosition || (article ? "第 " + line + " " + textUnit(lesson) : "行 " + line + "，列 " + ([...lines.at(-1)].length + 1)));
     const notes = lesson.stages || lesson.steps;
     const stepIndex = lesson.stages ? TypeCatalog.stageIndex(lesson, s.index) :
       Math.max(0, notes.findIndex(step => line >= step.from && line <= step.to));
     if (stepIndex !== displayedStep || s.status === "complete") {
       const step = notes[stepIndex];
-      $("step-label").textContent = (article ? (lesson.format === "vocabulary" ? "词汇组 " : "段落 ") :
+      $("step-label").textContent = wordPosition ? "整表连打" : (article ? (lesson.format === "vocabulary" ? "练习组 " : "段落 ") :
         lesson.statementDrill || lesson.stages ? "练习段 " : "步骤 ") + (stepIndex + 1) + " / " + notes.length;
       $("lesson-title").textContent = step.title;
       $("lesson-no").textContent = lesson.stages || lesson.statementDrill || article ? "" : "第 " + step.from + (step.to === step.from ? "" : "–" + step.to) + " 行";
@@ -493,7 +508,8 @@
       displayedStep = stepIndex;
     }
     followKey(s);
-    field.setAttribute("aria-description", "第 " + line + " " + (article ? textUnit(lesson) : "行") + "，" + $("next-finger").textContent + "，目标 " + $("next-key").textContent);
+    field.setAttribute("aria-description", (wordPosition || "第 " + line + " " + (article ? textUnit(lesson) : "行")) +
+      "，" + $("next-finger").textContent + "，目标 " + $("next-key").textContent);
   }
   const draftId = (id, variant) => id + (variant === 2 ? "@2" : "");
   function saveDraft() {
@@ -529,13 +545,13 @@
     material = activities.materialFor(next, lang);
     const article = isArticle(lang);
     field.setAttribute("aria-label", article ? langLabel(lang) + "跟打输入框" : material.highlightLine ? "代码打字练习输入框" : "指法跟打输入框");
-    $("practice-editor").setAttribute("aria-label", next.format === "vocabulary" ? "词汇跟打区" : article ? "文章阅读区" : "练习输入区");
+    $("practice-editor").setAttribute("aria-label", article ? languageView(next).region : "练习输入区");
     $("practice").dataset.layout = article ? "article" : material.statementDrill || !material.text.includes("\n") ? "single" : "multiline";
     $("practice").dataset.locale = lang;
     $("toggle-article-keys").hidden = !article;
     showArticleKeys(article ? read("articleKeys." + lang, lang === "en") : true);
     $("speed-unit").textContent = lang === "zh" ? "字/分" : "WPM";
-    $("guide-title").textContent = next.previousEdition ? "旧版续练" : next.format === "vocabulary" ? "词汇指引" : article ? "阅读指引" : "课程指引";
+    $("guide-title").textContent = next.previousEdition ? "旧版续练" : article ? languageView(next).guide : "课程指引";
     if (next.previousEdition) notice("已恢复旧版进度。点击编辑器的「重新练习」可切到新版短句。");
     updateCodeNote();
     $("io-example").hidden = !next.example;
@@ -648,9 +664,10 @@
     const scope = browseLanguage;
     const { completed, rounds } = learningProgress(history, scope);
     const path = pathFor(scope);
-    const id = (path.find(item => !completed.has(item.id)) || path[0]).id;
+    const languageDraft = isArticle(scope) && resumeFor(scope, item => item.route === "guided" && path.some(entry => entry.id === item.id));
+    const id = languageDraft ? languageDraft.id : (path.find(item => !completed.has(item.id)) || path[0]).id;
     const variant = roundFor(id, scope, "guided");
-    const draft = resumeFor(scope, item => item.id === id && item.round === variant && item.route === "guided");
+    const draft = languageDraft || resumeFor(scope, item => item.id === id && item.round === variant && item.route === "guided");
     const pickedDraft = resumeFor(scope, item => item.route !== "guided");
     topic.render({mode:activities.modeFor(scope), scope, chapterId, rounds,
       lesson:getLesson(scope, id, variant), round:variant,
@@ -764,7 +781,8 @@
     if (page === "practice") {
       const unit = units.find(unit => unit.lessons.some(item => item.id === lessonId));
       const position = allLessons.findIndex(item => item.id === lessonId);
-      $("page-sub").textContent = isArticle(scope) ? langLabel(scope) + " · " + lesson.paragraphCount + " " + textUnit(lesson) + " · " +
+      $("page-sub").textContent = lesson.format === "wordlist" ? langLabel(scope) + " · 词汇连打 · " + lesson.wordCount + " 个词" :
+        isArticle(scope) ? langLabel(scope) + " · " + lesson.paragraphCount + " " + textUnit(lesson) + " · " +
         (scope === "zh" ? lesson.characterCount + " 字符" : lesson.wordCount + " 词") : position >= 0 ?
         (route === "guided" ? "按顺序学" : "自选练习") + " · 第 " + (position + 1) + " / " + allLessons.length + " 课" +
         (foundationIds.has(lessonId) ? " · 第 " + round + " / " + requiredRounds + " 轮" : " · " + unit.title) :
@@ -773,7 +791,7 @@
       $("page-sub").textContent = "初次练习建议从键盘基础开始。选好主题后，再按章节选课。";
     } else if (page === "topic") {
       $("page-title").textContent = programming ? "编程练习" : langLabel(scope);
-      $("page-sub").textContent = isArticle(scope) ? "选一组词汇练手，或挑一篇短文逐段跟打。" :
+      $("page-sub").textContent = isArticle(scope) ? "可以连续跟打一张词表，也可以选生活场景或短篇。" :
         scope === "keyboard" ? "从基准键起步，逐排熟悉键位，最后练习日常场景里的大小写、数字和符号。" :
         "选一种语言，挑一段常写的代码跟打。";
     } else {
@@ -813,8 +831,10 @@
     const source = saved.text || saved.code;
     const lineNumber = source.slice(0, draft.index).split("\n").length;
     const stage = TypeCatalog.stageIndex(saved, draft.index);
-    const position = stage >= 0 ? "第 " + (stage + 1) + " 段" : "第 " + lineNumber + " " + (isArticle(browseLanguage) ? textUnit(saved) : "行");
-    const excerpt = stage >= 0 ? TypeCatalog.stageText(saved, stage) : source.split("\n")[lineNumber - 1].trim() || "↵";
+    const atWord = saved.format === "wordlist" ? wordIndex(saved, draft.index) : -1;
+    const position = atWord >= 0 ? "第 " + (atWord + 1) + " 个词" : stage >= 0 ? "第 " + (stage + 1) + " 段" :
+      "第 " + lineNumber + " " + (isArticle(browseLanguage) ? textUnit(saved) : "行");
+    const excerpt = atWord >= 0 ? saved.targetWords.slice(atWord, atWord + 4).join(" ") : stage >= 0 ? TypeCatalog.stageText(saved, stage) : source.split("\n")[lineNumber - 1].trim() || "↵";
     return '<button class="resume-lesson" data-lesson="' + escape(draft.id) + '" data-round="' + draft.round + '" data-route="' + draft.route + '"><span class="resume-icon">' + icon("play") +
       '</span><span class="resume-name"><small>继续上次练习</small><strong>' + escape(saved.title) +
       '</strong></span><code>' + escape(excerpt) + '</code><span class="resume-position">' + position +
@@ -944,11 +964,12 @@
     const base = lesson.originalId || lessonId;
     const unit = unitsFor(language).find(item => item.lessons.some(course => course.id === base));
     if (isArticle(language)) {
-      if (lesson.format === "vocabulary") {
+      if (lesson.format === "wordlist" || lesson.format === "vocabulary") {
+        const wordlist = lesson.format === "wordlist";
         const index = unit.lessons.findIndex(item => item.id === base);
         const next = unit.lessons[index + 1];
-        if (next && practiceOrigin?.page !== "history") return {id:next.id, label:"进入下一节词汇", note:"下一节 · " + next.title};
-        return {returnToSource:true, label:originLabel(practiceOrigin), note:"本节词汇已练完。按 R 可以再练一次。"};
+        if (next && practiceOrigin?.page !== "history") return {id:next.id, label:wordlist ? "进入下一张词表" : "进入下一个场景", note:"接下来 · " + next.title};
+        return {returnToSource:true, label:originLabel(practiceOrigin), note:(wordlist ? "这张词表" : "这个场景") + "已练完。按 R 可以再练一次。"};
       }
       return { returnToSource:true, label:originLabel(practiceOrigin), note:"全文已完成，共 " + lesson.paragraphCount + " 段。按 R 可以重读再练。" };
     }

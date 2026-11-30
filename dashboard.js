@@ -4,8 +4,8 @@
   const modes = [
     { id:"keyboard", name:"键盘基础", note:"从 F、J 定位起步，逐步练到字母、数字和符号混输。", action:"查看章节" },
     { id:"programming", name:"编程练习", note:"用熟悉的语言，跟打循环、工具调用和解题片段。", action:"查看章节" },
-    { id:"chinese", name:"中文练习", note:"用词语和搭配练选词，也可以挑一篇短文逐段跟打。", action:"选择练习" },
-    { id:"english", name:"英文练习", note:"把常用词拼熟，在词组、例句和短篇里接着练。", action:"选择练习" }
+    { id:"chinese", name:"中文练习", note:"逐词连打练选词，也可以选生活场景或原创短篇。", action:"选择练习" },
+    { id:"english", name:"英文练习", note:"逐词连打练拼写，也可以选场景例句或英文短篇。", action:"选择练习" }
   ];
 
   function create({ host, onMode }) {
@@ -64,13 +64,17 @@
     }
 
     for (const [index, locale] of [[2, "zh"], [3, "en"]]) {
-      const article = window.TypeArticles.list(locale)[0];
-      if (!article) continue;
+      const first = window.TypeArticles.list(locale, "wordlist")[0];
+      if (!first) continue;
       const sheet = cards[index].querySelector(".home-specimen");
       sheet.lang = locale;
-      sheet.innerHTML = '<span class="home-book"><span class="home-book-title"></span><span class="home-book-excerpt"></span></span>';
-      sheet.querySelector(".home-book-title").textContent = article.title;
-      sheet.querySelector(".home-book-excerpt").textContent = article.text.split("\n")[0];
+      sheet.innerHTML = '<span class="home-wordlist"><span class="home-wordlist-title"></span><span class="home-wordlist-words"></span></span>';
+      sheet.querySelector(".home-wordlist-title").textContent = first.title;
+      sheet.querySelector(".home-wordlist-words").append(...first.targetWords.slice(0, 4).map(word => {
+        const item = document.createElement("span");
+        item.textContent = word;
+        return item;
+      }));
     }
 
     let selected = cards[0];
@@ -87,7 +91,10 @@
           showProgram(scope, chapters[0]?.lessons[0]);
         }
         if (languagePractice) {
-          for (const group of chapters) facts.push(group.lessons.length + (group.id === "articles" ? " 篇短文" : " 节词汇"));
+          for (const group of chapters) {
+            if (group.id === "wordlists") facts.push(group.lessons.reduce((sum, item) => sum + item.targetWords.length, 0) + " 个词");
+            else facts.push(group.lessons.length + (group.id === "articles" ? " 篇短文" : " 个场景"));
+          }
           if (counts[topic.id]) facts.push("已完成 " + counts[topic.id] + " / " + total);
         } else {
           facts.push(chapters.length + " 章", counts[topic.id] > 0 ? "已完成 " + counts[topic.id] + " / " + total + " 课" : total + " 课");
