@@ -202,16 +202,19 @@
       if (!measure) tracker?.interrupt();
       for (const character of value) {
         const target = index < text.length ? String.fromCodePoint(text.codePointAt(index)) : '';
+        // An IME may alternate the two double quotes independently of our cursor.
+        const matches = character === target ||
+          (target === '“' && character === '”') || (target === '”' && character === '“');
         attempts++;
-        if (measure && target) tracker?.observe(index, character === target, performance.now());
-        if (wrong && correctionMode === 'retry' && character === target) {
+        if (measure && target) tracker?.observe(index, matches, performance.now());
+        if (wrong && correctionMode === 'retry' && matches) {
           replacedErrors += countCharacters(wrong);
           wrong = '';
         }
-        if (!wrong && character === target) {
+        if (!wrong && matches) {
           correct++;
           characters++;
-          index += character.length;
+          index += target.length;
         } else {
           wrong += character;
           errors++;

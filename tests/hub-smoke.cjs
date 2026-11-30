@@ -453,9 +453,13 @@ async function run() {
           await cdp("Input.imeSetComposition", {text:"mian'tiao", selectionStart:9, selectionEnd:9});
           await checkChineseInputAnchor();
           await insert("面条");
-          await insert(item.text.slice(start + 2,-1));
+          const quote = item.text.indexOf('“', start + 2);
+          await insert(item.text.slice(start + 2,quote));
+          await insert('”');
+          assert.equal(await evaluate("document.querySelector('#typing').value"), item.text.slice(0,quote + 1));
+          await insert(item.text.slice(quote + 1,-1).replaceAll('”','“'));
           await checkChineseInputAnchor();
-          await insert(item.text.at(-1));
+          await insert('“');
           await viewport(1360,815);
         } else await insert(item.text);
         assert.equal(await evaluate("document.querySelector('#completion').open"), true);

@@ -325,6 +325,47 @@ test('IME commit after losing focus is retained once and idle time stays exclude
   assert.equal(results[0].attempts, 2);
 });
 
+test('either curly double quote follows the target after IME commits, undo and resume', async () => {
+  const text = '“够了，”她说。';
+  const run = exercise(text);
+  run.event('compositionstart');
+  run.field.value = '”够了，“';
+  run.event('compositionend');
+  run.event('input', {inputType:'insertFromComposition'});
+  await Promise.resolve();
+  assert.equal(run.field.value, '“够了，”');
+  assert.equal(run.engine.snapshot().attempts, 5);
+  run.key('Backspace');
+  const next = exercise(text);
+  assert.ok(next.engine.restore(text, run.engine.checkpoint()));
+  next.engine.resume();
+  next.type('“');
+  next.type('她说。');
+  assert.equal(next.field.value, text);
+  assert.equal(next.results[0].accuracy, 100);
+  assert.equal(next.results[0].errors, 0);
+});
+
+test('quote direction can recover an in-place retry, while other punctuation stays distinct', () => {
+  const run = exercise('“a”"');
+  run.engine.setCorrectionMode('retry');
+  run.type('"');
+  assert.equal(run.engine.snapshot().wrong, '"');
+  run.type('”');
+  assert.equal(run.field.value, '“');
+  run.type('“');
+  assert.equal(run.engine.snapshot().index, 1);
+  run.type('a');
+  run.type('’');
+  run.type('“');
+  run.type('”');
+  assert.equal(run.engine.snapshot().wrong, '”');
+  run.type('"');
+  assert.equal(run.field.value, '“a”"');
+  assert.equal(run.results[0].replacedErrors, 4);
+  assert.equal(run.results[0].errors, 4);
+});
+
 test('retry accepts the expected character at the same position and retains every error', () => {
   const { engine, field, type, results } = exercise('string');
   type('sxx');
