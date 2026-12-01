@@ -118,13 +118,13 @@
       byId("sidebar").dataset.mode = ({keyboard:"keyboard", zh:"chinese", en:"english"})[next.scope] || "programming";
       byId("workspace-topic").textContent = name;
       const selectedChapter = next.page === "topic" && next.units.find(unit => unit.id === next.chapterId);
-      byId("workspace-topic").hidden = next.page === "topic" && !selectedChapter || next.page === "dashboard" || next.allHistory;
+      byId("workspace-topic").hidden = next.page === "topic" && !selectedChapter || next.page === "dashboard" || next.page === "settings" || next.allHistory;
       byId("workspace-topic").title = "查看" + name + "的章节";
       const chapter = byId("workspace-chapter");
       chapter.hidden = (next.page !== "practice" && !next.libraryChapter) || !owner || owner.id === keywordId;
       chapter.textContent = owner?.title || "";
       chapter.title = "返回" + chapter.textContent + "选课";
-      const leaf = {topic:selectedChapter?.title || name, library:"课程目录", history:"训练记录", practice:next.lessonTitle}[next.page] || "练习大厅";
+      const leaf = {topic:selectedChapter?.title || name, library:"课程目录", history:"训练记录", practice:next.lessonTitle, settings:"设置"}[next.page] || "练习大厅";
       byId("crumb").textContent = leaf;
       byId("crumb").title = leaf;
       back.hidden = next.page !== "practice" || !next.backLabel;
@@ -132,7 +132,8 @@
       back.title = next.backLabel || "";
       byId("directory-title").textContent = name;
       byId("menu").hidden = next.page !== "practice" && (next.page !== "history" || next.allHistory);
-      byId("home-history").hidden = next.page === "history";
+      byId("home-history").hidden = next.page === "history" || next.page === "settings";
+      byId("open-settings").hidden = next.page === "settings";
       const path = next.units.flatMap(group => group.lessons);
       const count = path.filter(item => next.completed.has(item.id)).length;
       byId("side-count").textContent = count + " / " + path.length + " 课";

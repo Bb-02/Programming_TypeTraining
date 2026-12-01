@@ -84,6 +84,16 @@ async function run() {
     const focused = () => evaluate("document.activeElement.id");
     const pageIs = id => evaluate("!document.getElementById(" + JSON.stringify(id) + ").hidden");
     const focusedAttr = attr => evaluate("document.activeElement.getAttribute(" + JSON.stringify(attr) + ")");
+    async function openSettings(from) {
+      await click("#open-settings");
+      assert.ok(await pageIs("settings"));
+      assert.equal(await pageIs(from), false, "Settings has its own page");
+    }
+    async function settingValue(id, value) {
+      return evaluate("(()=>{const item=document.getElementById(" + JSON.stringify(id) + ");" +
+        (value === undefined ? "" : "item.value=" + JSON.stringify(value) + ";item.dispatchEvent(new Event('change',{bubbles:true}));") +
+        "return item.value})()");
+    }
     async function openRecommendedLesson() {
       await click("#dashboard-start");
       assert.ok(await pageIs("topic"));
@@ -128,6 +138,47 @@ async function run() {
     await eventually(() => evaluate("document.querySelector('#home-keyboard')?.offsetWidth"));
     assert.equal(await evaluate("document.querySelector('#sidebar').getBoundingClientRect().width"), 0);
     assert.equal(await focused(), "home-keyboard");
+    await openSettings("dashboard");
+    // Observe real audio output requests without replacing the browser's audio playback.
+    await evaluate(`(() => {
+      window.samples = {keys:0, voices:[]};
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function(...args) {
+        if (this.buffer?.duration > 0) window.samples.keys++;
+        return start.apply(this,args);
+      };
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function(...args) {
+        const promise = play.apply(this,args);
+        if (this.src.includes('/audio/candidates/')) promise.then(() => window.samples.voices.push(this.volume), () => {});
+        return promise;
+      };
+    })()`);
+    assert.equal(await settingValue("settings-sound-level"), "off");
+    assert.equal(await settingValue("reaction-level"), "off");
+    await click("#preview-sound");
+    await eventually(() => evaluate("window.samples.keys > 0"));
+    await click("#preview-reaction");
+    await eventually(() => evaluate("window.samples.voices.some(volume => volume > 0)"));
+    assert.equal(await settingValue("settings-sound-level"), "off", "Auditioning muted audio is temporary");
+    assert.equal(await settingValue("reaction-level"), "off");
+    const options = await evaluate("Array.from(document.querySelector('#reaction-frequency').options,o=>[o.value,o.textContent])");
+    assert.ok(options.length >= 2);
+    const rules = new Set();
+    for (const [preset, label] of options) {
+      await settingValue("reaction-frequency", preset);
+      const rule = await value("#reaction-frequency-hint");
+      assert.match(label, /\d+\s*(?:秒|分)/);
+      assert.match(rule, /\d+\s*%/);
+      assert.match(rule, /误输/);
+      rules.add(rule);
+    }
+    assert.equal(rules.size, options.length);
+    await settingValue("settings-editor-theme", "github-light");
+    await click("#settings-back");
+    await eventually(() => pageIs("dashboard"));
+    assert.equal(await evaluate("localStorage.getItem('typecraft.selection')"), null,
+      "Opening settings from the lobby does not start a lesson");
     const recordFilter = () => evaluate("document.querySelector('#language').value");
     const chooseRecordFilter = scope => evaluate("(()=>{const select=document.querySelector('#language');select.value=" +
       JSON.stringify(scope) + ";select.dispatchEvent(new Event('change',{bubbles:true}))})()");
@@ -167,8 +218,22 @@ async function run() {
     await key("Escape", "Escape", 27);
     await eventually(async () => (await focused()) === "typing");
     assert.equal(await value("#progress"), "1");
-    await click("#display-options summary");
+    await openSettings("practice");
     assert.notEqual(await focused(), "typing");
+    assert.equal(await evaluate("document.querySelector('#editor-scroll').dataset.inputState"), "paused");
+    await key("x", "KeyX", 88);
+    await key("Escape", "Escape", 27);
+    await eventually(() => pageIs("practice"));
+    assert.equal(await focused(), "typing");
+    assert.equal(await value("#progress"), "1");
+    assert.equal(await value("#accuracy"), "100");
+    assert.equal(await settingValue("editor-theme"), "github-light");
+    await click("#pause");
+    await openSettings("practice");
+    await click("#settings-back");
+    await eventually(() => pageIs("practice"));
+    assert.equal(await evaluate("document.querySelector('#editor-scroll').dataset.inputState"), "paused",
+      "Returning from settings respects an explicit manual pause");
     const blank = await evaluate("(()=>{for(let y=70;y<innerHeight-3;y+=4)for(let x=2;x<innerWidth;x+=9){const n=document.elementFromPoint(x,y);if(n?.matches('main,.shell,#practice,.page-head')) return {x,y}}})()");
     assert.ok(blank);
     await point(blank);
@@ -232,6 +297,16 @@ async function run() {
     const upperId = await evaluate("document.querySelector('#topic [data-topic-lesson]').dataset.topicLesson");
     assert.notEqual(upperId, nextId);
     const selectedChapter = () => evaluate("document.querySelector('#topic [data-topic-chapter][aria-pressed=true]').dataset.topicChapter");
+    await openSettings("topic");
+    assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth+1"), "Narrow settings page fits the viewport");
+    await evaluate("history.back()");
+    await eventually(() => pageIs("topic"));
+    assert.equal(await selectedChapter(), "upper-row");
+    await evaluate("history.forward()");
+    await eventually(() => pageIs("settings"));
+    await click("#settings-back");
+    await eventually(() => pageIs("topic"));
+    assert.equal(await selectedChapter(), "upper-row");
     await evaluate("history.back()");
     await eventually(async () => await selectedChapter() === "home-row");
     assert.ok(await pageIs("topic"));
@@ -386,6 +461,10 @@ async function run() {
     assert.ok(mixedRows[1].includes(en.title) && /英文练习.*WPM/.test(mixedRows[1]));
     await chooseRecordFilter("en");
     assert.deepEqual(await rows(), [mixedRows[1]]);
+    await openSettings("history");
+    await click("#settings-back");
+    await eventually(() => pageIs("history"));
+    assert.equal(await recordFilter(), "en");
     await click(".history-row");
     await click("#dialog-actions button:nth-child(2)");
     assert.equal(await value("#page-title"), en.title);
@@ -704,6 +783,8 @@ async function run() {
     await click("#workspace-home");
     const oldPrefix = en.targetWords.slice(0, 9).join(" ");
     await evaluate(`(() => {
+      localStorage.setItem('typecraft.soundLevel', JSON.stringify('normal'));
+      localStorage.setItem('typecraft.reactions', JSON.stringify({level:'soft',frequency:'rare',lines:false}));
       const sheet = TypeArticles.getLesson('en');
       const text = sheet.targetWords.join(' ');
       const index = sheet.targetWords.slice(0, 9).join(' ').length;
@@ -712,6 +793,15 @@ async function run() {
         misses:{}, wrong:'', elapsedMs:31000, status:'paused', round:1, route:'unit', savedAt:Date.now()
       });
     })()`);
+    await cdp("Page.reload");
+    await eventually(() => evaluate("document.querySelector('#home-english')?.offsetWidth"));
+    await openSettings("dashboard");
+    assert.equal(await settingValue("settings-sound-level"), "normal");
+    assert.equal(await settingValue("reaction-level"), "soft");
+    assert.equal(await settingValue("reaction-frequency"), "rare");
+    assert.equal(await settingValue("reaction-lines"), "short");
+    await click("#settings-back");
+    await eventually(() => pageIs("dashboard"));
     await click("#home-english");
     await click('[data-topic-chapter="wordlists"]');
     await click('[data-topic-lesson="' + en.id + '"]');
@@ -724,7 +814,7 @@ async function run() {
     assert.equal(await value("#progress"), "0");
     await checkWordlistLayout(en);
     assert.deepEqual(exceptions, [], "No uncaught browser exceptions");
-    console.log("PASS lobby → topic chapters → explicit practice, narrow chapter navigation, independent drafts, native browser back/forward to the selected chapter and lesson, preserved search and history focus, pointer focus, bilingual IME and C++ STL");
+    console.log("PASS dedicated settings, independent audio previews, old sound preferences, keyboard return to practice, offline courses, narrow navigation, drafts, history and bilingual IME");
   } finally {
     socket?.close();
     browser.kill();

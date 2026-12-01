@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="articles.css">
     <link rel="stylesheet" href="workspace-nav.css">
     <link rel="stylesheet" href="topic-dashboard.css">
+    <link rel="stylesheet" href="settings.css">
     <script defer src="courses.js"></script>
     <script defer src="development-courses.js"></script>
     <script defer src="keywords.js"></script>
@@ -40,6 +41,7 @@
     <script defer src="chapter-catalog.js"></script>
     <script defer src="topic-dashboard.js"></script>
     <script defer src="workspace-nav.js"></script>
+    <script defer src="settings.js"></script>
     <script defer src="app.js"></script>
     <script defer src="update-settings.js"></script>
   </head>
@@ -85,41 +87,7 @@
             </label>
           </div>
           <b class="vr"></b>
-          <details class="display-options" id="display-options">
-            <summary aria-label="练习设置"><i data-icon="sliders"></i><span>设置</span></summary>
-            <div class="display-sheet">
-              <fieldset>
-                <legend>练习字号</legend>
-                <div class="display-choices">
-                  <label><input type="radio" name="codeSize" value="standard" checked><span>标准</span></label>
-                  <label><input type="radio" name="codeSize" value="large"><span>大字</span></label>
-                </div>
-              </fieldset>
-              <fieldset>
-                <legend>界面动效</legend>
-                <div class="display-choices">
-                  <label><input type="radio" name="motion" value="system" checked><span>跟随系统</span></label>
-                  <label><input type="radio" name="motion" value="reduced"><span>减少动效</span></label>
-                </div>
-              </fieldset>
-              <fieldset id="reaction-settings">
-                <legend>角色反应</legend>
-                <label>音量<select id="reaction-level"><option value="off">关闭</option><option value="soft">轻声</option><option value="normal">标准</option></select></label>
-                <label>出现频率<select id="reaction-frequency"><option value="rare">很少</option><option value="occasional">偶尔</option></select></label>
-                <label>声音范围<select id="reaction-lines"><option value="short">仅基础反应</option><option value="all">含彩蛋短声</option></select></label>
-              </fieldset>
-              <fieldset id="app-updates" hidden>
-                <legend>应用更新 <small id="installed-version"></small></legend>
-                <label class="auto-update"><input type="checkbox" id="auto-update"> 启动时自动检查</label>
-                <section id="update-notes" hidden><strong id="update-heading"></strong><p id="update-changes"></p></section>
-                <div class="update-actions">
-                  <button type="button" id="check-update">检查更新</button>
-                  <button type="button" id="download-update" hidden>下载并更新</button>
-                </div>
-                <p id="update-status" role="status"></p>
-              </fieldset>
-            </div>
-          </details>
+          <button type="button" id="open-settings" class="toolbar-link" aria-label="打开设置" aria-controls="settings" title="设置"><i data-icon="sliders"></i><span>设置</span></button>
           <button class="icon-btn" id="help" title="键盘手册与练习说明" aria-label="键盘手册与练习说明" aria-haspopup="dialog">
             <i data-icon="help"></i><span>键盘手册</span>
           </button>
@@ -160,9 +128,85 @@
               </div>
             </div>
           </div>
+          <button type="button" id="settings-back" class="secondary"><i data-icon="forward"></i><span class="settings-back-label">返回</span></button>
         </div>
         <section id="dashboard" aria-label="练习大厅"></section>
         <section id="topic" aria-label="章节与课程" hidden></section>
+        <section id="settings" aria-labelledby="page-title" hidden>
+          <section class="settings-panel sound-panel" aria-labelledby="settings-audio-title">
+            <header class="settings-panel-head"><i data-icon="keyboard"></i><h2 id="settings-audio-title">声音</h2></header>
+            <section class="settings-group" aria-labelledby="key-sound-heading">
+              <div class="settings-group-head">
+                <h3 id="key-sound-heading">击键音</h3>
+                <button type="button" id="preview-sound" class="preview-button" aria-label="试听击键音"><i data-icon="play"></i><span class="preview-label">试听击键音</span></button>
+              </div>
+              <div class="setting-row">
+                <label for="sound-tone">音色</label>
+                <span class="setting-select"><select id="sound-tone" aria-label="击键音色"><option value="keyboard">键盘敲击</option><option value="piano">轻电钢琴</option></select><i data-icon="chevron-down"></i></span>
+              </div>
+              <div class="setting-row">
+                <label for="settings-sound-level">音量</label>
+                <span class="setting-select"><select id="settings-sound-level" aria-label="击键音量"><option value="off">关闭</option><option value="soft">小</option><option value="normal">中</option><option value="loud">大</option></select><i data-icon="chevron-down"></i></span>
+              </div>
+            </section>
+            <section id="reaction-settings" class="settings-group" aria-labelledby="reaction-heading">
+              <div class="settings-group-head">
+                <h3 id="reaction-heading">角色人声</h3>
+                <button type="button" id="preview-reaction" class="preview-button" aria-label="试听角色人声"><i data-icon="play"></i><span class="preview-label">试听人声</span></button>
+              </div>
+              <div class="setting-row">
+                <label for="reaction-level">音量</label>
+                <span class="setting-select"><select id="reaction-level" aria-label="角色音量"><option value="off">关闭</option><option value="soft">小</option><option value="normal">中</option><option value="loud">大</option></select><i data-icon="chevron-down"></i></span>
+              </div>
+              <div class="setting-row">
+                <label for="reaction-lines">声音范围</label>
+                <span class="setting-select"><select id="reaction-lines"><option value="short">叹气、轻啧等 5 条</option><option value="all">加上彩蛋，共 8 条</option></select><i data-icon="chevron-down"></i></span>
+              </div>
+              <div class="setting-row">
+                <label for="reaction-frequency">两次人声间隔</label>
+                <span class="setting-select"><select id="reaction-frequency" aria-describedby="reaction-frequency-hint"><option value="occasional">至少 75 秒</option><option value="rare">至少 135 秒</option></select><i data-icon="chevron-down"></i></span>
+              </div>
+              <p class="settings-note" id="reaction-frequency-hint" aria-live="polite"></p>
+            </section>
+          </section>
+          <div class="settings-side">
+            <section class="settings-panel" aria-labelledby="settings-display-title">
+              <header class="settings-panel-head"><i data-icon="palette"></i><h2 id="settings-display-title">外观</h2></header>
+              <div class="settings-group">
+                <div class="setting-row">
+                  <label for="settings-editor-theme">练习区配色</label>
+                  <span class="setting-select"><select id="settings-editor-theme"><option value="vscode">VS Code Dark+</option><option value="darcula">IDEA Darcula</option><option value="monokai">Monokai</option><option value="github-light">GitHub Light</option></select><i data-icon="chevron-down"></i></span>
+                </div>
+                <div class="setting-row" role="group" aria-labelledby="settings-size-label">
+                  <span id="settings-size-label">练习字号</span>
+                  <div class="display-choices">
+                    <label><input type="radio" name="codeSize" value="standard" checked><span>标准</span></label>
+                    <label><input type="radio" name="codeSize" value="large"><span>大字</span></label>
+                  </div>
+                </div>
+                <div class="setting-row" role="group" aria-labelledby="settings-motion-label">
+                  <span id="settings-motion-label">界面动效</span>
+                  <div class="display-choices">
+                    <label><input type="radio" name="motion" value="system" checked><span>跟随系统</span></label>
+                    <label><input type="radio" name="motion" value="reduced"><span>减少动效</span></label>
+                  </div>
+                </div>
+              </div>
+            </section>
+            <section class="settings-panel" id="app-updates" aria-labelledby="settings-update-title" hidden>
+              <header class="settings-panel-head"><i data-icon="branch"></i><h2 id="settings-update-title">应用更新</h2><small id="installed-version"></small></header>
+              <div class="settings-group">
+                <label class="auto-update"><input type="checkbox" id="auto-update">启动时自动检查更新</label>
+                <section id="update-notes" hidden><strong id="update-heading"></strong><p id="update-changes"></p></section>
+                <div class="update-actions">
+                  <button type="button" id="check-update">检查更新</button>
+                  <button type="button" id="download-update" hidden>下载并更新</button>
+                </div>
+                <p id="update-status" role="status"></p>
+              </div>
+            </section>
+          </div>
+        </section>
         <section id="practice" hidden aria-label="练习工作台">
           <div class="practice-surface">
             <section class="editor panel" id="practice-editor" data-theme="vscode" aria-label="代码编辑器">
@@ -214,7 +258,7 @@
                   <div class="panel-title"><i data-icon="keyboard"></i><h2 id="mapping-title">键位引导</h2></div>
                   <div class="mapping-tools">
                     <button id="toggle-article-keys" type="button" aria-expanded="false" aria-controls="keyboard" hidden>显示键盘</button>
-                    <label class="sound-control"><span>击键音</span><select id="sound-level" aria-label="击键与结算音效"><option value="off">关闭</option><option value="soft">轻声</option><option value="normal">标准</option></select></label>
+                    <label class="sound-control"><span>击键音</span><select id="sound-level" aria-label="击键与结算音效"><option value="off">关闭</option><option value="soft">小</option><option value="normal">中</option><option value="loud">大</option></select></label>
                     <button id="toggle-hands" class="hand-switch" type="button" aria-pressed="true" aria-label="键盘手影">手影<span aria-hidden="true"></span></button>
                   </div>
                 </div>

@@ -165,7 +165,7 @@ body.nav-open #scrim {
   #workspace-topic::before, #workspace-chapter::before, #crumb::before { margin-right: 6px; }
 }
 @media (max-width: 370px) {
-  .top-actions .display-options summary span { display: none; }
+  .top-actions #open-settings span { display: none; }
   .top-actions :is(#workspace-back, #menu) i { display: none; }
   .top-actions #menu, .top-actions .toolbar-link { gap: 3px; padding-inline: 4px; }
 }

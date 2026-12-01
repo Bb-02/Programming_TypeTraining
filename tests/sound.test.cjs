@@ -14,6 +14,7 @@ function audioDevice({ state = 'running', sampleRate = 48000, unavailable = fals
       this.state = state;
       this.sampleRate = sampleRate;
       this.played = [];
+      this.sources = [];
       this.resumes = 0;
       devices.push(this);
     }
@@ -33,7 +34,10 @@ function audioDevice({ state = 'running', sampleRate = 48000, unavailable = fals
       return {
         connect() {},
         disconnect() {},
-        start() { device.played.push(this.buffer); }
+        start(time) {
+          device.played.push(this.buffer);
+          device.sources.push({time, node:this});
+        }
       };
     }
     resume() {
@@ -64,6 +68,9 @@ test('off is silent by default, output starts only on a gesture, and muting rele
   const softGain = first.gain.value;
   sound.setLevel('normal');
   assert.ok(first.gain.value > softGain && first.gain.value < 1);
+  const mediumGain = first.gain.value;
+  sound.setLevel('loud');
+  assert.ok(first.gain.value > mediumGain && first.gain.value <= 1);
   sound.setLevel('off');
   sound.play('complete');
   assert.equal(first.state, 'closed');
@@ -72,6 +79,72 @@ test('off is silent by default, output starts only on a gesture, and muting rele
   sound.unlock();
   assert.equal(device.devices.length, 2);
   assert.equal(device.devices[1].gain.value, softGain);
+});
+
+test('changing the timbre switches the audible samples without changing volume', () => {
+  const device = audioDevice();
+  const sound = device.create('loud', 'piano');
+  sound.unlock();
+  sound.play('type');
+  const context = device.devices[0];
+  const [piano] = context.played;
+  sound.setTone('keyboard');
+  sound.play('type');
+  const keyboard = context.played[1];
+  assert.ok(keyboard.duration < piano.duration);
+  assert.equal(sound.level, 'loud');
+  sound.setTone('piano');
+  for (const cue of ['error', 'correct', 'complete']) sound.play(cue);
+  for (const buffer of context.played) {
+    const samples = buffer.getChannelData(0);
+    const peak = samples.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
+    assert.ok(peak > .1 && peak <= 1);
+    assert.equal(Math.abs(samples[0]), 0);
+    assert.equal(Math.abs(samples.at(-1)), 0);
+  }
+  sound.setTone('unknown');
+  assert.equal(sound.tone, 'keyboard');
+});
+
+test('auditioning while muted plays a short phrase and never enables automatic sound', () => {
+  const device = audioDevice();
+  const sound = device.create();
+  sound.preview();
+  const [first] = device.devices;
+  assert.equal(sound.level, 'off');
+  assert.equal(first.gain.value, .12);
+  assert.equal(first.played.length, 3);
+  assert.ok(first.sources[0].time < first.sources[1].time && first.sources[1].time < first.sources[2].time);
+  sound.preview();
+  const second = device.devices[1];
+  assert.equal(first.state, 'closed');
+  // A late ended event from the first preview leaves its replacement playing.
+  first.sources.at(-1).node.onended();
+  assert.equal(second.state, 'running');
+  second.sources.at(-1).node.onended();
+  assert.equal(second.state, 'closed');
+  sound.unlock();
+  sound.play('type');
+  assert.equal(device.devices.length, 2);
+});
+
+test('leaving settings cancels an audition even while its audio device is waking', async () => {
+  const device = audioDevice({state:'suspended'});
+  const sound = device.create('normal');
+  sound.preview();
+  const first = device.devices[0];
+  sound.stopPreview();
+  assert.equal(first.state, 'closed');
+  first.allow();
+  await new Promise(setImmediate);
+  assert.equal(first.played.length, 0);
+  sound.preview();
+  const next = device.devices[1];
+  device.advance(1500);
+  next.allow();
+  await new Promise(setImmediate);
+  assert.equal(next.played.length, 0);
+  assert.equal(next.state, 'closed');
 });
 
 test('the four cues have distinct short envelopes with silent edges and headroom', () => {

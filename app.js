@@ -17,7 +17,7 @@
   function wordIndex(entry, cursor) {
     return TypeArticles.wordStarts(entry).findLastIndex(start => start <= cursor);
   }
-  const pageNames = { dashboard:"练习大厅", topic:"章节目录", practice:"跟打练习", library:"课程目录", history:"训练记录" };
+  const pageNames = { dashboard:"练习大厅", topic:"章节目录", practice:"跟打练习", library:"课程目录", history:"训练记录", settings:"设置" };
   const paths = {
     home: "m3 10 9-7 9 7v10H3z M9 20v-7h6v7",
     terminal: "M4 4h16v16H4z M7 9l3 3-3 3m6 0h4",
@@ -81,16 +81,6 @@
   const themeControl = $("editor-theme");
   const editorThemeNames = new Map(Array.from(themeControl.options, option => [option.value, option.textContent]));
   const readingThemeNames = { vscode:"夜读", darcula:"暖灰", monokai:"橄榄", "github-light":"日光" };
-  function applyTheme(preference) {
-    const theme = editorThemeNames.has(preference) ? preference : "vscode";
-    $("practice-editor").dataset.theme = theme;
-    themeControl.value = theme;
-  }
-  applyTheme(read("editorTheme", "vscode"));
-  themeControl.addEventListener("change", () => {
-    applyTheme(themeControl.value);
-    write("editorTheme", themeControl.value);
-  });
   function updateWorkspaceToolbar(lesson) {
     const article = lesson.kind === "article";
     const themeLabel = article ? "阅读配色" : "编辑器配色主题";
@@ -140,6 +130,7 @@
   let chapterId = null;
   let collection = "path";
   let practiceOrigin = null;
+  let settingsOrigin = null;
   let completedRecord = null;
   const sessionKey = String(Math.random());
   const history = [];
@@ -168,22 +159,8 @@
   const finished = (id, lang) => history.some(item => item.lessonId === id && recordScope(item) === lang);
   const langLabel = scope => activities.labels[scope] || scope;
   const recordFilters = [{id:"all", label:"全部记录"}, ...activities.scopes.map(id => ({id,label:langLabel(id)}))];
-  const sound = TypeSound.create(read("soundLevel", "off"));
+  const sound = TypeSound.create();
   const reactions = TypeReactions.create();
-  function applyReactionSettings(value) {
-    const prefs = reactions.configure(value);
-    $("reaction-level").value = prefs.level;
-    $("reaction-frequency").value = prefs.frequency;
-    $("reaction-lines").value = prefs.lines ? "all" : "short";
-  }
-  applyReactionSettings(read("reactions", {}));
-  $("reaction-settings").addEventListener("change", e => {
-    e.stopPropagation();
-    const prefs = {level:$("reaction-level").value, frequency:$("reaction-frequency").value,
-      lines:$("reaction-lines").value === "all"};
-    applyReactionSettings(prefs);
-    write("reactions", prefs);
-  });
   const engine = TypeEngine.create({
     createTracker:(text, saved) => language === "zh" || !TypeInsights.ordinary({lessonId}) ? null :
       TypeInsights.tracker(text, saved, language !== "keyboard"),
@@ -196,15 +173,7 @@
   const editorView = TypeEditorView.create({ code: $("code"), scroll: $("editor-scroll"), field });
   field.addEventListener("pointerdown", sound.unlock, true);
   field.addEventListener("keydown", sound.unlock, true);
-  const soundControl = $("sound-level");
-  soundControl.value = sound.level;
-  soundControl.addEventListener("change", () => {
-    sound.setLevel(soundControl.value);
-    write("soundLevel", sound.level);
-    sound.unlock();
-    sound.play("type");
-  });
-  soundControl.addEventListener("keydown", event => {
+  $("sound-level").addEventListener("keydown", event => {
     if (event.key === "Escape") {
       event.preventDefault();
       focusEditor();
@@ -308,36 +277,19 @@
     }
   });
 
-  const appearance = $("display-options");
-  function applyDisplayOptions(prefs) {
-    const root = document.documentElement;
-    root.dataset.codeSize = prefs?.codeSize === "large" ? "large" : "standard";
-    root.dataset.motion = prefs?.motion === "reduced" ? "reduced" : "system";
-    for (const input of appearance.querySelectorAll('input[type="radio"]')) {
-      input.checked = root.dataset[input.name] === input.value;
-    }
+  const settings = TypeSettings.create({read, write, sound, reactions, onDisplayChange() {
     if (state && page === "practice") editorView.locate(true);
-  }
-  applyDisplayOptions(read("display", {}));
-  appearance.addEventListener("change", e => {
-    if (!e.target.matches('input[type="radio"]')) return;
-    const codeSize = appearance.querySelector('input[name="codeSize"]:checked').value;
-    const motion = appearance.querySelector('input[name="motion"]:checked').value;
-    applyDisplayOptions({ codeSize, motion });
-    write("display", { codeSize, motion });
-  });
-  appearance.addEventListener("keydown", e => {
-    if (e.key === "Escape" && appearance.open) {
-      appearance.open = false;
-      appearance.querySelector("summary").focus();
-      e.preventDefault();
+  }});
+  $("open-settings").onclick = () => {
+    if (page !== "settings") navigate("settings", undefined, {from:viewLocation("#open-settings")});
+  };
+  $("settings-back").onclick = returnFromSettings;
+  document.addEventListener("keydown", event => {
+    if (page === "settings" && event.key === "Escape" && !event.isComposing && !event.defaultPrevented &&
+        !event.repeat && !document.querySelector("dialog[open]")) {
+      event.preventDefault();
+      returnFromSettings();
     }
-  });
-  document.addEventListener("pointerdown", e => {
-    if (appearance.open && !appearance.contains(e.target)) appearance.open = false;
-  });
-  appearance.addEventListener("focusout", e => {
-    if (e.relatedTarget && !appearance.contains(e.relatedTarget)) appearance.open = false;
   });
 
   const visibleKeys = { " ": "␣", "\t": "⇥", "\n": "↵", "\b": "⌫" };
@@ -705,6 +657,7 @@
     const active = document.activeElement;
     const focus = sourceFocus || (active?.id && ($(page).contains(active) || active.closest(".topbar")) ? "#" + CSS.escape(active.id) : null);
     const here = {page,scope,scroll:window.scrollY,focus};
+    if (page === "settings") here.origin = settingsOrigin;
     if (page === "history") here.historyFilter = historyFilter;
     if (page === "library") here.listing = librarySelection();
     if (page === "topic") here.chapterId = chapterId;
@@ -728,7 +681,8 @@
       openLesson(view.id, view.scope, view.route, view.round, null, true);
       return;
     }
-    navigate(view.page, view.scope, {listing:view.listing, chapterId:view.chapterId, historyFilter:view.historyFilter, restoring:true});
+    navigate(view.page, view.scope, {listing:view.listing, chapterId:view.chapterId, historyFilter:view.historyFilter,
+      settingsOrigin:view.origin, restoring:true});
     const target = view.focus && document.querySelector(view.focus);
     const section = target?.closest(".topic-drill-group details, .ability-patterns details");
     if (section) section.open = true;
@@ -741,6 +695,19 @@
     } else if (practiceOrigin) restoreView(practiceOrigin);
     else navigate("dashboard");
   }
+  function returnFromSettings() {
+    if (page !== "settings") return;
+    const previous = settingsOrigin || {page:"dashboard", scope:browseLanguage};
+    if (window.history.state?.typecraft === sessionKey && window.history.state.view?.page === "settings") {
+      window.history.back();
+    } else {
+      restoreView(previous);
+      storeLocation(viewLocation());
+    }
+  }
+  function viewingRound() {
+    return page === "practice" || (page === "settings" && settingsOrigin?.page === "practice");
+  }
   window.addEventListener("popstate", event => {
     if (event.state?.typecraft === sessionKey) restoreView(event.state.view);
     else {
@@ -751,6 +718,9 @@
   function navigate(next, requestedScope, options = {}) {
     const previous = page;
     const oldLocation = options.from || viewLocation();
+    const leftRound = viewingRound() && next !== "practice" && next !== "settings";
+    if (next === "settings") settingsOrigin = options.settingsOrigin || oldLocation;
+    if (previous === "settings" && next !== "settings") settings.stopPreview();
     if (!options.restoring) {
       storeLocation(oldLocation);
       if (next === "practice" && previous !== "practice") practiceOrigin = oldLocation;
@@ -763,7 +733,7 @@
     if (next !== "practice") setWide(false);
     if (next === "history") {
       historyFilter = activities.scopes.includes(options.historyFilter) ? options.historyFilter : "all";
-    } else {
+    } else if (next !== "settings") {
       selectScope(requestedScope || (previous === "practice" || next === "practice" ? language : browseLanguage));
     }
     page = next;
@@ -782,7 +752,7 @@
     $("language").value = page === "history" ? historyFilter : scope;
     $("language").setAttribute("aria-label", page === "history" ? "训练记录类别" : "编程语言");
     $("language").closest("label").hidden = !programming && page !== "history";
-    $("language").closest(".head-actions").hidden = page === "dashboard" || page === "topic";
+    $("language").closest(".head-actions").hidden = ["dashboard", "topic", "settings"].includes(page);
     for (const name of Object.keys(pageNames)) $(name).hidden = name !== page;
     $("page-title").textContent = page === "practice" ? lesson.title : page === "library" ? langLabel(scope) + "课程目录" : pageNames[page];
     if (page === "practice") {
@@ -794,6 +764,10 @@
         (route === "guided" ? "按顺序学" : "自选练习") + " · 第 " + (position + 1) + " / " + allLessons.length + " 课" +
         (foundationIds.has(lessonId) ? " · 第 " + round + " / " + requiredRounds + " 轮" : " · " + unit.title) :
         (lessonId.startsWith("focus~") ? "能力分析 · 专项巩固" : lessonId.startsWith("review~") ? "易错片段复练" : langLabel(scope) + " · 关键字专练");
+    } else if (page === "settings") {
+      $("page-sub").textContent = "";
+      $("settings-back").querySelector(".settings-back-label").textContent =
+        settingsOrigin?.page === "practice" ? "返回练习" : originLabel(settingsOrigin);
     } else if (page === "dashboard") {
       $("page-sub").textContent = "初次练习建议从键盘基础开始。选好主题后，再按章节选课。";
     } else if (page === "topic") {
@@ -818,7 +792,10 @@
     navMenu(false);
     window.scrollTo(0, 0);
     if (page === "practice") {
-      focusEditor();
+      if (previous === "settings" && state.pausedBy === "manual") {
+        field.focus({preventScroll:true});
+        editorView.locate(true);
+      } else focusEditor();
       followKey(state);
     }
     if (page === "dashboard") dashboard.focusPrimary();
@@ -829,7 +806,7 @@
     }
     const changedTopic = page === "topic" && (oldLocation.chapterId !== chapterId || oldLocation.scope !== scope);
     if (!options.restoring) storeLocation(viewLocation(), previous !== next || changedTopic);
-    if (previous === "practice" && next !== "practice") window.dispatchEvent(new Event("typecraft-left-practice"));
+    if (leftRound) window.dispatchEvent(new Event("typecraft-left-practice"));
   }
   function resumeLessonRow() {
     const word = collection === "keywords";
@@ -1294,16 +1271,10 @@
     editorView.locate();
   });
   window.addEventListener("storage", e => {
-    if (e.key === "typecraft.reactions" || e.key === null) applyReactionSettings(read("reactions", {}));
-    if (e.key === "typecraft.soundLevel" || e.key === null) {
-      sound.setLevel(read("soundLevel", "off"));
-      soundControl.value = sound.level;
-    }
+    settings.sync(e.key);
     if (e.key === "typecraft.afterLesson" || e.key === null) completion.setPolicy(read("afterLesson", "ask"));
     if (e.key === "typecraft.keyboardHands" || e.key === null) showHands(read("keyboardHands", true) !== false);
     if (page === "topic" && stores.all.some(store => e.key?.startsWith(store.draftsPrefix))) renderTopic();
-    if (e.key === "typecraft.display" || e.key === null) applyDisplayOptions(read("display", {}));
-    if (e.key === "typecraft.editorTheme" || e.key === null) applyTheme(read("editorTheme", "vscode"));
     if (e.key === "typecraft.correctionMode" || e.key === null) {
       engine.setCorrectionMode(read("correctionMode", "backspace") === "retry" ? "retry" : "backspace");
       $("correction-mode").value = engine.snapshot().correctionMode;
@@ -1320,20 +1291,20 @@
   navigate("dashboard");
   window.TypeUpdateSession = {
     hold:completion.holdForUpdate,
-    inRound:() => page === "practice" && !completedRecord,
+    inRound:() => viewingRound() && !completedRecord,
     continueTyping() {
-      if (page !== "practice" || completedRecord) return;
-      appearance.open = false;
-      focusEditor();
+      if (!viewingRound() || completedRecord) return;
+      if (page === "settings") returnFromSettings();
+      else focusEditor();
       notice("新版正在后台下载，练完本轮后自动更新。");
     },
     notify:notice,
     checkpoint(token) {
       if (!saveDraft()) throw new Error("练习进度尚未保存。");
-      if (page === "practice" && !completedRecord) throw new Error("练完本轮后即可更新。");
+      if (viewingRound() && !completedRecord) throw new Error("练完本轮后即可更新。");
       if (completedRecord && !localStorage.getItem(completedRecord.id)) throw new Error("本轮成绩尚未保存。");
       localStorage.setItem("typecraft.updateResume." + token, JSON.stringify({
-        view:viewLocation(), record:page === "practice" ? completedRecord?.id : null
+        view:page === "settings" ? settingsOrigin : viewLocation(), record:viewingRound() ? completedRecord?.id : null
       }));
     },
     resume(token) {

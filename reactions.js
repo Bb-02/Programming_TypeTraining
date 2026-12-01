@@ -7,8 +7,17 @@
     {file:"05-ouch", weight:4}, {file:"06-no-alt", line:true, weight:1},
     {file:"07-yes", line:true, weight:1}, {file:"08-gameover", line:true, weight:1}
   ];
-  const gains = {off:0, soft:.48, normal:.85};
+  const gains = {off:0, soft:.34, normal:.64, loud:1};
   const minute = 60000;
+  const burstSeconds = 45;
+  const restStep = 15;
+  const maxSteps = 3;
+  function frequency(minSeconds, percent) {
+    return {minSeconds, percent, label:"至少 " + minSeconds + " 秒",
+      description:burstSeconds + " 秒内错 3 次，有 " + percent + "% 的机会播放。两次误输之间需打对 2 个字符，连续退格不计。" +
+        "人声播完先间隔 " + minSeconds + " 秒，每多播一次延长 " + restStep + " 秒，最多 " + (minSeconds + restStep * maxSteps) + " 秒。"};
+  }
+  const frequencies = {occasional:frequency(75, 40), rare:frequency(135, 22)};
 
   function create({now = () => performance.now(), random = Math.random, audio = src => new Audio(src)} = {}) {
     let prefs = {level:"off", frequency:"occasional", lines:true};
@@ -25,6 +34,7 @@
       clearTimeout(play.deadline);
       play.player.onplaying = play.player.onended = play.player.onerror = null;
       play.player.pause();
+      if (play.preview) return;
       if (play.started) {
         count++;
         lastFile = play.clip.file;
@@ -38,12 +48,16 @@
       clearErrors();
     }
     function configure(value) {
+      const wasMuted = prefs.level === "off";
       prefs = {
         level:Object.hasOwn(gains,value?.level) ? value.level : "off",
         frequency:value?.frequency === "rare" ? "rare" : "occasional",
         lines:value?.lines !== false
       };
-      if (prefs.level === "off" || current?.clip.line && !prefs.lines) stop();
+      if (prefs.level === "off" && !wasMuted) stop();
+      else if (current?.preview) {
+        current.player.volume = gains[prefs.level === "off" ? "soft" : prefs.level];
+      } else if (prefs.level === "off" || current?.clip.line && !prefs.lines) stop();
       else if (current) current.player.volume = gains[prefs.level];
       return {...prefs};
     }
@@ -53,13 +67,13 @@
       let draw = random() * pool.reduce((sum,clip) => sum + clip.weight,0);
       return pool.find(clip => (draw -= clip.weight) < 0) || pool.at(-1);
     }
-    function play(clip) {
+    function play(clip, preview = false) {
       let play;
       try {
         const player = audio("audio/candidates/" + clip.file + ".wav");
-        play = {player, clip, started:false};
+        play = {player, clip, preview, started:false};
         current = play;
-        player.volume = gains[prefs.level];
+        player.volume = gains[preview && prefs.level === "off" ? "soft" : prefs.level];
         player.onplaying = () => {
           if (current !== play) return;
           play.started = true;
@@ -73,23 +87,28 @@
         if (play) finish(play);
       }
     }
+    function preview() {
+      if (current) finish(current);
+      play(clips[2], true);
+    }
     function observe(previous, next) {
       if (next.status !== "running") { stop(); return; }
       if (!previous || prefs.level === "off" || current) return;
       const time = now();
       if (nextLineAt === null) nextLineAt = time + 15 * minute;
       if (next.errors <= previous.errors) return;
-      const rare = prefs.frequency === "rare";
-      const rest = (rare ? 120000 : 60000) + Math.min(count,4)*15000;
+      const rule = frequencies[prefs.frequency];
+      const steps = Math.min(Math.max(0, count - 1), maxSteps);
+      const rest = (rule.minSeconds + steps * restStep) * 1000;
       if (time - ended < rest || next.correct - lastCorrect < 2) return;
       lastCorrect = next.correct;
-      errors = errors.filter(at => time - at <= 45000);
+      errors = errors.filter(at => time - at <= burstSeconds * 1000);
       errors.push(time);
       if (errors.length < 3) return;
       errors = [];
-      if (random() < (rare ? .22 : .40)) play(select(time));
+      if (random() < rule.percent / 100) play(select(time));
     }
-    return {configure, observe, stop};
+    return {configure, observe, stop, preview};
   }
-  window.TypeReactions = {create, clips};
+  window.TypeReactions = {create, clips, frequencies};
 })();

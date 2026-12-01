@@ -98,11 +98,10 @@ function exerciseBrowser() {
     const transitions = get('.editor-caret').getAnimations().filter(animation => animation.playState === 'running');
     expect(!transitions.length, 'Reduced motion leaves no running caret transition');
   }
-  function openDisplay() {
-    const summary = get('#display-options summary');
-    summary.focus();
-    summary.click();
-    expect(get('#display-options').open, 'Display settings open by activating the summary');
+  function openSettings() {
+    click('#open-settings');
+    expect(!get('#settings').hidden && get('#practice').hidden && get('#history').hidden,
+      'Settings opens as a separate page');
   }
   function chooseDisplay(name, value) {
     const radio = get('input[name="' + name + '"][value="' + value + '"]');
@@ -110,10 +109,10 @@ function exerciseBrowser() {
     radio.click();
     expect(radio.checked && document.documentElement.dataset[name] === value, 'Display option applies ' + name + '=' + value);
   }
-  function closeDisplay() {
+  async function closeSettings() {
     document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-    expect(!get('#display-options').open && document.activeElement === get('#display-options summary'),
-      'Escape closes settings and returns focus to its trigger');
+    for (let i = 0; i < 20 && !get('#settings').hidden; i++) await wait(20);
+    expect(get('#settings').hidden, 'Escape returns from the settings page');
   }
   function checkCue(expected) {
     const target = get('#code .here');
@@ -156,15 +155,15 @@ function exerciseBrowser() {
     click('#menu');
     click('#nav-library');
   }
-  function checkLongLine() {
+  async function checkLongLine() {
     click('#workspace-home');
     click('#home-programming');
     setValue('#dashboard-language', 'java', 'change');
     click('[data-topic-chapter="development"]');
     click('[data-topic-lesson="dev-happy-path"]');
-    openDisplay();
+    openSettings();
     chooseDisplay('codeSize', 'large');
-    closeDisplay();
+    await closeSettings();
     click('#editor-scroll');
     const lesson = window.TypeCatalog.getLesson('java', 'dev-happy-path');
     const index = lesson.code.indexOf('quantity 1..20') + 'quantity 1..20'.length;
@@ -626,6 +625,9 @@ function exerciseBrowser() {
       setValue('#after-lesson', 'next', 'change');
       type(lesson.code.slice(0, -1));
       expect(session.inRound(), 'The updater waits until the final key');
+      openSettings();
+      expect(session.inRound(), 'Opening settings during an unfinished round keeps the updater waiting');
+      await closeSettings();
       window.addEventListener('typecraft-round-saved', () => session.checkpoint('update-smoke'), {once:true});
       type(lesson.code.at(-1));
       expect(get('#finish-countdown').hidden && localStorage.getItem('typecraft.updateResume.update-smoke'),
@@ -668,13 +670,16 @@ function exerciseBrowser() {
       click('#toggle-hands');
       expect(get('input[name="codeSize"][value="large"]').checked && get('input[name="motion"][value="reduced"]').checked,
         'Both display preferences survive reopening');
-      openDisplay();
-      const sheet = get('.display-sheet').getBoundingClientRect();
-      expect(sheet.width > 0 && sheet.left >= 0 && sheet.right <= innerWidth && sheet.bottom <= innerHeight,
-        'Narrow viewport contains the full display panel');
+      openSettings();
+      const sheet = get('#settings').getBoundingClientRect();
+      expect(sheet.width > 0 && sheet.left >= 0 && sheet.right <= innerWidth + 1 &&
+        document.documentElement.scrollWidth <= innerWidth + 1, 'Narrow settings page fits horizontally');
+      expect(get('#settings-sound-level').value === 'soft' && get('#sound-tone').value === 'piano',
+        'Independent typing volume and timbre persist when the app restarts');
+      expect(get('#settings-editor-theme').value === 'github-light', 'Settings reflects the current editor theme');
       chooseDisplay('codeSize', 'standard');
       chooseDisplay('motion', 'system');
-      closeDisplay();
+      await closeSettings();
       expect(document.documentElement.scrollWidth <= window.innerWidth + 1, 'Narrow layout stays within the viewport');
       const toolbar = get('.editor-head').getBoundingClientRect();
       for (const control of get('.editor-head').querySelectorAll('button, select')) {
@@ -698,7 +703,7 @@ function exerciseBrowser() {
       click('#home-history');
       expect(!get('#history').hidden && get('#history-content').textContent.includes('第一次切换输入法'),
         'Completed lesson survives reopening the file');
-      checkLongLine();
+      await checkLongLine();
       checkLongDrill();
       return 'narrow viewport, long single-line and multiline drills, mobile navigation, persistent theme, sound and completion';
     }
@@ -736,22 +741,27 @@ function exerciseBrowser() {
     expect(get('#read-before').textContent.endsWith('s') && get('#read-current').textContent === 't',
       'The nearby source follows the editor by one character');
     const standardSize = parseFloat(getComputedStyle(get('#code')).fontSize);
-    openDisplay();
+    openSettings();
     expect(get('#reaction-level').value === 'off', 'Voice reactions start muted');
+    expect(['off','soft','normal','loud'].every(v => [...get('#settings-sound-level').options].some(o => o.value === v) &&
+      [...get('#reaction-level').options].some(o => o.value === v)), 'Both audio channels offer mute and three volume levels');
+    setValue('#settings-sound-level', 'loud', 'change');
+    setValue('#sound-tone', 'piano', 'change');
+    expect(get('#sound-level').value === 'loud' && get('#reaction-level').value === 'off',
+      'Keyboard volume synchronizes with its practice shortcut independently of voice');
     setValue('#reaction-frequency', 'rare', 'change');
     setValue('#reaction-lines', 'short', 'change');
     setValue('#reaction-level', 'soft', 'change');
     expect(get('#editor-scroll').dataset.inputState === 'paused', 'Leaving the input pauses the exercise');
     chooseDisplay('codeSize', 'large');
-    expect(parseFloat(getComputedStyle(get('#code')).fontSize) > standardSize, 'Large code visibly increases glyph size');
     chooseDisplay('motion', 'reduced');
     const pausedTime = get('#elapsed').textContent;
     await wait(1200);
     expect(get('#elapsed').textContent === pausedTime, 'The displayed clock excludes time spent away');
-    closeDisplay();
-    click('#editor-scroll');
+    await closeSettings();
+    expect(parseFloat(getComputedStyle(get('#code')).fontSize) > standardSize, 'Large code visibly increases glyph size');
     expect(document.activeElement === input() && get('#editor-scroll').dataset.inputState === 'running',
-      'Clicking the editor after changing preferences restores focus and resumes');
+      'Returning from settings resumes typing at the same character');
     type('x');
     expect(Number(get('#accuracy').textContent) === 50, 'Mismatched key affects accuracy');
     keyIsLit('Backspace', 1, 0);
@@ -771,10 +781,10 @@ function exerciseBrowser() {
     type('t');
     expect(Number(get('#progress').textContent) === 2, 'Typing resumes after correction');
     checkCaret('The reduced-motion override moves immediately at large font size');
-    openDisplay();
+    openSettings();
     chooseDisplay('codeSize', 'standard');
     chooseDisplay('motion', 'system');
-    closeDisplay();
+    await closeSettings();
     click('#home-history');
     setValue('#language', 'java', 'change');
     click('#workspace-home');
@@ -915,10 +925,10 @@ function exerciseBrowser() {
     expect(get('#dialog').open && get('#dialog-body').textContent.includes('第一次切换输入法'),
       'Selecting a dated history row opens its corresponding result');
     click('#close-dialog');
-    openDisplay();
+    openSettings();
     chooseDisplay('codeSize', 'large');
     chooseDisplay('motion', 'reduced');
-    closeDisplay();
+    await closeSettings();
     click('.history-row');
     const replay = Array.from(get('#dialog-actions').querySelectorAll('button')).find(button => button.textContent === '重练本课');
     expect(replay, 'History exposes a replay action for the selected record');

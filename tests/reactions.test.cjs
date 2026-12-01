@@ -43,6 +43,54 @@ function room(draw = () => 0) {
   return {reactions, update, miss, burst, finish, players, deadlines, advance:ms => { time += ms; }};
 }
 
+test('a manual voice preview respects volume, never overlaps and does not count toward the next reaction', () => {
+  const r = room();
+  r.reactions.preview();
+  const [first] = r.players;
+  assert.ok(first.volume > 0);
+  first.onplaying();
+  const lateEnd = first.onended;
+  r.reactions.preview();
+  assert.ok(first.paused);
+  lateEnd();
+  assert.ok(!r.players[1].paused);
+  r.finish();
+  r.burst();
+  assert.equal(r.players.length, 2, 'an explicit audition keeps automatic reactions muted');
+  r.reactions.configure({level:'normal'});
+  r.reactions.preview();
+  assert.ok(r.players[2].volume > first.volume);
+  r.reactions.configure({level:'loud'});
+  assert.equal(r.players[2].volume, 1);
+  r.finish();
+  r.burst();
+  assert.equal(r.players.length, 4, 'auditions do not impose a cooldown on the first practice reaction');
+  r.finish();
+  r.advance(75000);
+  r.burst();
+  assert.equal(r.players.length, 5, 'auditions did not extend the first real cooldown');
+});
+
+test('rare mode enforces 135, 150, 165 then 180 seconds from the end of each clip', () => {
+  const r = room(() => .219);
+  r.reactions.configure({level:'normal', frequency:'rare'});
+  r.burst();
+  for (const seconds of [135, 150, 165, 180, 180]) {
+    r.finish();
+    const before = r.players.length;
+    r.advance(seconds * 1000 - 1);
+    r.burst();
+    assert.equal(r.players.length, before);
+    r.advance(1);
+    r.burst();
+    assert.equal(r.players.length, before + 1);
+  }
+  const boundary = room(() => .22);
+  boundary.reactions.configure({level:'loud', frequency:'rare'});
+  boundary.burst();
+  assert.equal(boundary.players.length, 0);
+});
+
 test('Muted by default. Repeated misses at one position and backspaces do not build a burst', () => {
   const r = room();
   r.burst();

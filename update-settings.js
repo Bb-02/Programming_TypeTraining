@@ -4,7 +4,7 @@
   if (!bridge) return;
   const get = id => document.getElementById(id);
   const automatic = get("auto-update"), check = get("check-update"), download = get("download-update");
-  const status = get("update-status"), settings = get("display-options");
+  const status = get("update-status"), settingsButton = get("open-settings");
   const key = "typecraft.updates", day = 86400000;
   let prefs = {};
   try { prefs = JSON.parse(localStorage.getItem(key)) || {}; } catch {}
@@ -36,8 +36,8 @@
     download.disabled = busy || phase !== "idle";
     download.textContent = phase === "loading" ? "正在下载…" : phase === "waiting" ? "已下载" :
       phase === "restarting" ? "正在重启…" : "下载并更新";
-    settings.classList.toggle("has-update", available);
-    settings.querySelector("summary").setAttribute("aria-label", available ? "练习设置，有可用更新" : "练习设置");
+    settingsButton.classList.toggle("has-update", available);
+    settingsButton.setAttribute("aria-label", available ? "设置，有可用更新" : "设置");
     status.textContent = message || (available ? (hasNotes ? "下载后自动重启，正在练习时会等本轮结束。" : "请检查更新以获取本版说明。")
       : "通过 GitHub 检查。开启自动检查后，每天最多检查一次。");
   }
@@ -85,7 +85,7 @@
       restartToken = "";
     }
     render(message);
-    if (wasUpdating && !settings.open) session.notify(message);
+    if (wasUpdating && get("settings").hidden) session.notify(message);
   }
   window.addEventListener("typecraft-round-saved", restartWhenReady);
   window.addEventListener("typecraft-left-practice", restartWhenReady);

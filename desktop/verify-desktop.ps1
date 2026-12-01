@@ -116,6 +116,13 @@ $query = @'
         window.drawerVerified = here && document.activeElement.id === 'typing' &&
             document.querySelector('#crumb').textContent === window.TypeCatalog.getLesson('keyboard', 'home-left').title &&
             document.querySelector('#workspace-back').offsetWidth > 0;
+        document.querySelector('#open-settings').click();
+        window.settingsVerified = document.querySelector('#page-title').textContent === '\u8bbe\u7f6e' &&
+            document.querySelector('#practice').hidden && document.querySelector('#settings').offsetWidth > 0 &&
+            document.querySelectorAll('#sound-tone option').length === 2 &&
+            document.querySelectorAll('#reaction-level option').length === 4 &&
+            document.querySelector('#settings-back').offsetWidth > 0;
+        document.querySelector('#settings-back').click();
     }
     if (!window.packagedVoiceProbe && window.TypeReactions) {
         window.packagedVoiceProbe = Promise.all(TypeReactions.clips.map(clip => new Promise(resolve => {
@@ -151,6 +158,7 @@ $query = @'
         guidedStart: Boolean(window.startPageVerified),
         chapterSelection: Boolean(window.themeDirectoryVerified && window.lessonDirectoryVerified),
         courseNavigation: Boolean(window.drawerVerified),
+        settingsReturn: window.settingsVerified && document.activeElement.id === 'typing' && !document.querySelector('#practice').hidden,
         handOverlay: Boolean(document.querySelector('.tk-keyboard > .tk-overlay')),
         soundLevels: window.TypeSound && document.querySelectorAll('#sound-level option').length,
         voices: window.loadedVoices,
@@ -169,20 +177,22 @@ $timer = New-Object Windows.Forms.Timer
 $timer.Interval = 150
 $timer.Add_Tick({
     try {
-        if ([DateTime]::UtcNow -gt $deadline) { throw 'Timed out waiting for the packaged training UI.' }
+        if ([DateTime]::UtcNow -gt $deadline) { throw "Timed out waiting for the packaged training UI. Last state: $script:lastReply" }
         if (!$browser.CoreWebView2 -or $browser.CoreWebView2.Source -ne 'https://typecraft.example/index.html') { return }
         if ($script:probe) {
             if (!$script:probe.IsCompleted) { return }
             $reply = $script:probe.GetAwaiter().GetResult()
             $script:probe = $null
             if ($reply -ne 'null') {
+                $script:lastReply = $reply
                 $state = $reply | ConvertFrom-Json | ConvertFrom-Json
                 if ($state.ready -and $state.languages -eq 4 -and $state.lessons -eq 96 -and
                     $state.activities -eq 4 -and $state.articles -eq 18 -and $state.readingChapters -and
                     $state.vocabulary -and $state.wordlists -and $state.stl -eq 19 -and
                     $state.javaKeywords -ge 51 -and $state.keyboard -gt 0 -and $state.editorThemes -eq 4 -and
                     $state.inputView -and $state.correctionModes -eq 2 -and $state.loadedFaces -eq 2 -and
-                    $state.chapterSelection -and $state.guidedStart -and $state.courseNavigation -and $state.handOverlay -and $state.soundLevels -eq 3 -and $state.practiceStages -eq 4 -and
+                    $state.chapterSelection -and $state.guidedStart -and $state.courseNavigation -and $state.settingsReturn -and
+                    $state.handOverlay -and $state.soundLevels -eq 4 -and $state.practiceStages -eq 4 -and
                     $state.statementPhases -ge 3 -and $state.statementLines -ge 12 -and $state.voices -eq 8 -and
                     $state.installed -eq "v$installed" -and $state.updateOptIn) {
                     $script:status = $state
