@@ -59,7 +59,9 @@ test('plain passages and game prompts run independently and reserve Tab for focu
 
 test('Chinese wordlists distinguish selecting an IME candidate from typing the separator after it', async () => {
   const window = {};
-  vm.runInNewContext(readFileSync(path.join(__dirname, '..', 'articles.js'), 'utf8'), { window });
+  for (const file of ['chinese-classics.js', 'chinese-fiction.js', 'articles.js']) {
+    vm.runInNewContext(readFileSync(path.join(__dirname, '..', file), 'utf8'), { window }, {filename:file});
+  }
   const lesson = window.TypeArticles.list('zh', 'wordlist')[0];
   const run = exercise(lesson);
   const [first, second, ...rest] = lesson.targetWords;

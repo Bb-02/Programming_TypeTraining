@@ -50,7 +50,7 @@
     check: "m4 12 5 5L20 6"
   };
   const unitIcon = unit => foundationIds.has(unit.lessons[0]?.id) ? "keyboard" :
-    ({"program-frames":"terminal", stl:"layers", articles:"book", wordlists:"language", vocabulary:"language", naming:"code-file", development:"terminal"})[unit.id] || "braces";
+    ({"program-frames":"terminal", stl:"layers", articles:"book", classics:"book", fiction:"book", wordlists:"language", vocabulary:"language", naming:"code-file", development:"terminal"})[unit.id] || "braces";
   const escape = value => String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   const icon = name => '<i data-icon="' + name + '" aria-hidden="true"></i>';
   function drawIcons(parent = document) {
@@ -100,7 +100,7 @@
       textIfChanged(option, article ? readingThemeNames[option.value] : editorThemeNames.get(option.value));
     }
     const filename = $("filename");
-    filename.textContent = article ? languageView(lesson).badge : lesson.filename;
+    filename.textContent = article ? (lesson.attribution || languageView(lesson).badge) : lesson.filename;
     const symbol = filename.previousElementSibling;
     const symbolName = article ? "book" : "code-file";
     if (symbol.dataset.icon !== symbolName) {
@@ -798,7 +798,8 @@
       $("page-sub").textContent = "初次练习建议从键盘基础开始。选好主题后，再按章节选课。";
     } else if (page === "topic") {
       $("page-title").textContent = programming ? "编程练习" : langLabel(scope);
-      $("page-sub").textContent = isArticle(scope) ? "可以连续跟打一张词表，也可以选生活场景或短篇。" :
+      $("page-sub").textContent = scope === "zh" ? "选一张词表练选词，或挑篇古文、小说试读后跟打。" :
+        scope === "en" ? "可以连续跟打一张词表，也可以选生活场景或短篇。" :
         scope === "keyboard" ? "从基准键起步，逐排熟悉键位，最后练习日常场景里的大小写、数字和符号。" :
         "选一种语言，挑一段常写的代码跟打。";
     } else {
@@ -861,7 +862,7 @@
     $("path-tab").querySelector("span").textContent = allLessons.length;
     $("keywords-tab").querySelector("span").textContent = wordList.length;
     $("unit-filter").parentElement.hidden = collection !== "path";
-    $("search").placeholder = collection === "path" ? "搜索课程或知识点" : "搜索关键字或用法，如 return";
+    $("search").placeholder = isArticle(browseLanguage) ? "搜索篇名、作者或原文" : collection === "path" ? "搜索课程或知识点" : "搜索关键字或用法，如 return";
     if (collection === "keywords") {
       const matches = wordList.filter(item => [item.title, item.description, item.category].join(" ").toLowerCase().includes(query));
       const done = wordList.filter(item => finished(item.id, browseLanguage)).length;
@@ -880,7 +881,7 @@
       if (filter && unit.id !== filter) continue;
       const cards = unit.lessons.flatMap(item => {
         const full = getLesson(browseLanguage, item.id);
-        if (![unit.title,item.title,full.description,full.text || full.code,item.id].join(" ").toLowerCase().includes(query)) return [];
+        if (![unit.title,item.title,full.attribution,full.description,full.text || full.code,item.id].join(" ").toLowerCase().includes(query)) return [];
         const number = allLessons.findIndex(other => other.id === item.id) + 1;
         const current = item.id === lessonId && language === browseLanguage && Boolean(lesson || prefs.lessonId);
         const done = mastery.completed.has(item.id);
@@ -888,7 +889,7 @@
         const status = done ? "已完成" : partial ? "达标 1 / 2 轮" : current ? "当前课程" : "";
         return '<button class="unit-card" data-lesson="' + item.id + '"' + (current ? ' aria-current="true"' : '') + '><span class="ordinal">' +
           String(number).padStart(2,"0") + '</span><span class="course-copy"><strong>' + escape(item.title) + '</strong><small>' +
-          escape(full.statementDrill ? full.preview : full.description) + '</small></span>' + (status ? '<span class="course-status">' + (done ? icon("check") : "") + status +
+          escape(full.statementDrill ? full.preview : [full.attribution, full.description].filter(Boolean).join(" · ")) + '</small></span>' + (status ? '<span class="course-status">' + (done ? icon("check") : "") + status +
           '</span>' : '<span class="course-arrow">' + icon("forward") + '</span>') + '</button>';
       });
       if (!cards.length) continue;
@@ -971,12 +972,13 @@
     const base = lesson.originalId || lessonId;
     const unit = unitsFor(language).find(item => item.lessons.some(course => course.id === base));
     if (isArticle(language)) {
-      if (lesson.format === "wordlist" || lesson.format === "vocabulary") {
-        const wordlist = lesson.format === "wordlist";
+      if (unit?.nextLabel && practiceOrigin?.page !== "history") {
         const index = unit.lessons.findIndex(item => item.id === base);
         const next = unit.lessons[index + 1];
-        if (next && practiceOrigin?.page !== "history") return {id:next.id, label:wordlist ? "进入下一张词表" : "进入下一个场景", note:"接下来 · " + next.title};
-        return {returnToSource:true, label:originLabel(practiceOrigin), note:(wordlist ? "这张词表" : "这个场景") + "已练完。按 R 可以再练一次。"};
+        if (next) return {id:next.id, label:unit.nextLabel, note:"接下来 · " + next.title};
+      }
+      if (lesson.format === "wordlist" || lesson.format === "vocabulary") {
+        return {returnToSource:true, label:originLabel(practiceOrigin), note:(lesson.format === "wordlist" ? "这张词表" : "这个场景") + "已练完。按 R 可以再练一次。"};
       }
       return { returnToSource:true, label:originLabel(practiceOrigin), note:"全文已完成，共 " + lesson.paragraphCount + " 段。按 R 可以重读再练。" };
     }

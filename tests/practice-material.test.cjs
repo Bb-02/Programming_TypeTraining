@@ -13,10 +13,12 @@ function load(files, globals = {}) {
   return context;
 }
 
+const articleFiles = ["chinese-classics.js", "chinese-fiction.js", "articles.js"];
+
 test("statement drills restore the right edition of a draft, review or focus exercise", () => {
   const {TypeActivities:activity, TypeCatalog:catalog, TypeInsights:insights} = load([
     "engine.js", "courses.js", "development-courses.js", "programming-courses.js", "statement-drills.js",
-    "keywords.js", "catalog.js", "programming-material.js", "articles.js", "insights.js", "activities.js"
+    "keywords.js", "catalog.js", "programming-material.js", ...articleFiles, "insights.js", "activities.js"
   ]);
   const lang = "cpp", id = "stl-sort";
   const formerEntry = ["int main() {", 'std::cout << "Ready\\n";'];
@@ -79,7 +81,7 @@ test("activity drafts and results stay isolated and programming retains the orig
 test("Chinese word lists introduce separators only from the saved cursor and preserve actual keystrokes", () => {
   const {TypeActivities:activity, TypeEngine:engine, TypeInsights:insights} = load([
     "engine.js", "courses.js", "development-courses.js", "programming-courses.js", "statement-drills.js",
-    "keywords.js", "catalog.js", "programming-material.js", "articles.js", "insights.js", "activities.js"
+    "keywords.js", "catalog.js", "programming-material.js", ...articleFiles, "insights.js", "activities.js"
   ]);
   const fresh = activity.getLesson("zh", "zh-list-basic");
   const words = fresh.targetWords;
@@ -138,7 +140,7 @@ test("Chinese word lists introduce separators only from the saved cursor and pre
 test("spaced word-list drafts adopt new rows only before the first changed target", () => {
   const {TypeActivities:activity, TypeEngine:engine} = load([
     "engine.js", "courses.js", "development-courses.js", "programming-courses.js", "statement-drills.js",
-    "keywords.js", "catalog.js", "programming-material.js", "articles.js", "insights.js", "activities.js"
+    "keywords.js", "catalog.js", "programming-material.js", ...articleFiles, "insights.js", "activities.js"
   ]);
   for (const locale of ["zh", "en"]) {
     const fresh = activity.unitsFor(locale)[0].lessons[0];

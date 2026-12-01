@@ -21,6 +21,10 @@
 
   function renderLanguageSample(container, lesson) {
     container.lang = lesson.locale === "zh" ? "zh-CN" : "en";
+    if (container.tagName === "BLOCKQUOTE") {
+      if (lesson.sourceUrl) container.cite = lesson.sourceUrl;
+      else container.removeAttribute("cite");
+    }
     if (lesson.format === "passage") {
       container.textContent = passageOpening(lesson);
       return;
@@ -249,7 +253,7 @@
           const length = full.targetWords ? full.targetWords.length + " 个词 · " :
             article ? (view.scope === "zh" ? full.characterCount + " 字符" : full.wordCount + " 词") + " · " : "";
           const contents = full.format === "wordlist" ? full.targetWords.slice(0, 4).join("　") + " …" : full.description;
-          copy.append(node("small", "", length + contents));
+          copy.append(node("small", "", (full.attribution ? full.attribution + " · " : "") + length + contents));
         }
         const next = view.lesson.id === item.id && !done;
         const action = drafted || next && view.draft ? "续练" : done ? "重练" : next ? "开始练习" : "单练";
@@ -347,7 +351,8 @@
       const excerpt = find(".topic-excerpt");
       excerpt.hidden = !article || !preview;
       if (!excerpt.hidden) {
-        excerpt.querySelector("figcaption").textContent = view.lesson.title + " · " + languageLabels[view.lesson.format].sample;
+        excerpt.querySelector("figcaption").textContent = [view.lesson.title, view.lesson.attribution,
+          languageLabels[view.lesson.format].sample].filter(Boolean).join(" · ");
         renderLanguageSample(excerpt.querySelector("blockquote"), view.lesson);
       }
       renderChapters(article);

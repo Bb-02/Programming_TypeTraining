@@ -66,7 +66,8 @@ foreach ($notice in @('LICENSE.txt', 'NOTICE.txt')) {
 }
 foreach ($asset in @('index.html', 'style.css', 'keyboard.css', 'editor-view.css', 'typography.css', 'collections.css',
     'dashboard.css', 'dashboard.js', 'completion.js', 'practice-flow.css', 'sound.js', 'reactions.js', 'programming-material.js', 'practice-store.js',
-    'articles.js', 'articles.css', 'activities.js', 'programming-courses.js', 'statement-drills.js', 'workspace-nav.js', 'workspace-nav.css',
+    'chinese-classics.js', 'chinese-fiction.js', 'articles.js', 'articles.css', 'activities.js',
+    'programming-courses.js', 'statement-drills.js', 'workspace-nav.js', 'workspace-nav.css',
     'chapter-catalog.js', 'topic-dashboard.js', 'topic-dashboard.css', 'update-settings.js',
     'fonts/NotoSansSC.woff2', 'fonts/JetBrainsMono.woff2', 'fonts/OFL-NotoSansSC.txt', 'fonts/OFL-JetBrainsMono.txt',
     'courses.js', 'development-courses.js', 'keywords.js', 'catalog.js', 'insights.js', 'engine.js', 'editor-view.js', 'keyboard.js', 'app.js', 'mark.svg')) {

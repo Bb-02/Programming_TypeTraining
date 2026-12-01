@@ -423,7 +423,17 @@
     ])
   ];
 
-  const catalog = [...wordLists, ...scenarios, ...passages];
+  function readingSelection(entries) {
+    return entries.map(({id, title, description, paragraphs, ...credit}) =>
+      ({...article("zh", id, title, description, paragraphs), ...credit}));
+  }
+  const readingChapters = [
+    {id:"classics", title:"古文选读", description:"从短铭读到游记。选一篇，跟着原文的句读和段落打完全文。",
+      nextLabel:"进入下一篇古文", lessons:readingSelection(window.TypeChineseClassics)},
+    {id:"fiction", title:"小说片段", description:"每篇讲一个完整的小场景。展开试读，从想知道后续的那一篇开始。",
+      nextLabel:"进入下一篇小说", lessons:readingSelection(window.TypeChineseFiction)}
+  ];
+  const catalog = [...wordLists, ...scenarios, ...passages, ...readingChapters.flatMap(chapter => chapter.lessons)];
 
   const list = (locale, format) => catalog.filter(item =>
     (locale === undefined || item.locale === locale) && (format === undefined || item.format === format));
@@ -432,13 +442,14 @@
   function groups(locale) {
     const chinese = locale === "zh";
     return [
-      {id:"wordlists", title:"词汇连打", description:"每行八个词，词间按空格，看到行尾的 ↵ 时按回车。",
+      {id:"wordlists", title:"词汇连打", nextLabel:"进入下一张词表", description:"每行八个词，词间按空格，看到行尾的 ↵ 时按回车。",
         lessons:list(locale, "wordlist")},
-      {id:"vocabulary", title:"场景练习", description:chinese ? "从出行、厨房或工作消息中挑一个场景，把相关词语从搭配练到句子。" : "从车站、厨房或办公桌等场景中挑一组词，在搭配和句子里练拼写。",
+      {id:"vocabulary", title:"场景练习", nextLabel:"进入下一个场景", description:chinese ? "从出行、厨房或工作消息中挑一个场景，把相关词语从搭配练到句子。" : "从车站、厨房或办公桌等场景中挑一组词，在搭配和句子里练拼写。",
         lessons:list(locale, "vocabulary")},
       {id:"articles", title:chinese ? "中文短篇" : "英文短篇",
         description:chinese ? "逐段跟打原创短篇，练习中文组词、标点和换段。" : "逐段跟打原创短篇，练习大小写、空格和英文标点。",
-        lessons:list(locale, "passage")}
+        lessons:passages.filter(item => item.locale === locale)},
+      ...(chinese ? readingChapters : [])
     ];
   }
   window.TypeArticles = { list, getLesson, groups, wordStarts };

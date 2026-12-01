@@ -525,8 +525,11 @@ async function run() {
     for (const [mode, locale] of [["chinese", "zh"], ["english", "en"]]) {
       await click("#workspace-home");
       await click("#home-" + mode);
+      const chapters = await evaluate("Array.from(document.querySelectorAll('#topic [data-topic-chapter]'), b => b.dataset.topicChapter)");
+      assert.equal(chapters.includes("classics"), locale === "zh");
+      assert.equal(chapters.includes("fiction"), locale === "zh");
       await click('[data-topic-chapter="articles"]');
-      const articles = await evaluate("TypeArticles.list(" + JSON.stringify(locale) + ",'passage')");
+      const articles = await evaluate("TypeArticles.groups(" + JSON.stringify(locale) + ").find(group => group.id === 'articles').lessons");
       assert.equal(articles.length, 5);
       for (const item of articles) {
         const selector = '[data-topic-lesson="' + item.id + '"]';
@@ -555,6 +558,57 @@ async function run() {
         await click("#finish-next");
         await eventually(() => pageIs("topic"));
         assert.equal(await focusedAttr("data-topic-lesson"), item.id);
+      }
+      if (locale === "zh") {
+        for (const chapterId of ["classics", "fiction"]) {
+          await click('[data-topic-chapter="' + chapterId + '"]');
+          const items = await evaluate("TypeArticles.groups('zh').find(group => group.id === " + JSON.stringify(chapterId) + ").lessons");
+          const ids = await evaluate("Array.from(document.querySelectorAll('#topic [data-topic-lesson]'), b => b.dataset.topicLesson)");
+          assert.deepEqual(ids, items.map(item => item.id));
+          const first = items[0];
+          const selector = '[data-topic-lesson="' + first.id + '"]';
+          assert.ok((await value(selector)).includes(first.attribution));
+          await click(selector + " + details summary");
+          assert.ok(first.text.startsWith(await value(selector + " + details p")));
+          assert.ok(await pageIs("topic"));
+          await click(selector);
+          assert.ok((await value("#filename")).includes(first.attribution));
+          const displayed = await evaluate("Array.from(document.querySelectorAll('#code .source'), row => row.textContent).join('\\n')");
+          assert.equal(displayed, first.text);
+          const boundary = first.text.indexOf("\n");
+          await insert(first.text.slice(0, boundary));
+          await key("Enter", "Enter", 13);
+          await click("#workspace-back");
+          await eventually(() => pageIs("topic"));
+          await click(selector);
+          assert.equal(await evaluate("document.querySelector('#typing').value"), first.text.slice(0, boundary + 1));
+          await insert(first.text.slice(boundary + 1));
+          assert.match(await value("#finish-score"), /字\/分/);
+          await key("Enter", "Enter", 13);
+          assert.equal(await value("#page-title"), items[1].title);
+          // The chapter's last piece returns to the chosen chapter.
+          await click("#workspace-back");
+          await eventually(() => pageIs("topic"));
+          const last = items.at(-1);
+          await click('[data-topic-lesson="' + last.id + '"]');
+          await insert(last.text);
+          await key("Enter", "Enter", 13);
+          await eventually(() => pageIs("topic"));
+          assert.equal(await selectedChapter(), chapterId);
+          assert.equal(await focusedAttr("data-topic-lesson"), last.id);
+          assert.match(await value(selector), /已完成/);
+          if (chapterId === "classics") {
+            await click("#topic-library");
+            await click("#search");
+            await insert(first.attribution);
+            assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#course-list .unit-card'), b => b.dataset.lesson)"), [first.id]);
+            await click('#course-list [data-lesson="' + first.id + '"]');
+            assert.ok((await value("#filename")).includes(first.attribution));
+            await click("#workspace-back");
+            await eventually(() => pageIs("library"));
+            await click("#workspace-topic");
+          }
+        }
       }
       await click('[data-topic-chapter="vocabulary"]');
       assert.ok(await pageIs("topic"));

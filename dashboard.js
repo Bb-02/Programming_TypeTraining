@@ -4,7 +4,7 @@
   const modes = [
     { id:"keyboard", name:"键盘基础", note:"从 F、J 定位起步，逐步练到字母、数字和符号混输。", action:"查看章节" },
     { id:"programming", name:"编程练习", note:"用熟悉的语言，跟打循环、工具调用和解题片段。", action:"查看章节" },
-    { id:"chinese", name:"中文练习", note:"逐词连打练选词，也可以选生活场景或原创短篇。", action:"选择练习" },
+    { id:"chinese", name:"中文练习", note:"跟打常用词和生活场景，也能选古文或小说来读。", action:"选择练习" },
     { id:"english", name:"英文练习", note:"逐词连打练拼写，也可以选场景例句或英文短篇。", action:"选择练习" }
   ];
 
@@ -91,10 +91,9 @@
           showProgram(scope, chapters[0]?.lessons[0]);
         }
         if (languagePractice) {
-          for (const group of chapters) {
-            if (group.id === "wordlists") facts.push(group.lessons.reduce((sum, item) => sum + item.targetWords.length, 0) + " 个词");
-            else facts.push(group.lessons.length + (group.id === "articles" ? " 篇短文" : " 个场景"));
-          }
+          const wordCount = window.TypeArticles.list(scope, "wordlist").reduce((sum, item) => sum + item.wordCount, 0);
+          facts.push(wordCount + " 个词", window.TypeArticles.list(scope, "vocabulary").length + " 个场景",
+            window.TypeArticles.list(scope, "passage").length + (scope === "zh" ? " 篇选文" : " 篇短文"));
           if (counts[topic.id]) facts.push("已完成 " + counts[topic.id] + " / " + total);
         } else {
           facts.push(chapters.length + " 章", counts[topic.id] > 0 ? "已完成 " + counts[topic.id] + " / " + total + " 课" : total + " 课");

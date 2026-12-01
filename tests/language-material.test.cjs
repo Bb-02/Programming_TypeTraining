@@ -5,7 +5,9 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const context = {window:{}};
-vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "articles.js"), "utf8"), context);
+for (const file of ["chinese-classics.js", "chinese-fiction.js", "articles.js"]) {
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", file), "utf8"), context, {filename:file});
+}
 const materials = context.window.TypeArticles;
 const originalPassages = {
   zh:["rain-on-the-platform", "half-a-bunch", "a-line-on-the-glass", "letter-from-the-ferry", "the-last-sound"],
@@ -26,13 +28,17 @@ test("language practice keeps published passages accessible and reuses vocabular
     const groups = materials.groups(locale);
     const groupedIds = groups.flatMap(group => group.lessons.map(lesson => lesson.id));
     assert.deepEqual(Array.from(groupedIds), Array.from(list, lesson => lesson.id));
-    assert.deepEqual(Array.from(groups, group => group.id), ["wordlists", "vocabulary", "articles"]);
+    const expectedGroups = ["wordlists", "vocabulary", "articles"];
+    if (locale === "zh") expectedGroups.push("classics", "fiction");
+    assert.deepEqual(Array.from(groups, group => group.id), expectedGroups);
     assert.equal(materials.getLesson(locale), groups[0].lessons[0]);
-    for (const id of originalIds) assert.equal(materials.getLesson(locale, id)?.format, "passage", id);
-    for (const [id, format] of [["articles", "passage"], ["vocabulary", "vocabulary"], ["wordlists", "wordlist"]]) {
-      const group = groups.find(group => group.id === id);
-      assert.ok(group?.lessons.length);
-      assert.deepEqual(Array.from(group.lessons), Array.from(materials.list(locale, format)));
+    assert.deepEqual(Array.from(groups.find(group => group.id === "articles").lessons, lesson => lesson.id), originalIds);
+    const passageGroups = groups.filter(group => ["articles", "classics", "fiction"].includes(group.id));
+    assert.deepEqual(Array.from(passageGroups.flatMap(group => group.lessons)), Array.from(materials.list(locale, "passage")));
+    for (const group of groups) {
+      const format = ({wordlists:"wordlist", vocabulary:"vocabulary"})[group.id] || "passage";
+      assert.ok(group.lessons.length);
+      if (format !== "passage") assert.deepEqual(Array.from(group.lessons), Array.from(materials.list(locale, format)));
       for (const lesson of group.lessons) {
         assert.equal(lesson.locale, locale);
         assert.equal(lesson.format, format);
@@ -63,6 +69,28 @@ test("language practice keeps published passages accessible and reuses vocabular
           assert.ok(examples.some(line => includesTerm(line, word, locale)), "contextual use: " + label);
         }
       }
+    }
+  }
+});
+
+test("Chinese literary exercises preserve paragraph text and keep credits outside the typing target", () => {
+  for (const [chapterId, originals] of [["classics", context.window.TypeChineseClassics], ["fiction", context.window.TypeChineseFiction]]) {
+    const chapter = materials.groups("zh").find(group => group.id === chapterId);
+    assert.ok(chapter.lessons.length >= 3);
+    assert.deepEqual(Array.from(chapter.lessons, lesson => lesson.id), Array.from(originals, entry => entry.id));
+    for (const source of originals) {
+      const lesson = materials.getLesson("zh", source.id);
+      assert.equal(materials.getLesson("en", source.id), null);
+      assert.equal(lesson.text, source.paragraphs.map(p => p.text).join("\n"));
+      assert.ok(lesson.paragraphCount >= 2);
+      assert.equal(lesson.attribution, source.attribution);
+      assert.ok(lesson.attribution?.trim());
+      assert.ok(!lesson.text.includes(lesson.attribution));
+      if (chapterId === "classics") {
+        assert.ok(!lesson.attribution.includes("原创"), lesson.title);
+        assert.equal(lesson.sourceUrl, source.sourceUrl);
+        assert.equal(new URL(lesson.sourceUrl).protocol, "https:");
+      } else assert.match(lesson.attribution, /原创/);
     }
   }
 });
