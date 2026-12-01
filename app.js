@@ -166,7 +166,7 @@
       TypeInsights.tracker(text, saved, language !== "keyboard"),
     onChange: showState,
     onComplete: complete,
-    onFeedback: sound.play,
+    onFeedback: cue => { if (cue !== "complete") sound.play(cue); },
     correctionMode: read("correctionMode", "backspace")
   });
   const field = $("typing");
@@ -399,11 +399,11 @@
     const characters = Array.from(s.text.slice(0, s.index).replace(uncounted, "")).length;
     return Math.round(characters * 60000 / Math.max(1000, s.elapsedMs));
   }
-  function showState(s) {
+  function showState(s, gesture) {
     const previous = state;
     state = s;
     if (!lesson) return;
-    if (page === "practice") reactions.observe(previous,s);
+    if (page === "practice") reactions.observe(previous, s, gesture);
     if (previous && s.index > previous.index) {
       const committed = s.text.slice(previous.index, s.index).trimEnd().at(-1);
       if (committed && pendingEnglish !== (committed.charCodeAt(0) > 127)) {
@@ -1007,11 +1007,13 @@
       lesson.legacyText || lessonId.endsWith("~v2") ? 2 : 1);
     if (language === "zh") result = { ...result, cpm:chineseCpm(finalState) };
     const lastResult = stores.forScope(language).saveResult({ ...result, language, lessonId, round, route, materialVersion });
+    const personalBest = TypeInsights.isPersonalBest(lastResult, history, recordScope);
     history.push(lastResult);
     pendingEnglish = language === "zh" || inputLanguage(state) === "en";
     write("returnEnglish", pendingEnglish);
     updateSidebar();
     showCompletion(lastResult);
+    if (!reactions.finishRound(personalBest)) sound.play("complete");
     completedRecord = lastResult;
     window.dispatchEvent(new Event("typecraft-round-saved"));
   }
@@ -1258,8 +1260,11 @@
     }
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden && state?.status === "running") engine.pause("blur");
-    if (document.hidden) saveDraft();
+    if (document.hidden) {
+      if (state?.status === "running") engine.pause("blur");
+      settings.stopPreview();
+      saveDraft();
+    }
   });
   window.addEventListener("pagehide", saveDraft);
   window.addEventListener("blur", () => { if (!composing && state?.status === "running") engine.pause("blur"); });

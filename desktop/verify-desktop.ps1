@@ -164,6 +164,8 @@ $query = @'
         handOverlay: Boolean(document.querySelector('.tk-keyboard > .tk-overlay')),
         soundLevels: window.TypeSound && document.querySelectorAll('#sound-level option').length,
         voices: window.loadedVoices,
+        selectedSounds: window.TypeReactions.clips.map(clip => clip.file).sort().join(',') ===
+            '01-sigh,07-yes,applause,didnt-work,interesting,well-done',
         installed: document.querySelector('#installed-version').textContent,
         updateOptIn: !document.querySelector('#app-updates').hidden && !document.querySelector('#auto-update').checked,
         practiceStages: window.TypeCatalog.getLesson('cpp', 'home-anchors').stages?.length,
@@ -195,7 +197,7 @@ $timer.Add_Tick({
                     $state.inputView -and $state.correctionModes -eq 2 -and $state.loadedFaces -eq 2 -and
                     $state.chapterSelection -and $state.guidedStart -and $state.courseNavigation -and $state.settingsReturn -and
                     $state.handOverlay -and $state.soundLevels -eq 4 -and $state.practiceStages -eq 4 -and
-                    $state.statementPhases -ge 3 -and $state.statementLines -ge 12 -and $state.voices -eq 8 -and
+                    $state.statementPhases -ge 3 -and $state.statementLines -ge 12 -and $state.voices -eq 6 -and $state.selectedSounds -and
                     $state.installed -eq "v$installed" -and $state.updateOptIn) {
                     $script:status = $state
                     $timer.Stop()

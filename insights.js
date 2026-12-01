@@ -53,13 +53,17 @@
     return {observe, interrupt:() => { last = null; }, checkpoint:() => samples.slice(), finish};
   }
 
-  function compare(latest, past, scopeOf) {
-    if (!ordinary(latest)) return null;
-    const same = past.filter(r => r !== latest && scopeOf(r) === scopeOf(latest) &&
-      r.lessonId === latest.lessonId && (r.round || 1) === (latest.round || 1) &&
+  function samePractice(r, latest, scopeOf) {
+    return r !== latest && r?.lessonId === latest.lessonId && scopeOf(r) === scopeOf(latest) &&
+      (r.round || 1) === (latest.round || 1) &&
       (r.materialVersion || 1) === (latest.materialVersion || 1) &&
       (r.characters == null || latest.characters == null || r.characters === latest.characters) &&
-      (r.cpm != null) === (latest.cpm != null) && (!r.correctionMode || !latest.correctionMode || r.correctionMode === latest.correctionMode)).slice(0, 3);
+      (r.cpm != null) === (latest.cpm != null) && (!r.correctionMode || !latest.correctionMode || r.correctionMode === latest.correctionMode);
+  }
+
+  function compare(latest, past, scopeOf) {
+    if (!ordinary(latest)) return null;
+    const same = past.filter(r => samePractice(r, latest, scopeOf)).slice(0, 3);
     if (!same.length) return null;
     const metrics = [
       ["速度", r => r.cpm ?? r.wpm, latest.cpm != null ? "字/分" : "WPM"],
@@ -76,6 +80,36 @@
       back.improved ? "少按了 " + (back.before - back.now) + " 次退格" :
       speed.improved ? "速度提高了 " + (speed.now - speed.before) + " " + speed.unit : "";
     return {latest, count:same.length, metrics:values, gain};
+  }
+
+  function scoreAccuracy(record) {
+    if (!Number.isFinite(record.accuracy) || record.accuracy < 0 || record.accuracy > 100) return NaN;
+    const {correct, attempts} = record;
+    if (correct == null && attempts == null) return record.accuracy;
+    if (!Number.isSafeInteger(correct) || !Number.isSafeInteger(attempts) ||
+        attempts <= 0 || correct < 0 || correct > attempts) return NaN;
+    return 100 * correct / attempts;
+  }
+
+  function isPersonalBest(latest, past, scopeOf) {
+    if (typeof latest?.lessonId !== "string" || !latest.lessonId || !ordinary(latest) ||
+        !Array.isArray(past) || typeof scopeOf !== "function" || !scopeOf(latest)) return false;
+    const speed = latest.cpm ?? latest.wpm;
+    const accuracy = scoreAccuracy(latest);
+    if (!Number.isFinite(speed) || speed <= 0 || !(accuracy >= 90)) return false;
+    let fastest = -1, bestAccuracy = 0;
+    for (const previous of past) {
+      if (!samePractice(previous, latest, scopeOf) || (latest.id != null && previous.id === latest.id)) continue;
+      const previousSpeed = previous.cpm ?? previous.wpm;
+      const previousAccuracy = scoreAccuracy(previous);
+      if (!Number.isFinite(previousSpeed) || previousSpeed < 0 || !Number.isFinite(previousAccuracy)) continue;
+      if (previousSpeed >= speed) return false;
+      if (previousSpeed > fastest) {
+        fastest = previousSpeed;
+        bestAccuracy = previousAccuracy;
+      } else if (previousSpeed === fastest) bestAccuracy = Math.max(bestAccuracy, previousAccuracy);
+    }
+    return fastest >= 0 && accuracy >= bestAccuracy;
   }
 
   // Input records are newest first. Keep evidence separate across activities and languages.
@@ -176,5 +210,5 @@
     return repeated.find(e => e.reason === "miss") || null;
   }
   const keyName = key => key === " " ? "空格" : key === "\n" ? "回车" : key;
-  window.TypeInsights = {tracker, compare, weaknesses, focusId, makeDrill, keyName, ordinary, chapterReview};
+  window.TypeInsights = {tracker, compare, isPersonalBest, weaknesses, focusId, makeDrill, keyName, ordinary, chapterReview};
 })();

@@ -25,6 +25,41 @@ test("comparisons match the material and scope, use median, and avoid praising s
   assert.equal(insights.compare({...latest,accuracy:87},previous,scopeOf).metrics[0].improved,false);
 });
 
+test("personal records beat the entire matching history and maintain the best accuracy at the old top speed", () => {
+  const latest = record("new", {wpm:52, accuracy:96});
+  const recent = [record(1), record(2), record(3)];
+  const best = (past, changes = {}) => insights.isPersonalBest({...latest, ...changes}, past, scopeOf);
+  assert.equal(best([]), false);
+  assert.equal(best([latest, {...latest, wpm:10}]), false, "the same saved attempt cannot be its own history");
+  assert.equal(best([...recent, record(4, {wpm:53})]), false);
+  assert.equal(best([...recent, record(4, {wpm:52})]), false);
+  const leaders = [record(5, {wpm:51,accuracy:96}), record(6, {wpm:51,accuracy:93})];
+  assert.equal(best([...recent, ...leaders], {accuracy:95}), false);
+  assert.equal(best([...leaders.reverse(), record(7, {accuracy:100})]), true);
+  assert.equal(best([record(8, {accuracy:85})], {accuracy:90, attempts:1000, correct:899}), false);
+  assert.equal(best([record(9, {accuracy:85})], {accuracy:90, attempts:1000, correct:900}), true);
+});
+
+test("personal records respect comparable practice, old saves and the speed unit, and reject invalid scores", () => {
+  const latest = record(10, {language:"zh", cpm:60});
+  const candidate = { ...latest, id:11, cpm:55, wpm:200 };
+  const best = (past, value = latest) => insights.isPersonalBest(value, past, scopeOf);
+  assert.equal(best([candidate]), true, "CPM is compared independently of WPM");
+  assert.equal(best([{...candidate, round:undefined, materialVersion:undefined, correctionMode:undefined}]), true);
+  for (const mismatch of [{cpm:null}, {language:"en"}, {round:2}, {lessonId:"elsewhere"},
+    {materialVersion:2}, {characters:200}, {correctionMode:"backspace"}]) {
+    assert.equal(best([{...candidate, ...mismatch}]), false);
+  }
+  for (const lessonId of ["focus~example~1~words~find","review~example"]) {
+    assert.equal(best([{...candidate, lessonId}], {...latest, lessonId}), false);
+  }
+  for (const bad of [null, {}, {...candidate,cpm:NaN}, {...candidate,cpm:-1}, {...candidate,accuracy:101},
+    {...candidate,correct:12,attempts:10}]) {
+    assert.equal(best([bad]), false);
+    assert.equal(best([candidate], bad), false);
+  }
+});
+
 test("both slow and inaccurate targets need repeated independent evidence within the same category", () => {
   const a = record(1,{insights:measures}), b = record(2,{insights:measures});
   const find = records => insights.weaknesses(records,scopeOf);

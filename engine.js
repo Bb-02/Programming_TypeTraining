@@ -71,8 +71,8 @@
       };
     }
 
-    function notify() {
-      onChange(snapshot());
+    function notify(gesture) {
+      onChange(snapshot(), gesture);
     }
 
     function startClock() {
@@ -173,7 +173,7 @@
       notify();
     }
 
-    function changedBuffer(feedback) {
+    function changedBuffer(feedback, gesture) {
       syncField();
       if (index === text.length && !wrong) {
         stopClock();
@@ -186,11 +186,11 @@
         };
         result.correctionMode = correctionMode;
         if (tracker) result.insights = tracker.finish();
-        onChange(state);
+        onChange(state, gesture);
         onFeedback('complete');
         onComplete(result, state);
       } else {
-        notify();
+        notify(gesture);
         onFeedback(feedback);
       }
     }
@@ -224,7 +224,8 @@
           if (target) misses[target] = (misses[target] || 0) + 1;
         }
       }
-      changedBuffer(errors > priorErrors ? 'error' : replacedErrors > priorReplaced ? 'correct' : 'type');
+      const singleKey = direct && !finishComposition && value.length === 1;
+      changedBuffer(errors > priorErrors ? 'error' : replacedErrors > priorReplaced ? 'correct' : 'type', singleKey ? 'key' : 'indirect');
     }
 
     function removeLast() {
@@ -257,7 +258,7 @@
       if (previous.startsWith(value)) {
         const feedback = wrong ? 'correct' : 'type';
         for (const _ of previous.slice(value.length)) removeLast();
-        changedBuffer(feedback);
+        changedBuffer(feedback, direct && !finishComposition && previous.length - value.length === 1 ? 'backspace' : 'indirect');
         return;
       }
       // The exercise has a single writing position. Ignore edits to earlier text.
@@ -283,7 +284,7 @@
         if (wrong || index) {
           const feedback = wrong ? 'correct' : 'type';
           removeLast();
-          changedBuffer(feedback);
+          changedBuffer(feedback, event.repeat ? 'indirect' : 'backspace');
         }
       }
     }

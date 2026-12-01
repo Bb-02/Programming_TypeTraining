@@ -3,16 +3,15 @@
 
   // Per-recording gain at the normal setting, measured against the actual keyboard preview.
   // See audio/candidates/README.md for the reference signal and measurement windows.
-  const clips = [
-    {file:"01-sigh", weight:1, gain:.187}, {file:"02-tsk", weight:5, gain:.437},
-    {file:"03-nasal-exhale", weight:2, gain:.129}, {file:"04-no", weight:4, gain:.269},
-    {file:"05-ouch", weight:4, gain:.237}, {file:"06-no-alt", line:true, weight:1, gain:.247},
-    {file:"07-yes", line:true, weight:1, gain:.165}, {file:"08-gameover", line:true, weight:1, gain:.215}
-  ];
+  const cues = {
+    sigh:{file:"01-sigh", gain:.187}, yes:{file:"07-yes", gain:.165},
+    interesting:{file:"interesting", gain:.25, extended:true},
+    retry:{file:"didnt-work", gain:.25, extended:true},
+    recovered:{file:"well-done", gain:.25, extended:true},
+    applause:{file:"applause", gain:.25, extended:true}
+  };
   // Use the same relative volume steps as the keyboard (0.12, 0.25, 0.44).
   const gains = {off:0, soft:.48, normal:1, loud:1.76};
-  const minute = 60000;
-  const burstSeconds = 45;
   const restStep = 15;
   const maxSteps = 3;
   const frequencies = {
@@ -21,20 +20,36 @@
     frequent:{minSeconds:45, percent:60}
   };
 
+  function wordAt(text, index) {
+    if (index < 0 || index >= text.length || !/[A-Za-z0-9_]/.test(text[index])) return null;
+    let start = index, end = index + 1;
+    while (start > 0 && /[A-Za-z0-9_]/.test(text[start - 1])) start--;
+    while (end < text.length && /[A-Za-z0-9_]/.test(text[end])) end++;
+    const word = text.slice(start, end);
+    return /^[A-Za-z_][A-Za-z_0-9]{1,47}$/.test(word) ? {word, start, end} : null;
+  }
+
   function create({now = () => performance.now(), random = Math.random, audio = src => new Audio(src),
     onVoiceActive = () => {}} = {}) {
     let prefs = {level:"off", frequency:"occasional", lines:true};
-    let current = null, count = 0, lastFile = "", ended = -Infinity, nextLineAt = null;
-    let errors = [], lastCorrect = -Infinity;
+    let current = null, pending = null, count = 0, lastClip = null, ended = -Infinity, previewIndex = 0;
+    let directMiss = null, erasedMiss = null, cleanSince = Infinity, frontier = 0;
+    let awaitingResult = false, finalPraise = false;
+    const missedWords = new Map(), firstTypoAt = new Map(), offered = new Set();
 
-    function clearErrors() {
-      errors = [];
-      lastCorrect = -Infinity;
+    function clearRound() {
+      missedWords.clear();
+      firstTypoAt.clear();
+      offered.clear();
+      directMiss = erasedMiss = null;
+      cleanSince = Infinity;
+      frontier = 0;
+      awaitingResult = finalPraise = false;
     }
     function setAudible(play, audible) {
       if (play.audible === audible) return;
       play.audible = audible;
-      onVoiceActive(audible);
+      if (play.clip !== cues.applause) onVoiceActive(audible);
     }
     function finish(play) {
       if (current !== play) return;
@@ -48,15 +63,18 @@
       if (play.preview) return;
       if (play.started) {
         count++;
-        lastFile = play.clip.file;
+        lastClip = play.clip;
         ended = now();
-        if (play.clip.line) nextLineAt = ended + 15 * minute;
       }
-      clearErrors();
     }
     function stop() {
+      cancelPending();
       if (current) finish(current);
-      clearErrors();
+      clearRound();
+    }
+    function cancelPending() {
+      if (pending) clearTimeout(pending.timer);
+      pending = null;
     }
     function setVolume(play) {
       const level = play.preview && prefs.level === "off" ? "soft" : prefs.level;
@@ -69,17 +87,30 @@
         frequency:Object.hasOwn(frequencies, value?.frequency) ? value.frequency : "occasional",
         lines:value?.lines !== false
       };
-      if (prefs.level === "off" && !wasMuted) stop();
+      if ((!prefs.lines && (current?.clip.extended || pending?.clip.extended)) || (prefs.level === "off" && !wasMuted)) stop();
       else if (current?.preview) setVolume(current);
-      else if (prefs.level === "off" || current?.clip.line && !prefs.lines) stop();
+      else if (prefs.level === "off") stop();
       else if (current) setVolume(current);
       return {...prefs};
     }
-    function select(time) {
-      const line = prefs.lines && count >= 2 && time >= nextLineAt && random() < .03;
-      const pool = clips.filter(clip => Boolean(clip.line) === line && clip.file !== lastFile);
-      let draw = random() * pool.reduce((sum,clip) => sum + clip.weight,0);
-      return pool.find(clip => (draw -= clip.weight) < 0) || pool.at(-1);
+    function tryCue(cue) {
+      if (!cue || current || pending || prefs.level === "off") return;
+      const rule = frequencies[prefs.frequency];
+      const steps = Math.min(Math.max(0, count - 1), maxSteps);
+      if (now() - ended < (rule.minSeconds + steps * restStep) * 1000 || random() >= rule.percent / 100) return;
+      const delayed = cue === cues.interesting || cue === cues.retry;
+      if (cue !== cues.applause && (!prefs.lines || cue === lastClip)) {
+        cue = cue === cues.recovered ? cues.yes : cues.sigh;
+      }
+      if (delayed) {
+        const reaction = {clip:cue};
+        pending = reaction;
+        reaction.timer = setTimeout(() => {
+          if (pending !== reaction) return;
+          pending = null;
+          play(cue);
+        }, 320);
+      } else play(cue);
     }
     function play(clip, preview = false) {
       let play;
@@ -111,27 +142,69 @@
       }
     }
     function preview() {
+      cancelPending();
       if (current) finish(current);
-      play(clips[2], true);
+      const lines = [cues.interesting, cues.retry, cues.recovered];
+      play(prefs.lines ? lines[previewIndex++ % lines.length] : cues.sigh, true);
     }
-    function observe(previous, next) {
-      if (next.status !== "running") { stop(); return; }
-      if (!previous || prefs.level === "off" || current) return;
-      const time = now();
-      if (nextLineAt === null) nextLineAt = time + 15 * minute;
-      if (next.errors <= previous.errors) return;
-      const rule = frequencies[prefs.frequency];
-      const steps = Math.min(Math.max(0, count - 1), maxSteps);
-      const rest = (rule.minSeconds + steps * restStep) * 1000;
-      if (time - ended < rest || next.correct - lastCorrect < 2) return;
-      lastCorrect = next.correct;
-      errors = errors.filter(at => time - at <= burstSeconds * 1000);
-      errors.push(time);
-      if (errors.length < 3) return;
-      errors = [];
-      if (random() < rule.percent / 100) play(select(time));
+    function classify(previous, next, gesture) {
+      const index = previous.index;
+      const erased = erasedMiss;
+      erasedMiss = null;
+      if (gesture === "backspace" && directMiss && !next.wrong && next.index === index &&
+          previous.wrong === directMiss.char && index === directMiss.index) erasedMiss = directMiss;
+      directMiss = null;
+
+      // Only an uninterrupted first pass through this occurrence earns praise.
+      if (gesture === "key" && !previous.wrong && next.index === index + 1 && index >= frontier) {
+        cleanSince = Math.min(cleanSince, index);
+        if (!/[A-Za-z0-9_]/.test(next.text.charAt(next.index))) {
+          const word = wordAt(next.text, index);
+          if (word && cleanSince <= word.start && missedWords.get(word.word) < word.start) {
+            missedWords.delete(word.word);
+            return cues.recovered;
+          }
+        }
+        return null;
+      }
+      cleanSince = Infinity;
+      if (gesture !== "key" || previous.wrong || !/^[!-~]$/.test(next.wrong)) return null;
+      const word = wordAt(next.text, index);
+      if (!word) return null;
+      missedWords.set(word.word, word.start);
+      directMiss = {index, char:next.wrong, time:now()};
+      const typo = word.word + ":" + (index - word.start) + ":" + next.wrong;
+      const first = firstTypoAt.get(typo);
+      if (first === undefined) firstTypoAt.set(typo, word.start);
+      if (erased && erased.index === index && erased.char === next.wrong && now() - erased.time <= 5000) return cues.retry;
+      if (first < word.start) return cues.interesting;
+      return null;
     }
-    return {configure, observe, stop, preview};
+    function observe(previous, next, gesture) {
+      if (next.status === "ready" || next.status === "paused") { stop(); return; }
+      if (!gesture || !previous || prefs.level === "off") return;
+      const cue = classify(previous, next, gesture);
+      frontier = Math.max(frontier, next.index);
+      if (next.status === "complete") {
+        cancelPending();
+        awaitingResult = true;
+        finalPraise = cue === cues.recovered;
+      } else if (cue) {
+        // No additional draws for retrying the same joke at the same position.
+        const opportunity = cue.file + ":" + previous.index;
+        if (offered.has(opportunity)) return;
+        offered.add(opportunity);
+        tryCue(cue);
+      }
+    }
+    function finishRound(isPersonalBest) {
+      if (awaitingResult) {
+        awaitingResult = false;
+        tryCue(isPersonalBest && prefs.lines ? cues.applause : finalPraise ? cues.recovered : null);
+      }
+      return Boolean(current);
+    }
+    return {configure, observe, finishRound, stop, preview};
   }
-  window.TypeReactions = {create, clips, frequencies};
+  window.TypeReactions = {create, clips:Object.values(cues), frequencies};
 })();

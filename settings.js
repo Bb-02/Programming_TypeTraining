@@ -43,7 +43,8 @@
       get("reaction-level").value = prefs.level;
       frequency.value = prefs.frequency;
       get("reaction-lines").value = prefs.lines ? "all" : "short";
-      previewLabel(reactionPreview, prefs.level === "off", "角色反应");
+      previewLabel(reactionPreview, prefs.level === "off", prefs.lines ? "下一句英文对白" : "角色短声");
+      reactionPreview.title = prefs.lines ? "每点一次，试听下一句英文对白" : "试听角色短声";
       return prefs;
     }
     get("reaction-settings").onchange = () => {

@@ -65,7 +65,7 @@ foreach ($notice in @('LICENSE.txt', 'NOTICE.txt')) {
     $flags += "/resource:$file,notice.$notice"
 }
 foreach ($asset in @('index.html', 'style.css', 'keyboard.css', 'editor-view.css', 'typography.css', 'collections.css',
-    'dashboard.css', 'dashboard.js', 'completion.js', 'practice-flow.css', 'sound.js', 'reactions.js', 'programming-material.js', 'practice-store.js',
+    'dashboard.css', 'dashboard.js', 'completion.js', 'practice-flow.css', 'keyboard-sample.js', 'sound.js', 'reactions.js', 'programming-material.js', 'practice-store.js',
     'chinese-classics.js', 'chinese-fiction.js', 'articles.js', 'articles.css', 'activities.js',
     'programming-courses.js', 'statement-drills.js', 'workspace-nav.js', 'workspace-nav.css',
     'chapter-catalog.js', 'topic-dashboard.js', 'topic-dashboard.css', 'settings.css', 'settings.js', 'update-settings.js',

@@ -4,256 +4,271 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const script = fs.readFileSync(path.join(__dirname, '..', 'reactions.js'), 'utf8');
+const scripts = ['engine.js', 'reactions.js'].map(name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8'));
 
+// Drive the real textarea handlers, including native input and IME events.
 function room(draw = () => 0) {
   const players = [], voiceActivity = [], deadlines = new Set();
-  const sandbox = {
-    window:{},
-    setTimeout(fn) { deadlines.add(fn); return fn; },
-    clearTimeout(fn) { deadlines.delete(fn); }
-  };
-  vm.runInNewContext(script, sandbox);
-  let time = 0, state = {status:'running', errors:0, correct:0};
-  const reactions = sandbox.window.TypeReactions.create({
-    now:() => time, random:draw,
-    onVoiceActive:active => voiceActivity.push(active),
+  let time = 0, state;
+  const window = {};
+  const sandbox = {window, performance:{now:() => time}, queueMicrotask,
+    setInterval() { return 1; }, clearInterval() {},
+    setTimeout(fn, ms) { fn.delay = ms; deadlines.add(fn); return fn; }, clearTimeout(fn) { deadlines.delete(fn); }};
+  vm.runInNewContext(scripts.join('\n'), sandbox);
+  const reactions = window.TypeReactions.create({
+    now:() => time, random:draw, onVoiceActive:active => voiceActivity.push(active),
     audio:src => {
       const player = {src, play:() => Promise.resolve(), pause:() => { player.paused = true; }};
       players.push(player);
       return player;
     }
   });
-  function update(changes) {
-    const previous = state;
-    state = {...state, ...changes};
-    reactions.observe(previous, state);
+  const engine = window.TypeEngine.create({onChange(next, gesture) {
+    reactions.observe(state, next, gesture);
+    state = next;
+  }});
+  const field = Object.assign(new EventTarget(), {value:'', setAttribute() {}, setSelectionRange() {}});
+  engine.bind(field);
+  function event(type, props = {}) {
+    field.dispatchEvent(Object.assign(new Event(type, {cancelable:true}), props));
   }
-  const miss = () => update({errors:state.errors + 1});
-  function burst() {
-    for (let i = 0; i < 3; i++) {
-      update({correct:state.correct + 2});
-      miss();
-    }
+  function insert(text, inputType = 'insertText') {
+    field.value += text;
+    event('input', {inputType, data:text});
+  }
+  function type(text) { for (const ch of text) insert(ch); }
+  function back(repeat = false) { event('keydown', {key:'Backspace', repeat}); }
+  function beat() {
+    for (const timer of deadlines) if (timer.delay === 320) { deadlines.delete(timer); timer(); }
+  }
+  function retry(wait = true) {
+    engine.start('index;');
+    type('indx');
+    back();
+    type('x');
+    if (wait) beat();
   }
   function finish() {
     const player = players.at(-1);
     player.onplaying();
     player.onended();
   }
-  return {reactions, update, miss, burst, finish, players, voiceActivity, deadlines, advance:ms => { time += ms; }};
+  const names = () => players.map(p => path.basename(p.src, '.wav'));
+  return {reactions, engine, event, insert, type, back, beat, retry, finish, names, field, players, voiceActivity, deadlines,
+    advance:ms => { time += ms; }};
 }
 
-test('keyboard ducking follows audible playback across buffering, resuming, quiet stops and late events', () => {
+test('the same real typo at the same letter in a later copy of a word gets the dry comment', () => {
+  for (const [second, typed, expected] of [
+    ['return', 'retr', ['interesting']], ['return', 'retx', []], ['return', 'rex', []],
+    ['retail', 'retr', []], ['Return', 'Retr', []]
+  ]) {
+    const r = room();
+    r.reactions.configure({level:'soft'});
+    r.engine.start('return ' + second + ';');
+    r.type('retr'); r.back(); r.type('urn '); r.type(typed);
+    r.beat();
+    assert.deepEqual(r.names(), expected);
+  }
+});
+
+test('only deleting and retyping that same mistake promptly gets the retry line', () => {
+  const r = room();
+  r.reactions.configure({level:'normal'});
+  r.retry();
+  assert.deepEqual(r.names(), ['didnt-work']);
+  for (const variant of ['different', 'late', 'held backspace', 'wrong suffix', 'isolated key']) {
+    const run = room();
+    run.reactions.configure({level:'normal'});
+    run.engine.start(variant === 'isolated key' ? 'i f j' : 'index;');
+    run.type(variant === 'isolated key' ? 'x' : 'indx');
+    if (variant === 'wrong suffix') { run.type('x'); run.back(); }
+    run.back(variant === 'held backspace');
+    if (variant === 'late') run.advance(10000);
+    run.type(variant === 'different' ? 'q' : 'x');
+    run.beat();
+    assert.deepEqual(run.names(), [], variant);
+  }
+});
+
+test('recovery means a clean later occurrence, including when its last key finishes the round', () => {
+  for (const ending of ['', ';']) {
+    const r = room();
+    r.reactions.configure({level:'soft'});
+    r.engine.start('index index' + ending);
+    r.type('indx'); r.back(); r.type('ex index');
+    if (!ending) {
+      assert.deepEqual(r.names(), []);
+      assert.equal(r.reactions.finishRound(false), true);
+    }
+    assert.deepEqual(r.names(), ['well-done']);
+  }
   const r = room();
   r.reactions.configure({level:'soft'});
-  r.burst();
+  r.engine.start('index index;');
+  r.type('indx'); r.back(); r.type('ex indq'); r.back(); r.type('ex');
+  assert.deepEqual(r.names(), []);
+
+  // A missed draw is still a completed recovery. Several clean copies do not reroll it.
+  let rolls = 0;
+  const repeat = room(() => { rolls++; return .99; });
+  repeat.reactions.configure({level:'soft'});
+  repeat.engine.start('index index index index;');
+  repeat.type('indx'); repeat.back(); repeat.type('ex index index index;');
+  repeat.reactions.finishRound(false);
+  assert.equal(rolls, 1);
+});
+
+test('IME, batch insertion, backtracking and unrelated misses cannot produce a situational line', async () => {
+  for (const method of ['batch error', 'IME error', 'batch success', 'backtracking', 'pause', 'unrelated']) {
+    const r = room();
+    r.reactions.configure({level:'soft'});
+    r.engine.start('index index;');
+    if (method === 'IME error') {
+      r.type('ind'); r.event('compositionstart'); r.field.value += 'x';
+      r.event('compositionend'); await Promise.resolve(); r.back(); r.type('ex index');
+    } else if (method === 'batch error') {
+      r.insert('indx'); r.back(); r.type('ex index');
+    } else {
+      r.type('indx'); r.back(); r.type('ex ');
+      if (method === 'batch success') { r.insert('in'); r.type('dex'); }
+      if (method === 'backtracking') { r.type('in'); r.back(); r.back(); r.type('index'); }
+      if (method === 'pause') { r.engine.pause(); r.engine.resume(); r.type('index'); }
+      if (method === 'unrelated') { r.type('z'); r.back(); r.type('ir'); r.back(); r.type('ndex'); }
+    }
+    r.beat();
+    assert.deepEqual(r.names(), [], method);
+  }
+});
+
+test('applause prioritizes an eligible personal best and is never treated as speech', () => {
+  const r = room();
+  r.reactions.configure({level:'normal'});
+  r.engine.start('index index');
+  r.type('indx'); r.back(); r.type('ex index');
+  assert.equal(r.reactions.finishRound(true), true);
+  r.finish();
+  assert.deepEqual(r.voiceActivity, []);
+  assert.deepEqual(r.names(), ['applause']);
+  assert.equal(r.reactions.finishRound(true), false, 'showing the same results again cannot replay a reward');
+  r.engine.start('index;'); r.type('index;');
+  assert.equal(r.reactions.finishRound(true), false, 'a new record still respects the cooldown');
+  r.advance(75000);
+  r.engine.start('index;'); r.type('index;');
+  assert.equal(r.reactions.finishRound(false), false);
+  r.engine.start('index;'); r.type('indx'); r.back(); r.type('x'); r.beat(); r.back(); r.type('ex;');
+  assert.equal(r.reactions.finishRound(true), true);
+  assert.deepEqual(r.names(), ['applause', 'didnt-work'], 'no overlap at completion');
+});
+
+test('the optional aside leaves half a beat, never queues, and is cancelled when its context is gone', () => {
+  for (const exit of ['mute','pause','new lesson','preview','finish','keep typing']) {
+    const r = room();
+    r.reactions.configure({level:'normal'});
+    r.retry(false);
+    const [lateTimer] = r.deadlines;
+    assert.deepEqual(r.names(), []);
+    assert.deepEqual(r.voiceActivity, []);
+    if (exit === 'mute') r.reactions.configure({level:'off'});
+    if (exit === 'pause') r.engine.pause();
+    if (exit === 'new lesson') r.engine.start('another word');
+    if (exit === 'preview') r.reactions.preview();
+    if (exit === 'finish' || exit === 'keep typing') {
+      r.back(); r.type('ex');
+      if (exit === 'finish') r.type(';');
+    }
+    r.beat();
+    lateTimer();
+    assert.deepEqual(r.names(), exit === 'keep typing' ? ['didnt-work'] : exit === 'preview' ? ['interesting'] : [], exit);
+  }
+});
+
+test('the three frequency settings pace eligible moments from playback end, with bounded backoff', () => {
+  for (const [frequency, base, probability] of [['rare',135,.22], ['occasional',75,.40], ['frequent',45,.60]]) {
+    const r = room(() => probability - .001);
+    r.reactions.configure({level:'soft', frequency});
+    r.retry();
+    for (const extra of [0, 15, 30, 45, 45]) {
+      const before = r.players.length;
+      r.players.at(-1).onplaying();
+      r.advance(10000);
+      r.players.at(-1).onended();
+      r.advance((base + extra) * 1000 - 1); r.retry();
+      assert.equal(r.players.length, before);
+      r.advance(1); r.retry();
+      assert.equal(r.players.length, before + 1);
+    }
+    const boundary = room(() => probability);
+    boundary.reactions.configure({level:'normal', frequency});
+    boundary.retry();
+    assert.deepEqual(boundary.names(), []);
+  }
+  let rolls = 0;
+  const r = room(() => { rolls++; return .99; });
+  r.reactions.configure({level:'soft'});
+  r.retry();
+  for (let i = 0; i < 20; i++) { r.back(); r.type('x'); }
+  assert.equal(rolls, 1, 'same-position retries are one opportunity');
+});
+
+test('short-only preferences keep the sigh and affirmative; full preview cycles all three spoken lines', () => {
+  const r = room();
+  r.retry();
+  assert.deepEqual(r.names(), [], 'automatic reactions are muted by default');
+  for (let i = 0; i < 3; i++) { r.reactions.preview(); r.finish(); }
+  assert.deepEqual(r.names(), ['interesting','didnt-work','well-done']);
+  assert.ok(Math.abs(r.players[0].volume - .12) < 1e-6);
+  r.reactions.configure({level:'normal'});
+  r.retry();
+  assert.equal(r.players.at(-1).volume, .25);
+  r.reactions.configure({level:'loud'});
+  assert.equal(r.players.at(-1).volume, .44);
+  r.reactions.configure({level:'normal', lines:false});
+  assert.equal(r.players.at(-1).paused, true);
+  r.retry(); r.finish();
+  r.advance(75000);
+  r.engine.start('index index');
+  r.type('indx'); r.back(); r.type('ex index'); r.reactions.finishRound(true);
+  assert.deepEqual(r.names().slice(-2), ['01-sigh', '07-yes']);
+});
+
+test('keyboard ducking follows audible playback across buffering, recovery and late events', () => {
+  const r = room();
+  r.reactions.configure({level:'soft'});
+  r.retry();
   const [first] = r.players;
   const latePlaying = first.onplaying, lateError = first.onerror, lateWait = first.onwaiting;
-  assert.deepEqual(r.voiceActivity, [], 'requesting a clip does not duck the keyboard');
-  first.onplaying();
-  first.onplaying();
-  first.readyState = 4;
-  first.onstalled();
-  assert.deepEqual(r.voiceActivity, [true], 'buffered audio can keep playing during a network stall');
-  first.onwaiting();
-  first.onwaiting();
+  assert.deepEqual(r.voiceActivity, []);
+  first.onplaying(); first.onplaying(); first.readyState = 4; first.onstalled();
+  assert.deepEqual(r.voiceActivity, [true]);
+  first.onwaiting(); first.onwaiting();
   assert.deepEqual(r.voiceActivity, [true, false]);
   first.onplaying();
   assert.equal(r.deadlines.size, 0);
-  first.onpause();
-  first.onplaying();
+  first.onpause(); first.onplaying();
   r.reactions.preview();
-  const second = r.players[1];
-  second.onplaying();
-  latePlaying();
-  lateWait();
-  lateError();
+  r.players[1].onplaying();
+  latePlaying(); lateWait(); lateError();
   assert.deepEqual(r.voiceActivity, [true, false, true, false, true, false, true]);
-  second.onended();
+  r.players[1].onended();
   r.reactions.stop();
-  assert.deepEqual(r.voiceActivity.slice(-2), [true, false]);
-  assert.equal(r.voiceActivity.length, 8);
+  assert.deepEqual(r.voiceActivity, [true, false, true, false, true, false, true, false]);
 });
 
 test('muting, timeout and playback errors never leave the keyboard attenuated', () => {
   const r = room();
   r.reactions.configure({level:'normal'});
-  r.reactions.preview();
-  r.players[0].onerror();
+  r.reactions.preview(); r.players[0].onerror();
   assert.deepEqual(r.voiceActivity, []);
-  r.burst();
-  r.players[1].onplaying();
+  r.retry(); r.players[1].onplaying();
   r.reactions.configure({level:'off'});
   assert.deepEqual(r.voiceActivity, [true, false]);
   for (const interrupt of ['onwaiting', 'onerror']) {
     r.reactions.preview();
     const player = r.players.at(-1);
-    player.onplaying();
-    player[interrupt]();
+    player.onplaying(); player[interrupt]();
     for (const expire of r.deadlines) expire();
     assert.ok(player.paused);
   }
   assert.deepEqual(r.voiceActivity, [true, false, true, false, true, false]);
-});
-
-test('a manual voice preview respects volume, never overlaps and does not count toward the next reaction', () => {
-  const r = room();
-  r.reactions.preview();
-  const [first] = r.players;
-  assert.ok(first.volume > 0);
-  first.onplaying();
-  const lateEnd = first.onended;
-  r.reactions.preview();
-  assert.ok(first.paused);
-  lateEnd();
-  assert.ok(!r.players[1].paused);
-  r.finish();
-  r.burst();
-  assert.equal(r.players.length, 2, 'an explicit audition keeps automatic reactions muted');
-  r.reactions.configure({level:'normal'});
-  r.reactions.preview();
-  const normal = r.players[2].volume;
-  assert.ok(normal > first.volume);
-  r.reactions.configure({level:'loud'});
-  assert.ok(r.players[2].volume > normal && r.players[2].volume < 1);
-  r.finish();
-  r.burst();
-  assert.equal(r.players.length, 4, 'auditions do not impose a cooldown on the first practice reaction');
-  r.finish();
-  r.advance(75000);
-  r.burst();
-  assert.equal(r.players.length, 5, 'auditions did not extend the first real cooldown');
-});
-
-test('preview and practice use the same trim for the same recording at each keyboard volume step', () => {
-  const draws = [0, .42]; // A successful draw followed by the nasal exhale from the basic pool.
-  const r = room(() => draws.shift() ?? 0);
-  r.reactions.configure({level:'normal'});
-  r.reactions.preview();
-  const preview = r.players[0];
-  r.finish();
-  r.burst();
-  const actual = r.players[1];
-  assert.equal(actual.src, preview.src);
-  assert.equal(actual.volume, preview.volume);
-  assert.ok(actual.volume <= .15, 'the reference voice stays below its former 0.64 normal gain');
-  r.reactions.configure({level:'soft'});
-  assert.ok(Math.abs(actual.volume / preview.volume - .12 / .25) < 1e-6);
-  r.reactions.configure({level:'loud'});
-  assert.ok(Math.abs(actual.volume / preview.volume - .44 / .25) < 1e-6);
-});
-
-test('high frequency still draws once per burst and waits 45 to 90 seconds after playback', () => {
-  const r = room(() => .5999);
-  assert.equal(r.reactions.configure({level:'soft', frequency:'frequent'}).frequency, 'frequent');
-  r.burst();
-  for (const seconds of [45, 60, 75, 90, 90]) {
-    r.finish();
-    const before = r.players.length;
-    r.advance(seconds * 1000 - 1);
-    r.burst();
-    assert.equal(r.players.length, before);
-    r.advance(1);
-    r.burst();
-    assert.equal(r.players.length, before + 1);
-  }
-  const boundary = room(() => .6);
-  boundary.reactions.configure({level:'soft', frequency:'frequent'});
-  boundary.burst();
-  assert.equal(boundary.players.length, 0);
-});
-
-test('rare mode enforces 135, 150, 165 then 180 seconds from the end of each clip', () => {
-  const r = room(() => .219);
-  r.reactions.configure({level:'normal', frequency:'rare'});
-  r.burst();
-  for (const seconds of [135, 150, 165, 180, 180]) {
-    r.finish();
-    const before = r.players.length;
-    r.advance(seconds * 1000 - 1);
-    r.burst();
-    assert.equal(r.players.length, before);
-    r.advance(1);
-    r.burst();
-    assert.equal(r.players.length, before + 1);
-  }
-  const boundary = room(() => .22);
-  boundary.reactions.configure({level:'loud', frequency:'rare'});
-  boundary.burst();
-  assert.equal(boundary.players.length, 0);
-});
-
-test('Muted by default. Repeated misses at one position and backspaces do not build a burst', () => {
-  const r = room();
-  r.burst();
-  assert.equal(r.players.length, 0);
-  r.reactions.configure({level:'soft'});
-  for (let i = 0; i < 50; i++) { r.miss(); r.update({backspaces:i}); }
-  assert.equal(r.players.length, 0);
-  r.advance(46000);
-  r.update({correct:10}); r.miss();
-  r.update({correct:12}); r.miss();
-  assert.equal(r.players.length, 0);
-  r.update({correct:14}); r.miss();
-  assert.equal(r.players.length, 1);
-});
-
-test('Cooldown starts when playback ends, grows with use, and the last clip cannot repeat', () => {
-  const r = room();
-  r.reactions.configure({level:'normal'});
-  r.burst();
-  const first = r.players[0];
-  first.onplaying();
-  r.advance(80000); r.burst();
-  assert.equal(r.players.length, 1);
-  first.onended();
-  r.advance(74999); r.burst();
-  assert.equal(r.players.length, 1);
-  r.advance(1); r.burst();
-  assert.equal(r.players.length, 2);
-  assert.notEqual(r.players[1].src, first.src);
-  r.finish();
-  r.advance(89999); r.burst();
-  assert.equal(r.players.length, 2);
-  r.advance(1); r.burst();
-  assert.equal(r.players.length, 3);
-});
-
-test('Bonus reactions share one rare opportunity, a fifteen-minute interval, and a user opt-out', () => {
-  const r = room();
-  r.reactions.configure({level:'soft'});
-  r.burst(); r.finish();
-  r.advance(75000); r.burst(); r.finish();
-  r.advance(824999); r.burst(); r.finish();
-  assert.ok(r.players.every(p => !/\/(06|07|08)-/.test(p.src)));
-  r.advance(105000); r.burst();
-  assert.match(r.players.at(-1).src, /\/06-/);
-  r.finish();
-  r.advance(899999); r.burst(); r.finish();
-  assert.doesNotMatch(r.players.at(-1).src, /\/(06|07|08)-/);
-  r.reactions.configure({level:'soft', lines:false});
-  r.advance(120000); r.burst();
-  assert.doesNotMatch(r.players.at(-1).src, /\/(06|07|08)-/);
-});
-
-test('Rare mode reduces opportunities, and pausing or a slow load cannot leave audio queued', () => {
-  const r = room(() => .3);
-  r.reactions.configure({level:'soft', frequency:'rare'});
-  r.burst();
-  assert.equal(r.players.length, 0);
-  r.reactions.configure({level:'soft', frequency:'occasional'});
-  r.burst();
-  const [delayed] = r.players;
-  const staleEnded = delayed.onended;
-  for (const expire of r.deadlines) expire();
-  assert.ok(delayed.paused);
-  r.burst();
-  const playing = r.players.at(-1);
-  playing.onplaying();
-  staleEnded();
-  assert.ok(!playing.paused);
-  r.update({status:'paused'});
-  assert.ok(playing.paused);
-  assert.equal(r.deadlines.size, 0);
 });

@@ -155,7 +155,9 @@ async function run() {
       const play = HTMLMediaElement.prototype.play;
       HTMLMediaElement.prototype.play = function(...args) {
         const promise = play.apply(this,args);
-        if (this.src.includes('/audio/candidates/')) promise.then(() => window.samples.voices.push(this.volume), () => {});
+        if (this.src.includes('/audio/candidates/')) promise.then(() => {
+          window.samples.voices.push({volume:this.volume, file:new URL(this.src).pathname.split('/').pop()});
+        }, () => {});
         return promise;
       };
     })()`);
@@ -165,7 +167,13 @@ async function run() {
     await click("#preview-sound");
     const keyboardDuration = await eventually(() => evaluate("window.samples.keys[0]"));
     await click("#preview-reaction");
-    await eventually(() => evaluate("window.samples.voices.some(volume => volume > 0)"));
+    await eventually(() => evaluate("window.samples.voices.some(clip => clip.volume > 0)"));
+    for (let count = 2; count <= 3; count++) {
+      await click("#preview-reaction");
+      await eventually(() => evaluate("window.samples.voices.length === " + count));
+    }
+    assert.deepEqual(await evaluate("window.samples.voices.map(clip => clip.file).sort()"),
+      ["didnt-work.wav", "interesting.wav", "well-done.wav"]);
     assert.equal(await settingValue("settings-sound-level"), "off", "Auditioning muted audio is temporary");
     assert.equal(await settingValue("reaction-level"), "off");
     const options = await evaluate("Array.from(document.querySelector('#reaction-frequency').options,o=>[o.value,o.textContent])");

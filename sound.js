@@ -3,8 +3,12 @@
 
   const volumes = new Map([["off", 0], ["soft", 0.12], ["normal", 0.25], ["loud", 0.44]]);
   const gainDuringVoice = 0.63;
-  const lengths = { type: 0.045, error: 0.095, correct: 0.065, complete: 0.22 };
+  const lengths = { error: 0.095, correct: 0.065, complete: 0.22 };
   const tau = Math.PI * 2;
+
+  function supported(cue) {
+    return cue === "type" || Object.hasOwn(lengths, cue);
+  }
 
   function note(age, hz) {
     return age < 0 ? 0 : Math.sin(tau * hz * age) * (1 - Math.exp(-age * 220)) * Math.exp(-age * 27);
@@ -13,6 +17,17 @@
   // Prepare each small, mono sound once per device. Rapid typing only needs to
   // start an AudioBufferSourceNode; it never allocates or synthesizes PCM again.
   function buildBuffer(context, cue) {
+    if (cue === "type") {
+      // Embedding the PCM also supports first-keystroke playback from file://.
+      // The audio graph resamples the buffer to the user's device rate.
+      const recording = window.TypeKeyboardSample;
+      const bytes = Uint8Array.from(atob(recording.pcm16le), char => char.charCodeAt(0));
+      const samples = new DataView(bytes.buffer);
+      const buffer = context.createBuffer(1, bytes.length / 2, recording.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = samples.getInt16(i * 2, true) / 32768;
+      return buffer;
+    }
     const seconds = lengths[cue];
     const rate = context.sampleRate;
     const buffer = context.createBuffer(1, Math.ceil(seconds * rate), rate);
@@ -20,8 +35,8 @@
     let seed = 917;
     let filteredNoise = 0;
     const noiseAlpha = 1 - Math.exp(-tau * 1650 / rate);
-    const frequency = cue === "error" ? 176 : cue === "correct" ? 344 : 274;
-    const decay = cue === "error" ? 49 : cue === "correct" ? 76 : 107;
+    const frequency = cue === "error" ? 176 : 344;
+    const decay = cue === "error" ? 49 : 76;
     for (let i = 0; i < data.length; i++) {
       const t = i / rate;
       let sample;
@@ -108,7 +123,7 @@
     }
 
     function play(cue) {
-      if (level === "off" || !context || !Object.hasOwn(lengths, cue)) return;
+      if (level === "off" || !context || !supported(cue)) return;
       if (context.state !== "running") {
         // Keep only the latest gesture during a short device wake-up. A delayed
         // permission decision must never release a backlog of typing sounds.
@@ -158,7 +173,7 @@
     }
 
     function preview(cue = "type") {
-      if (!Object.hasOwn(lengths, cue)) return;
+      if (!supported(cue)) return;
       stopPreview();
       const Context = window.AudioContext || window.webkitAudioContext;
       if (!Context) return;

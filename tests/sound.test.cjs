@@ -5,6 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const script = fs.readFileSync(path.join(__dirname, '..', 'sound.js'), 'utf8');
+const keyboardSample = fs.readFileSync(path.join(__dirname, '..', 'keyboard-sample.js'), 'utf8');
 
 function audioDevice({ state = 'running', sampleRate = 48000, unavailable = false, canHold = true } = {}) {
   let now = 0;
@@ -36,7 +37,7 @@ function audioDevice({ state = 'running', sampleRate = 48000, unavailable = fals
     createBuffer(channels, length, rate) {
       assert.equal(channels, 1);
       const data = new Float32Array(length);
-      return { duration: length / rate, getChannelData() { return data; } };
+      return { sampleRate:rate, duration: length / rate, getChannelData() { return data; } };
     }
     createBufferSource() {
       const device = this;
@@ -59,7 +60,8 @@ function audioDevice({ state = 'running', sampleRate = 48000, unavailable = fals
     close() { this.state = 'closed'; return Promise.resolve(); }
   }
   const window = unavailable ? {} : { AudioContext: Context };
-  vm.runInNewContext(script, { window, performance: { now: () => now } });
+  vm.runInNewContext(keyboardSample, {window});
+  vm.runInNewContext(script, {window, atob, performance: {now: () => now}});
   return { devices, create: window.TypeSound.create, advance: ms => { now += ms; } };
 }
 
@@ -100,6 +102,23 @@ test('keyboard previews use the same keystroke and gain as practice at each audi
     const [practice, preview] = device.devices;
     assert.equal(preview.gain.value, practice.gain.value);
     assert.deepEqual(preview.played[0].getChannelData(0), practice.played[0].getChannelData(0));
+  }
+});
+
+test('normal keystrokes use the captured press and release at their original speed on different output devices', () => {
+  const window = {};
+  vm.runInNewContext(keyboardSample, {window});
+  const pcm = Buffer.from(window.TypeKeyboardSample.pcm16le, 'base64');
+  const expected = Float32Array.from({length:pcm.length / 2}, (_, i) => pcm.readInt16LE(i * 2) / 32768);
+  for (const sampleRate of [44100, 48000]) {
+    const device = audioDevice({sampleRate});
+    const sound = device.create('normal');
+    sound.unlock();
+    sound.play('type');
+    const sample = device.devices[0].played[0];
+    assert.equal(sample.sampleRate, window.TypeKeyboardSample.sampleRate);
+    assert.deepEqual(sample.getChannelData(0), expected);
+    assert.ok(sample.duration > .15 && sample.duration < .22);
   }
 });
 
