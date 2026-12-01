@@ -141,7 +141,12 @@ async function run() {
     await openSettings("dashboard");
     // Observe real audio output requests without replacing the browser's audio playback.
     const observePreviews = () => evaluate(`(() => {
-      window.samples = {keys:[], voices:[]};
+      window.samples = {keys:[], voices:[], fades:[]};
+      const schedule = AudioParam.prototype.setTargetAtTime;
+      AudioParam.prototype.setTargetAtTime = function(value, time, decay) {
+        window.samples.fades.push(value);
+        return schedule.call(this, value, time, decay);
+      };
       const start = AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start = function(...args) {
         if (this.buffer?.duration > 0) window.samples.keys.push(this.buffer.duration);
@@ -214,9 +219,16 @@ async function run() {
     await key("Escape", "Escape", 27);
     await eventually(async () => (await focused()) === "typing");
     assert.equal(await value("#progress"), "1");
+    await settingValue("sound-level", "normal");
     await openSettings("practice");
     assert.notEqual(await focused(), "typing");
     assert.equal(await evaluate("document.querySelector('#editor-scroll').dataset.inputState"), "paused");
+    await evaluate("window.samples.fades.length = 0");
+    await click("#preview-reaction");
+    await eventually(() => evaluate("window.samples.fades.some(gain => gain > 0 && gain < .25)"));
+    await eventually(() => evaluate("window.samples.fades.at(-1) === .25"));
+    assert.equal(await settingValue("settings-sound-level"), "normal", "A real voice leaves the selected key volume intact");
+    await settingValue("settings-sound-level", "off");
     await key("x", "KeyX", 88);
     await key("Escape", "Escape", 27);
     await eventually(() => pageIs("practice"));

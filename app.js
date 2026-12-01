@@ -160,7 +160,7 @@
   const langLabel = scope => activities.labels[scope] || scope;
   const recordFilters = [{id:"all", label:"全部记录"}, ...activities.scopes.map(id => ({id,label:langLabel(id)}))];
   const sound = TypeSound.create();
-  const reactions = TypeReactions.create();
+  const reactions = TypeReactions.create({onVoiceActive:sound.setVoiceActive});
   const engine = TypeEngine.create({
     createTracker:(text, saved) => language === "zh" || !TypeInsights.ordinary({lessonId}) ? null :
       TypeInsights.tracker(text, saved, language !== "keyboard"),

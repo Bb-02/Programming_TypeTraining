@@ -2,6 +2,7 @@
   "use strict";
 
   const volumes = new Map([["off", 0], ["soft", 0.12], ["normal", 0.25], ["loud", 0.44]]);
+  const gainDuringVoice = 0.63;
   const lengths = { type: 0.045, error: 0.095, correct: 0.065, complete: 0.22 };
   const tau = Math.PI * 2;
 
@@ -42,7 +43,8 @@
   function create(initialLevel = "off") {
     let level = volumes.has(initialLevel) ? initialLevel : "off";
     let context = null, master = null;
-    let previewContext = null;
+    let previewContext = null, previewMaster = null;
+    let voiceActive = false;
     const buffers = new Map();
     let waking = false, pending = null;
     let lastCue = "", lastTime = -Infinity;
@@ -55,6 +57,7 @@
     function stopPreview() {
       const closing = previewContext;
       previewContext = null;
+      previewMaster = null;
       closeDevice(closing);
     }
     function release() {
@@ -68,15 +71,40 @@
       closeDevice(closing);
     }
 
+    function outputGain(audition = false) {
+      const selected = audition && level === "off" ? "soft" : level;
+      return volumes.get(selected) * (voiceActive ? gainDuringVoice : 1);
+    }
+
+    function fade(device, node, target, seconds) {
+      if (!node) return;
+      try {
+        const gain = node.gain, now = device.currentTime;
+        if (gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(now);
+        else {
+          const held = gain.value;
+          gain.cancelScheduledValues(now);
+          gain.setValueAtTime(held, now);
+        }
+        gain.setTargetAtTime(target, now, seconds);
+      } catch { /* An unplugged output can be reopened on the next gesture. */ }
+    }
+
+    function setVoiceActive(active) {
+      if (voiceActive === active) return;
+      voiceActive = active;
+      const seconds = active ? 0.025 : 0.09;
+      fade(context, master, outputGain(), seconds);
+      fade(previewContext, previewMaster, outputGain(true), seconds);
+    }
+
     function setLevel(next) {
       const nextLevel = volumes.has(next) ? next : "off";
-      if (level !== nextLevel) stopPreview();
+      if (level === nextLevel) return;
+      stopPreview();
       level = nextLevel;
       if (level === "off") release();
-      else if (context) {
-        try { master.gain.setTargetAtTime(volumes.get(level), context.currentTime, 0.006); }
-        catch { /* The engine remains available if an audio device disappears. */ }
-      }
+      else fade(context, master, outputGain(), 0.006);
     }
 
     function play(cue) {
@@ -111,7 +139,7 @@
           if (!Context) return;
           context = new Context();
           master = context.createGain();
-          master.gain.value = volumes.get(level);
+          master.gain.value = outputGain();
           master.connect(context.destination);
         }
         if (context.state === "running" || waking) return;
@@ -143,16 +171,16 @@
         function start() {
           if (previewContext !== device) return;
           if (performance.now() - started > 1000) { finish(); return; }
-          const gain = device.createGain();
-          gain.gain.value = volumes.get(level === "off" ? "soft" : level);
-          gain.connect(device.destination);
+          previewMaster = device.createGain();
+          previewMaster.gain.value = outputGain(true);
+          previewMaster.connect(device.destination);
           const sample = buildBuffer(device, cue);
           const offsets = cue === "type" ? [0, .13, .31] : [0];
           const startAt = device.currentTime;
           for (const offset of offsets) {
             const source = device.createBufferSource();
             source.buffer = sample;
-            source.connect(gain);
+            source.connect(previewMaster);
             if (offset === offsets.at(-1)) source.onended = finish;
             source.start(startAt + offset);
           }
@@ -162,7 +190,7 @@
       } catch { stopPreview(); }
     }
 
-    return { get level() { return level; }, setLevel, unlock, play, preview, stopPreview };
+    return { get level() { return level; }, setLevel, setVoiceActive, unlock, play, preview, stopPreview };
   }
 
   window.TypeSound = { create };

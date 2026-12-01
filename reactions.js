@@ -21,7 +21,8 @@
     frequent:{minSeconds:45, percent:60}
   };
 
-  function create({now = () => performance.now(), random = Math.random, audio = src => new Audio(src)} = {}) {
+  function create({now = () => performance.now(), random = Math.random, audio = src => new Audio(src),
+    onVoiceActive = () => {}} = {}) {
     let prefs = {level:"off", frequency:"occasional", lines:true};
     let current = null, count = 0, lastFile = "", ended = -Infinity, nextLineAt = null;
     let errors = [], lastCorrect = -Infinity;
@@ -30,12 +31,20 @@
       errors = [];
       lastCorrect = -Infinity;
     }
+    function setAudible(play, audible) {
+      if (play.audible === audible) return;
+      play.audible = audible;
+      onVoiceActive(audible);
+    }
     function finish(play) {
       if (current !== play) return;
       current = null;
       clearTimeout(play.deadline);
-      play.player.onplaying = play.player.onended = play.player.onerror = null;
-      play.player.pause();
+      const player = play.player;
+      player.onplaying = player.onended = player.onerror = player.onabort = player.onemptied = null;
+      player.onpause = player.onwaiting = player.onstalled = null;
+      setAudible(play, false);
+      player.pause();
       if (play.preview) return;
       if (play.started) {
         count++;
@@ -76,17 +85,26 @@
       let play;
       try {
         const player = audio("audio/candidates/" + clip.file + ".wav");
-        play = {player, clip, preview, started:false};
+        play = {player, clip, preview, started:false, audible:false, deadline:null};
         current = play;
         setVolume(play);
         player.onplaying = () => {
           if (current !== play) return;
           play.started = true;
           clearTimeout(play.deadline);
+          play.deadline = null;
+          setAudible(play, true);
         };
-        player.onended = player.onerror = () => finish(play);
-        // A late file or unavailable output must not replay a stale joke.
-        play.deadline = setTimeout(() => finish(play),650);
+        function waitForPlayback() {
+          if (current !== play) return;
+          setAudible(play, false);
+          // Discard a late start or interrupted line before it becomes a stale joke.
+          if (play.deadline === null) play.deadline = setTimeout(() => finish(play),650);
+        }
+        player.onpause = player.onwaiting = waitForPlayback;
+        player.onstalled = () => { if (player.readyState < 3) waitForPlayback(); };
+        player.onended = player.onerror = player.onabort = player.onemptied = () => finish(play);
+        waitForPlayback();
         player.play().catch(() => finish(play));
       } catch {
         if (play) finish(play);

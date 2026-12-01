@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const script = fs.readFileSync(path.join(__dirname, '..', 'reactions.js'), 'utf8');
 
 function room(draw = () => 0) {
-  const players = [], deadlines = new Set();
+  const players = [], voiceActivity = [], deadlines = new Set();
   const sandbox = {
     window:{},
     setTimeout(fn) { deadlines.add(fn); return fn; },
@@ -17,6 +17,7 @@ function room(draw = () => 0) {
   let time = 0, state = {status:'running', errors:0, correct:0};
   const reactions = sandbox.window.TypeReactions.create({
     now:() => time, random:draw,
+    onVoiceActive:active => voiceActivity.push(active),
     audio:src => {
       const player = {src, play:() => Promise.resolve(), pause:() => { player.paused = true; }};
       players.push(player);
@@ -40,8 +41,61 @@ function room(draw = () => 0) {
     player.onplaying();
     player.onended();
   }
-  return {reactions, update, miss, burst, finish, players, deadlines, advance:ms => { time += ms; }};
+  return {reactions, update, miss, burst, finish, players, voiceActivity, deadlines, advance:ms => { time += ms; }};
 }
+
+test('keyboard ducking follows audible playback across buffering, resuming, quiet stops and late events', () => {
+  const r = room();
+  r.reactions.configure({level:'soft'});
+  r.burst();
+  const [first] = r.players;
+  const latePlaying = first.onplaying, lateError = first.onerror, lateWait = first.onwaiting;
+  assert.deepEqual(r.voiceActivity, [], 'requesting a clip does not duck the keyboard');
+  first.onplaying();
+  first.onplaying();
+  first.readyState = 4;
+  first.onstalled();
+  assert.deepEqual(r.voiceActivity, [true], 'buffered audio can keep playing during a network stall');
+  first.onwaiting();
+  first.onwaiting();
+  assert.deepEqual(r.voiceActivity, [true, false]);
+  first.onplaying();
+  assert.equal(r.deadlines.size, 0);
+  first.onpause();
+  first.onplaying();
+  r.reactions.preview();
+  const second = r.players[1];
+  second.onplaying();
+  latePlaying();
+  lateWait();
+  lateError();
+  assert.deepEqual(r.voiceActivity, [true, false, true, false, true, false, true]);
+  second.onended();
+  r.reactions.stop();
+  assert.deepEqual(r.voiceActivity.slice(-2), [true, false]);
+  assert.equal(r.voiceActivity.length, 8);
+});
+
+test('muting, timeout and playback errors never leave the keyboard attenuated', () => {
+  const r = room();
+  r.reactions.configure({level:'normal'});
+  r.reactions.preview();
+  r.players[0].onerror();
+  assert.deepEqual(r.voiceActivity, []);
+  r.burst();
+  r.players[1].onplaying();
+  r.reactions.configure({level:'off'});
+  assert.deepEqual(r.voiceActivity, [true, false]);
+  for (const interrupt of ['onwaiting', 'onerror']) {
+    r.reactions.preview();
+    const player = r.players.at(-1);
+    player.onplaying();
+    player[interrupt]();
+    for (const expire of r.deadlines) expire();
+    assert.ok(player.paused);
+  }
+  assert.deepEqual(r.voiceActivity, [true, false, true, false, true, false]);
+});
 
 test('a manual voice preview respects volume, never overlaps and does not count toward the next reaction', () => {
   const r = room();

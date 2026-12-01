@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const script = fs.readFileSync(path.join(__dirname, '..', 'sound.js'), 'utf8');
 
-function audioDevice({ state = 'running', sampleRate = 48000, unavailable = false } = {}) {
+function audioDevice({ state = 'running', sampleRate = 48000, unavailable = false, canHold = true } = {}) {
   let now = 0;
   const devices = [];
   class Context {
@@ -20,7 +20,16 @@ function audioDevice({ state = 'running', sampleRate = 48000, unavailable = fals
     }
     get currentTime() { return now / 1000; }
     createGain() {
-      const gain = { setTargetAtTime(value) { this.value = value; } };
+      const gain = {
+        events: [],
+        setTargetAtTime(value, at, seconds) {
+          this.events.push(['target', value, at, seconds]);
+          this.value = value;
+        },
+        cancelScheduledValues(at) { this.events.push(['cancel', at]); },
+        setValueAtTime(value, at) { this.events.push(['set', value, at]); this.value = value; }
+      };
+      if (canHold) gain.cancelAndHoldAtTime = at => gain.events.push(['hold', at]);
       this.gain = gain;
       return { connect() {}, gain };
     }
@@ -92,6 +101,54 @@ test('keyboard previews use the same keystroke and gain as practice at each audi
     assert.equal(preview.gain.value, practice.gain.value);
     assert.deepEqual(preview.played[0].getChannelData(0), practice.played[0].getChannelData(0));
   }
+});
+
+test('speech ducks the keyboard smoothly and releases to the currently selected volume', () => {
+  const device = audioDevice();
+  const sound = device.create('normal');
+  sound.unlock();
+  const {gain} = device.devices[0];
+  device.advance(100);
+  sound.setVoiceActive(true);
+  sound.setVoiceActive(true);
+  assert.equal(sound.level, 'normal');
+  assert.deepEqual(gain.events, [['hold', .1], ['target', .25 * .63, .1, .025]]);
+  device.advance(10);
+  sound.setLevel('loud');
+  assert.equal(gain.value, .44 * .63);
+  device.advance(10);
+  sound.setVoiceActive(false);
+  assert.deepEqual(gain.events.slice(-2), [['hold', .12], ['target', .44, .12, .09]]);
+  device.advance(10);
+  sound.setVoiceActive(true);
+  assert.deepEqual(gain.events.slice(-2), [['hold', .13], ['target', .44 * .63, .13, .025]]);
+});
+
+test('speech never opens an output and the preview and newly opened devices follow the current speech state', () => {
+  const device = audioDevice({canHold:false});
+  const sound = device.create();
+  sound.setVoiceActive(true);
+  sound.unlock();
+  assert.equal(device.devices.length, 0);
+  sound.preview();
+  const preview = device.devices[0];
+  assert.equal(preview.gain.value, .12 * .63);
+  device.advance(200);
+  sound.setVoiceActive(false);
+  assert.deepEqual(preview.gain.events, [['cancel', .2], ['set', .12 * .63, .2], ['target', .12, .2, .09]]);
+  sound.stopPreview();
+  sound.setVoiceActive(true);
+  sound.setLevel('normal');
+  assert.equal(device.devices.length, 1);
+  sound.unlock();
+  assert.equal(device.devices[1].gain.value, .25 * .63);
+  sound.setLevel('off');
+  sound.setVoiceActive(false);
+  assert.equal(device.devices[1].state, 'closed');
+  assert.equal(device.devices.length, 2);
+  sound.setLevel('soft');
+  sound.unlock();
+  assert.equal(device.devices[2].gain.value, .12);
 });
 
 test('auditioning while muted plays a short phrase and never enables automatic sound', () => {
