@@ -140,11 +140,11 @@ async function run() {
     assert.equal(await focused(), "home-keyboard");
     await openSettings("dashboard");
     // Observe real audio output requests without replacing the browser's audio playback.
-    await evaluate(`(() => {
-      window.samples = {keys:0, voices:[]};
+    const observePreviews = () => evaluate(`(() => {
+      window.samples = {keys:[], voices:[]};
       const start = AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start = function(...args) {
-        if (this.buffer?.duration > 0) window.samples.keys++;
+        if (this.buffer?.duration > 0) window.samples.keys.push(this.buffer.duration);
         return start.apply(this,args);
       };
       const play = HTMLMediaElement.prototype.play;
@@ -154,26 +154,22 @@ async function run() {
         return promise;
       };
     })()`);
+    await observePreviews();
     assert.equal(await settingValue("settings-sound-level"), "off");
     assert.equal(await settingValue("reaction-level"), "off");
     await click("#preview-sound");
-    await eventually(() => evaluate("window.samples.keys > 0"));
+    const keyboardDuration = await eventually(() => evaluate("window.samples.keys[0]"));
     await click("#preview-reaction");
     await eventually(() => evaluate("window.samples.voices.some(volume => volume > 0)"));
     assert.equal(await settingValue("settings-sound-level"), "off", "Auditioning muted audio is temporary");
     assert.equal(await settingValue("reaction-level"), "off");
     const options = await evaluate("Array.from(document.querySelector('#reaction-frequency').options,o=>[o.value,o.textContent])");
-    assert.ok(options.length >= 2);
-    const rules = new Set();
-    for (const [preset, label] of options) {
-      await settingValue("reaction-frequency", preset);
-      const rule = await value("#reaction-frequency-hint");
-      assert.match(label, /\d+\s*(?:秒|分)/);
-      assert.match(rule, /\d+\s*%/);
-      assert.match(rule, /误输/);
-      rules.add(rule);
+    assert.deepEqual(options, [["rare","低"],["occasional","中等"],["frequent","高"]]);
+    for (const [preset] of options) {
+      assert.equal(await settingValue("reaction-frequency", preset), preset);
+      assert.equal(await evaluate("JSON.parse(localStorage.getItem('typecraft.reactions')).frequency"), preset);
+      assert.doesNotMatch(await value("#reaction-settings"), /\d+\s*(?:秒|分钟|[%％])/);
     }
-    assert.equal(rules.size, options.length);
     await settingValue("settings-editor-theme", "github-light");
     await click("#settings-back");
     await eventually(() => pageIs("dashboard"));
@@ -784,6 +780,7 @@ async function run() {
     const oldPrefix = en.targetWords.slice(0, 9).join(" ");
     await evaluate(`(() => {
       localStorage.setItem('typecraft.soundLevel', JSON.stringify('normal'));
+      localStorage.setItem('typecraft.soundTone', JSON.stringify('piano'));
       localStorage.setItem('typecraft.reactions', JSON.stringify({level:'soft',frequency:'rare',lines:false}));
       const sheet = TypeArticles.getLesson('en');
       const text = sheet.targetWords.join(' ');
@@ -800,6 +797,11 @@ async function run() {
     assert.equal(await settingValue("reaction-level"), "soft");
     assert.equal(await settingValue("reaction-frequency"), "rare");
     assert.equal(await settingValue("reaction-lines"), "short");
+    assert.equal(await evaluate("document.querySelector('#sound-tone') === null"), true);
+    await observePreviews();
+    await click("#preview-sound");
+    assert.equal(await eventually(() => evaluate("window.samples.keys[0]")), keyboardDuration,
+      "An old piano preference now plays the regular keyboard sound");
     await click("#settings-back");
     await eventually(() => pageIs("dashboard"));
     await click("#home-english");

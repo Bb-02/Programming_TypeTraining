@@ -6,11 +6,9 @@
     const panel = get("settings");
     const soundLevel = get("settings-sound-level");
     const quickLevel = get("sound-level");
-    const tone = get("sound-tone");
     const frequency = get("reaction-frequency");
     const soundPreview = get("preview-sound");
     const reactionPreview = get("preview-reaction");
-    frequency.replaceChildren(...Object.entries(TypeReactions.frequencies).map(([value, rule]) => new Option(rule.label, value)));
 
     function previewLabel(button, off, name) {
       button.querySelector(".preview-label").textContent = off ? "小音量试听" : "试听";
@@ -31,14 +29,6 @@
         }
       };
     }
-    function applyTone(value) {
-      sound.setTone(value);
-      tone.value = sound.tone;
-    }
-    tone.onchange = () => {
-      applyTone(tone.value);
-      write("soundTone", sound.tone);
-    };
     soundPreview.onclick = () => {
       reactions.stop();
       sound.preview();
@@ -53,7 +43,6 @@
       get("reaction-level").value = prefs.level;
       frequency.value = prefs.frequency;
       get("reaction-lines").value = prefs.lines ? "all" : "short";
-      get("reaction-frequency-hint").textContent = TypeReactions.frequencies[prefs.frequency].description;
       previewLabel(reactionPreview, prefs.level === "off", "角色反应");
       return prefs;
     }
@@ -90,7 +79,7 @@
       applyDisplay(prefs);
       write("display", prefs);
     });
-    const bindings = {soundLevel:applySoundLevel, soundTone:applyTone, reactions:applyReactions, editorTheme:applyTheme, display:applyDisplay};
+    const bindings = {soundLevel:applySoundLevel, reactions:applyReactions, editorTheme:applyTheme, display:applyDisplay};
     function sync(key) {
       for (const [name, apply] of Object.entries(bindings)) {
         if (!key || key === "typecraft." + name) apply(read(name, null));

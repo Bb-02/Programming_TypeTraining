@@ -141,10 +141,6 @@
                 <button type="button" id="preview-sound" class="preview-button" aria-label="试听击键音"><i data-icon="play"></i><span class="preview-label">试听击键音</span></button>
               </div>
               <div class="setting-row">
-                <label for="sound-tone">音色</label>
-                <span class="setting-select"><select id="sound-tone" aria-label="击键音色"><option value="keyboard">键盘敲击</option><option value="piano">轻电钢琴</option></select><i data-icon="chevron-down"></i></span>
-              </div>
-              <div class="setting-row">
                 <label for="settings-sound-level">音量</label>
                 <span class="setting-select"><select id="settings-sound-level" aria-label="击键音量"><option value="off">关闭</option><option value="soft">小</option><option value="normal">中</option><option value="loud">大</option></select><i data-icon="chevron-down"></i></span>
               </div>
@@ -163,10 +159,9 @@
                 <span class="setting-select"><select id="reaction-lines"><option value="short">叹气、轻啧等 5 条</option><option value="all">加上彩蛋，共 8 条</option></select><i data-icon="chevron-down"></i></span>
               </div>
               <div class="setting-row">
-                <label for="reaction-frequency">两次人声间隔</label>
-                <span class="setting-select"><select id="reaction-frequency" aria-describedby="reaction-frequency-hint"><option value="occasional">至少 75 秒</option><option value="rare">至少 135 秒</option></select><i data-icon="chevron-down"></i></span>
+                <label for="reaction-frequency">出现频率</label>
+                <span class="setting-select"><select id="reaction-frequency"><option value="rare">低</option><option value="occasional">中等</option><option value="frequent">高</option></select><i data-icon="chevron-down"></i></span>
               </div>
-              <p class="settings-note" id="reaction-frequency-hint" aria-live="polite"></p>
             </section>
           </section>
           <div class="settings-side">

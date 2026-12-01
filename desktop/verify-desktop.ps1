@@ -119,7 +119,9 @@ $query = @'
         document.querySelector('#open-settings').click();
         window.settingsVerified = document.querySelector('#page-title').textContent === '\u8bbe\u7f6e' &&
             document.querySelector('#practice').hidden && document.querySelector('#settings').offsetWidth > 0 &&
-            document.querySelectorAll('#sound-tone option').length === 2 &&
+            !document.querySelector('#sound-tone') &&
+            Array.from(document.querySelectorAll('#reaction-frequency option'), o => o.textContent).join('/') ===
+                '\u4f4e/\u4e2d\u7b49/\u9ad8' &&
             document.querySelectorAll('#reaction-level option').length === 4 &&
             document.querySelector('#settings-back').offsetWidth > 0;
         document.querySelector('#settings-back').click();

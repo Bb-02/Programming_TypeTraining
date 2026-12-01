@@ -59,9 +59,10 @@ test('a manual voice preview respects volume, never overlaps and does not count 
   assert.equal(r.players.length, 2, 'an explicit audition keeps automatic reactions muted');
   r.reactions.configure({level:'normal'});
   r.reactions.preview();
-  assert.ok(r.players[2].volume > first.volume);
+  const normal = r.players[2].volume;
+  assert.ok(normal > first.volume);
   r.reactions.configure({level:'loud'});
-  assert.equal(r.players[2].volume, 1);
+  assert.ok(r.players[2].volume > normal && r.players[2].volume < 1);
   r.finish();
   r.burst();
   assert.equal(r.players.length, 4, 'auditions do not impose a cooldown on the first practice reaction');
@@ -69,6 +70,44 @@ test('a manual voice preview respects volume, never overlaps and does not count 
   r.advance(75000);
   r.burst();
   assert.equal(r.players.length, 5, 'auditions did not extend the first real cooldown');
+});
+
+test('preview and practice use the same trim for the same recording at each keyboard volume step', () => {
+  const draws = [0, .42]; // A successful draw followed by the nasal exhale from the basic pool.
+  const r = room(() => draws.shift() ?? 0);
+  r.reactions.configure({level:'normal'});
+  r.reactions.preview();
+  const preview = r.players[0];
+  r.finish();
+  r.burst();
+  const actual = r.players[1];
+  assert.equal(actual.src, preview.src);
+  assert.equal(actual.volume, preview.volume);
+  assert.ok(actual.volume <= .15, 'the reference voice stays below its former 0.64 normal gain');
+  r.reactions.configure({level:'soft'});
+  assert.ok(Math.abs(actual.volume / preview.volume - .12 / .25) < 1e-6);
+  r.reactions.configure({level:'loud'});
+  assert.ok(Math.abs(actual.volume / preview.volume - .44 / .25) < 1e-6);
+});
+
+test('high frequency still draws once per burst and waits 45 to 90 seconds after playback', () => {
+  const r = room(() => .5999);
+  assert.equal(r.reactions.configure({level:'soft', frequency:'frequent'}).frequency, 'frequent');
+  r.burst();
+  for (const seconds of [45, 60, 75, 90, 90]) {
+    r.finish();
+    const before = r.players.length;
+    r.advance(seconds * 1000 - 1);
+    r.burst();
+    assert.equal(r.players.length, before);
+    r.advance(1);
+    r.burst();
+    assert.equal(r.players.length, before + 1);
+  }
+  const boundary = room(() => .6);
+  boundary.reactions.configure({level:'soft', frequency:'frequent'});
+  boundary.burst();
+  assert.equal(boundary.players.length, 0);
 });
 
 test('rare mode enforces 135, 150, 165 then 180 seconds from the end of each clip', () => {

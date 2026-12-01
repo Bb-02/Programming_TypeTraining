@@ -663,7 +663,7 @@ function exerciseBrowser() {
         'Editor appearance survives a full browser restart');
       expect(get('#correction-mode').value === 'retry', 'The preferred correction mode survives reopening');
       expect(get('#sound-level').value === 'soft', 'The selected sound level survives a full browser restart');
-      expect(get('#reaction-level').value === 'soft' && get('#reaction-frequency').value === 'rare' &&
+      expect(get('#reaction-level').value === 'soft' && get('#reaction-frequency').value === 'frequent' &&
         get('#reaction-lines').value === 'short', 'The independent voice settings survive reopening');
       expect(get('#after-lesson').value === 'repeat' && get('#toggle-hands').getAttribute('aria-pressed') === 'false' &&
         get('.tk-overlay').getBoundingClientRect().width === 0, 'Hands visibility and completion policy survive reopening');
@@ -674,8 +674,8 @@ function exerciseBrowser() {
       const sheet = get('#settings').getBoundingClientRect();
       expect(sheet.width > 0 && sheet.left >= 0 && sheet.right <= innerWidth + 1 &&
         document.documentElement.scrollWidth <= innerWidth + 1, 'Narrow settings page fits horizontally');
-      expect(get('#settings-sound-level').value === 'soft' && get('#sound-tone').value === 'piano',
-        'Independent typing volume and timbre persist when the app restarts');
+      expect(get('#settings-sound-level').value === 'soft' && !document.querySelector('#sound-tone'),
+        'Typing volume persists with a single keyboard sound');
       expect(get('#settings-editor-theme').value === 'github-light', 'Settings reflects the current editor theme');
       chooseDisplay('codeSize', 'standard');
       chooseDisplay('motion', 'system');
@@ -746,10 +746,9 @@ function exerciseBrowser() {
     expect(['off','soft','normal','loud'].every(v => [...get('#settings-sound-level').options].some(o => o.value === v) &&
       [...get('#reaction-level').options].some(o => o.value === v)), 'Both audio channels offer mute and three volume levels');
     setValue('#settings-sound-level', 'loud', 'change');
-    setValue('#sound-tone', 'piano', 'change');
     expect(get('#sound-level').value === 'loud' && get('#reaction-level').value === 'off',
       'Keyboard volume synchronizes with its practice shortcut independently of voice');
-    setValue('#reaction-frequency', 'rare', 'change');
+    setValue('#reaction-frequency', 'frequent', 'change');
     setValue('#reaction-lines', 'short', 'change');
     setValue('#reaction-level', 'soft', 'change');
     expect(get('#editor-scroll').dataset.inputState === 'paused', 'Leaving the input pauses the exercise');

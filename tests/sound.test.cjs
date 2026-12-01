@@ -81,29 +81,17 @@ test('off is silent by default, output starts only on a gesture, and muting rele
   assert.equal(device.devices[1].gain.value, softGain);
 });
 
-test('changing the timbre switches the audible samples without changing volume', () => {
-  const device = audioDevice();
-  const sound = device.create('loud', 'piano');
-  sound.unlock();
-  sound.play('type');
-  const context = device.devices[0];
-  const [piano] = context.played;
-  sound.setTone('keyboard');
-  sound.play('type');
-  const keyboard = context.played[1];
-  assert.ok(keyboard.duration < piano.duration);
-  assert.equal(sound.level, 'loud');
-  sound.setTone('piano');
-  for (const cue of ['error', 'correct', 'complete']) sound.play(cue);
-  for (const buffer of context.played) {
-    const samples = buffer.getChannelData(0);
-    const peak = samples.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
-    assert.ok(peak > .1 && peak <= 1);
-    assert.equal(Math.abs(samples[0]), 0);
-    assert.equal(Math.abs(samples.at(-1)), 0);
+test('keyboard previews use the same keystroke and gain as practice at each audible level', () => {
+  for (const level of ['soft', 'normal', 'loud']) {
+    const device = audioDevice();
+    const sound = device.create(level);
+    sound.unlock();
+    sound.play('type');
+    sound.preview();
+    const [practice, preview] = device.devices;
+    assert.equal(preview.gain.value, practice.gain.value);
+    assert.deepEqual(preview.played[0].getChannelData(0), practice.played[0].getChannelData(0));
   }
-  sound.setTone('unknown');
-  assert.equal(sound.tone, 'keyboard');
 });
 
 test('auditioning while muted plays a short phrase and never enables automatic sound', () => {

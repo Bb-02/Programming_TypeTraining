@@ -149,19 +149,13 @@ body:has(#settings:not([hidden])) .top-actions > .vr { display: none; }
 }
 .display-choices input:checked + span { background: var(--raised); color: var(--ink); font-weight: 620; }
 .display-choices input:focus-visible + span { outline: 2px solid var(--accent); }
-.settings-note, #update-status {
+#update-status {
   color: var(--dim);
   font-size: 12px;
   line-height: 1.65;
   overflow-wrap: anywhere;
 }
-.settings-note {
-  margin: 8px 0 4px;
-  padding: 8px 10px;
-  border-inline-start: 2px solid color-mix(in srgb, var(--accent) 45%, var(--faint));
-  background: var(--well);
-}
-.settings-note:empty, #update-status:empty { display: none; }
+#update-status:empty { display: none; }
 #installed-version { margin-inline-start: auto; color: var(--muted); font: 12px var(--mono); }
 .auto-update { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; color: var(--ink); font-size: 14px; cursor: pointer; }
 .auto-update input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }

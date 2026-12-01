@@ -1,23 +1,25 @@
 (() => {
   "use strict";
 
+  // Per-recording gain at the normal setting, measured against the actual keyboard preview.
+  // See audio/candidates/README.md for the reference signal and measurement windows.
   const clips = [
-    {file:"01-sigh", weight:1}, {file:"02-tsk", weight:5},
-    {file:"03-nasal-exhale", weight:2}, {file:"04-no", weight:4},
-    {file:"05-ouch", weight:4}, {file:"06-no-alt", line:true, weight:1},
-    {file:"07-yes", line:true, weight:1}, {file:"08-gameover", line:true, weight:1}
+    {file:"01-sigh", weight:1, gain:.187}, {file:"02-tsk", weight:5, gain:.437},
+    {file:"03-nasal-exhale", weight:2, gain:.129}, {file:"04-no", weight:4, gain:.269},
+    {file:"05-ouch", weight:4, gain:.237}, {file:"06-no-alt", line:true, weight:1, gain:.247},
+    {file:"07-yes", line:true, weight:1, gain:.165}, {file:"08-gameover", line:true, weight:1, gain:.215}
   ];
-  const gains = {off:0, soft:.34, normal:.64, loud:1};
+  // Use the same relative volume steps as the keyboard (0.12, 0.25, 0.44).
+  const gains = {off:0, soft:.48, normal:1, loud:1.76};
   const minute = 60000;
   const burstSeconds = 45;
   const restStep = 15;
   const maxSteps = 3;
-  function frequency(minSeconds, percent) {
-    return {minSeconds, percent, label:"至少 " + minSeconds + " 秒",
-      description:burstSeconds + " 秒内错 3 次，有 " + percent + "% 的机会播放。两次误输之间需打对 2 个字符，连续退格不计。" +
-        "人声播完先间隔 " + minSeconds + " 秒，每多播一次延长 " + restStep + " 秒，最多 " + (minSeconds + restStep * maxSteps) + " 秒。"};
-  }
-  const frequencies = {occasional:frequency(75, 40), rare:frequency(135, 22)};
+  const frequencies = {
+    rare:{minSeconds:135, percent:22},
+    occasional:{minSeconds:75, percent:40},
+    frequent:{minSeconds:45, percent:60}
+  };
 
   function create({now = () => performance.now(), random = Math.random, audio = src => new Audio(src)} = {}) {
     let prefs = {level:"off", frequency:"occasional", lines:true};
@@ -47,18 +49,21 @@
       if (current) finish(current);
       clearErrors();
     }
+    function setVolume(play) {
+      const level = play.preview && prefs.level === "off" ? "soft" : prefs.level;
+      play.player.volume = play.clip.gain * gains[level];
+    }
     function configure(value) {
       const wasMuted = prefs.level === "off";
       prefs = {
         level:Object.hasOwn(gains,value?.level) ? value.level : "off",
-        frequency:value?.frequency === "rare" ? "rare" : "occasional",
+        frequency:Object.hasOwn(frequencies, value?.frequency) ? value.frequency : "occasional",
         lines:value?.lines !== false
       };
       if (prefs.level === "off" && !wasMuted) stop();
-      else if (current?.preview) {
-        current.player.volume = gains[prefs.level === "off" ? "soft" : prefs.level];
-      } else if (prefs.level === "off" || current?.clip.line && !prefs.lines) stop();
-      else if (current) current.player.volume = gains[prefs.level];
+      else if (current?.preview) setVolume(current);
+      else if (prefs.level === "off" || current?.clip.line && !prefs.lines) stop();
+      else if (current) setVolume(current);
       return {...prefs};
     }
     function select(time) {
@@ -73,7 +78,7 @@
         const player = audio("audio/candidates/" + clip.file + ".wav");
         play = {player, clip, preview, started:false};
         current = play;
-        player.volume = gains[preview && prefs.level === "off" ? "soft" : prefs.level];
+        setVolume(play);
         player.onplaying = () => {
           if (current !== play) return;
           play.started = true;
