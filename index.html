@@ -51,12 +51,12 @@
     <script defer src="update-settings.js"></script>
   </head>
   <body>
-    <button type="button" id="scrim" class="scrim" aria-label="关闭课程目录" hidden></button>
+    <button type="button" id="scrim" class="scrim" aria-label="关闭快速换课" hidden></button>
     <aside class="sidebar" id="sidebar" inert>
       <header class="directory-head">
         <div class="directory-tools">
-          <span><i data-icon="book"></i>课程目录</span>
-          <button type="button" class="icon-btn" id="close-menu" aria-label="关闭课程目录" title="关闭课程目录（Esc）"><i data-icon="x"></i></button>
+          <span><i data-icon="book"></i>快速换课</span>
+          <button type="button" class="icon-btn" id="close-menu" aria-label="关闭快速换课" title="关闭快速换课（Esc）"><i data-icon="x"></i></button>
         </div>
         <h2 id="directory-title"></h2>
         <div class="directory-progress">
@@ -67,7 +67,7 @@
       </header>
       <nav id="unit-nav" aria-label="选择本主题课程"></nav>
       <footer class="directory-footer">
-        <button type="button" id="nav-library"><i data-icon="search"></i><span>查看完整课程目录</span><i data-icon="forward"></i></button>
+        <button type="button" id="nav-search"><i data-icon="search"></i><span>搜索课程</span><i data-icon="forward"></i></button>
       </footer>
     </aside>
     <div class="shell">
@@ -75,12 +75,11 @@
         <nav class="crumbs" aria-label="当前位置">
           <button type="button" id="workspace-home" class="practice-brand" aria-label="返回练习大厅" title="返回练习大厅"><img src="mark.svg" width="22" height="22" alt=""><span class="brand-name">Typecraft</span><span class="home-name">练习大厅</span></button>
           <button type="button" id="workspace-topic"></button>
-          <button type="button" id="workspace-chapter" hidden></button>
           <strong id="crumb" aria-current="page">练习大厅</strong>
         </nav>
         <div class="top-actions">
           <button type="button" id="workspace-back" class="toolbar-link" hidden><i data-icon="forward"></i><span></span></button>
-          <button type="button" id="menu" aria-label="打开课程目录" aria-haspopup="dialog" aria-expanded="false" aria-controls="sidebar" aria-keyshortcuts="Alt+M" title="打开课程目录（Alt+M）"><i data-icon="book"></i><span class="menu-full">课程目录</span><span class="menu-short">选课</span></button>
+          <button type="button" id="menu" aria-label="打开快速换课" aria-haspopup="dialog" aria-expanded="false" aria-controls="sidebar" aria-keyshortcuts="Alt+M" title="打开快速换课（Alt+M）"><i data-icon="book"></i><span class="menu-full">快速换课</span><span class="menu-short">选课</span></button>
           <button type="button" id="home-history" aria-label="训练记录" title="训练记录"><i data-icon="bars"></i><span>训练记录</span></button>
           <span class="offline"><span></span>离线模式</span>
           <b class="vr"></b>
@@ -313,23 +312,6 @@
             </div>
           </aside>
         </section>
-        <section id="library" hidden aria-label="课程目录">
-          <div class="collection-switch" role="group" aria-label="课程类型">
-            <button id="path-tab" aria-pressed="true">按章选课 <span></span></button>
-            <button id="keywords-tab" aria-pressed="false">关键字专练 <span></span></button>
-          </div>
-          <div class="library-tools">
-            <label class="search-box">
-              <i data-icon="search"></i>
-              <input id="search" type="search" placeholder="搜索课程或知识点" aria-label="搜索课程或知识点">
-            </label>
-            <label class="filter-wrap">
-              <select id="unit-filter" aria-label="筛选课程单元"></select>
-              <i data-icon="chevron-down"></i>
-            </label>
-          </div>
-          <div id="course-list"></div>
-        </section>
         <section id="history" hidden aria-label="训练记录">
           <div id="history-content"></div>
         </section>
@@ -380,7 +362,7 @@
             <p><strong>跟打词表时。</strong> 遇到 · 敲一次空格，遇到 ↵ 按一次回车。中文先确认候选词，再敲空格或回车。窗口较窄时，文字会自动折行，照着下一个字符继续打就好。</p>
             <p><strong>练场景和短篇时。</strong> 看到 ↵ 再按 Enter。中文按每分钟正确字符数计速，含标点，组间或段间回车除外。英文与代码每五个正确字符折算一个标准词。</p>
             <p><strong>练完一课。</strong> 按 Enter 执行成绩页显示的下一步，R 重练，F 复练易错片段，Esc 回大厅。如果设置了自动衔接，倒计时中按空格即可停留。</p>
-            <p><strong>换课与返回。</strong> 在大厅选主题和章节，再选具体课程。练习中按 Alt + M 可打开课程目录。顶部返回按钮会回到进入练习的位置。编辑器顶栏可切换配色，偏好和进度保存在本机。</p>
+            <p><strong>换课与返回。</strong> 在大厅选好主题，点课程开始练习。选课时按 / 搜索，按 Esc 清除搜索。练习中按 Alt + M 可打开快速换课。顶部返回按钮会回到进入练习的位置。编辑器顶栏可切换配色，偏好和进度保存在本机。</p>
           </div>
         </details>
       </div>

@@ -153,7 +153,7 @@ function exerciseBrowser() {
   }
   function openPracticeDirectory() {
     click('#menu');
-    click('#nav-library');
+    click('#nav-search');
   }
   async function checkLongLine() {
     click('#workspace-home');
@@ -189,9 +189,9 @@ function exerciseBrowser() {
     click('#workspace-home');
     click('#home-keyboard');
     click('[data-topic-chapter="home-row"]');
-    click('#topic-library');
-    setValue('#unit-filter', '', 'change');
-    click('#course-list [data-lesson="' + longest.lesson.id + '"]');
+    const owner = window.TypeChapters.forScope('keyboard').find(group => group.lessons.some(item => item.id === longest.lesson.id));
+    click('[data-topic-chapter="' + owner.id + '"]');
+    click('[data-topic-lesson="' + longest.lesson.id + '"]');
     type(longest.lesson.code.slice(0, longest.start + longest.text.length - 1));
     checkStage(longest.lesson, longest.n);
     expect(get('#practice').dataset.layout === 'single', 'The long drill uses the single-line layout');
@@ -394,9 +394,16 @@ function exerciseBrowser() {
     expect(document.activeElement === get('#home-keyboard') && get('#sidebar').inert &&
       !document.querySelector('#dashboard-language')?.offsetWidth && get('#dashboard').querySelectorAll('[data-mode]').length === 4,
       'The lobby opens with four topic choices and keyboard foundations focused');
+    const previous = {page:'library', scope:'cpp', listing:{unit:'stl', query:'vector', collection:'path'}};
+    localStorage.setItem('typecraft.updateResume.old-library', JSON.stringify({view:previous}));
+    window.TypeUpdateSession.resume('old-library');
+    expect(!get('#topic').hidden && get('#search').value === 'vector' &&
+      get('[data-topic-chapter="stl"]').getAttribute('aria-pressed') === 'true' && get('[data-topic-lesson="stl-vector"]'),
+      'An update from the retired catalog opens filtered results on the topic page');
+    click('#workspace-home');
     click('#home-keyboard');
     expect(!get('#topic').hidden && get('#practice').hidden && document.activeElement !== input() &&
-      get('#topic').querySelectorAll('[data-topic-chapter]').length === 6 && !get('#topic').querySelector('[data-topic-lesson]'),
+      get('#topic').querySelectorAll('[data-topic-chapter]').length === 6 && get('#topic').querySelector('[data-topic-lesson="home-anchors"]'),
       'Entering keyboard foundations shows its six chapters before starting a lesson');
     const chapterIds = Array.from(get('#topic').querySelectorAll('[data-topic-chapter]'), button => button.dataset.topicChapter);
     const lessonIds = [];
@@ -507,9 +514,9 @@ function exerciseBrowser() {
     click('[data-topic-chapter="development"]');
     expect(!get('#topic').hidden && get('#practice').hidden && get('#dashboard-language').value === 'java' &&
       get('#topic').querySelectorAll('[data-topic-lesson]').length === 6, 'Selecting the Java development chapter displays six lessons before practice');
-    setValue('#dashboard-query', 'throw', 'input');
-    click('#dashboard-keywords');
-    expect(get('#language').value === 'java' && get('#search').value === 'throw' && get('#keywords-tab').getAttribute('aria-pressed') === 'true',
+    click('#keywords-tab');
+    setValue('#search', 'throw', 'input');
+    expect(get('#dashboard-language').value === 'java' && get('#search').value === 'throw' && get('#keywords-tab').getAttribute('aria-pressed') === 'true',
       'Expert keyword search preserves the requested language and query');
     click('#course-list [data-lesson="kw-throw"]');
     const word = window.TypeCatalog.getLesson('java', 'kw-throw');
@@ -521,9 +528,7 @@ function exerciseBrowser() {
     click('#home-keyboard');
     expect(get('#dashboard-progress').value === 1, 'Choosing a programming language leaves the shared keyboard progress intact');
     click('[data-topic-chapter="home-row"]');
-    click('#topic-library');
-    setValue('#unit-filter', 'home-row', 'change');
-    click('#course-list [data-lesson="home-anchors"]');
+    click('[data-topic-lesson="home-anchors"]');
     setValue('#after-lesson', 'ask', 'change');
     const missCount = Math.ceil(home.code.length / 5);
     type('x'.repeat(missCount));
@@ -532,17 +537,17 @@ function exerciseBrowser() {
     shortcut('Enter', 'Enter');
     expect(get('#page-title').textContent === pairs.title, 'Targeted practice can advance on one low-accuracy pass');
     openPracticeDirectory();
-    setValue('#unit-filter', 'upper-row', 'change');
-    const lastId = Array.from(get('#course-list').querySelectorAll('.unit-card')).at(-1).dataset.lesson;
+    click('[data-topic-chapter="upper-row"]');
+    const lastId = Array.from(get('#topic-lessons').querySelectorAll('[data-topic-lesson]')).at(-1).dataset.topicLesson;
     expect(lastId !== [...course.foundationIds].at(-1), 'The boundary being exercised has another chapter after it');
-    click('#course-list [data-lesson="' + lastId + '"]');
+    click('[data-topic-lesson="' + lastId + '"]');
     setValue('#after-lesson', 'next', 'change');
     type(course.getLesson('keyboard', lastId).code);
     await wait(3300);
     expect(result.open && get('#finish-countdown').hidden, 'Directed auto-next stops after the last course in the chosen chapter');
     shortcut('Enter', 'Enter');
-    for (let pending = 0; get('#library').hidden && pending < 25; pending++) await wait(20);
-    expect(!result.open && !get('#library').hidden && get('#unit-filter').value === 'upper-row',
+    for (let pending = 0; get('#topic').hidden && pending < 25; pending++) await wait(20);
+    expect(!result.open && !get('#topic').hidden && get('[data-topic-chapter="upper-row"]').getAttribute('aria-pressed') === 'true',
       'Enter at the chapter boundary returns to the chosen unit instead of changing subjects');
     click('#workspace-home');
     click('#home-keyboard');
@@ -768,10 +773,9 @@ function exerciseBrowser() {
     const savedTarget = get('.here').textContent;
     const pendingValue = input().value;
     openPracticeDirectory();
-    setValue('#unit-filter', '', 'change');
-    const resume = get('#course-list .resume-lesson');
+    const resume = get('#dashboard-resume-pick');
     expect(resume.dataset.lesson === 'string-basics' && resume.textContent.includes('第 1 行'),
-      'The library identifies the unfinished exercise and its line');
+      'The topic page identifies the unfinished exercise and its line');
     resume.click();
     expect(!get('#practice').hidden && get('.here').textContent === savedTarget && get('#progress').textContent === '1' &&
       input().value === pendingValue && get('.mistyped').textContent === 'x',
@@ -831,11 +835,11 @@ function exerciseBrowser() {
     keyIsLit('KeyW', 0, 1);
 
     openPracticeDirectory();
-    expect(!get('#library').hidden, 'Course chooser opens library');
+    expect(!get('#topic').hidden, 'Course chooser opens the topic page');
     click('#keywords-tab');
-    setValue('#language', 'java', 'change');
+    setValue('#dashboard-language', 'java', 'change');
     setValue('#search', 'throw', 'input');
-    click('[data-lesson="kw-throw"]');
+    click('#course-list [data-lesson="kw-throw"]');
     expect(get('#language').value === 'java' && get('#code').textContent.includes('throw'), 'Individual Java keyword opens');
     click('#expand');
     expect(getComputedStyle(get('.stats')).display === 'none', 'Focus mode hides metrics');
@@ -852,15 +856,13 @@ function exerciseBrowser() {
       'Starting from empty history falls back from a Java-only keyword to the first Python lesson');
     openPracticeDirectory();
     click('#path-tab');
-    setValue('#unit-filter', 'development', 'change');
-    expect(document.querySelectorAll('.unit-card').length === 6, 'Six development scenarios can be browsed separately');
-    setValue('#unit-filter', 'naming', 'change');
-    expect(document.querySelectorAll('.unit-card').length === 12, 'Naming and mixed-input exercises share the writing chapter');
-    setValue('#unit-filter', '', 'change');
-    setValue('#language', 'python', 'change');
+    click('[data-topic-chapter="development"]');
+    expect(document.querySelectorAll('[data-topic-lesson]').length === 6, 'Six development scenarios can be browsed separately');
+    click('[data-topic-chapter="naming"]');
+    expect(document.querySelectorAll('[data-topic-lesson]').length === 12, 'Naming and mixed-input exercises share the writing chapter');
     setValue('#search', '第一次切换输入法', 'input');
-    const course = Array.from(get('#course-list').querySelectorAll('button')).find(button =>
-      button.textContent.includes('第一次切换输入法') || button.dataset.lesson === 'comment-switch');
+    const course = Array.from(get('#topic-lessons').querySelectorAll('[data-topic-lesson]')).find(button =>
+      button.textContent.includes('第一次切换输入法') || button.dataset.topicLesson === 'comment-switch');
     expect(course, 'Filtered course can be selected');
     course.click();
     expect(get('#page-title').textContent.includes('第一次切换输入法'), 'Selected course is loaded');

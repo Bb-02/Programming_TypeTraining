@@ -209,13 +209,20 @@ async function run() {
     assert.equal(await pageIs("practice"), false);
     assert.equal(await focusedAttr("data-topic-chapter"), "home-row");
     assert.equal(await evaluate("document.querySelectorAll('#topic [data-topic-chapter]').length"), 6);
-    assert.equal(await evaluate("document.querySelectorAll('#topic [data-topic-lesson]').length"), 0);
+    assert.equal(await evaluate("document.querySelectorAll('#topic [data-topic-lesson]').length"), 5);
+    assert.equal(await evaluate("document.querySelector('#library')"), null);
+    await key("ArrowRight", "ArrowRight", 39);
+    assert.equal(await focusedAttr("data-topic-lesson"), "home-anchors");
+    await key("ArrowDown", "ArrowDown", 40);
+    assert.equal(await focusedAttr("data-topic-lesson"), "home-left");
+    await key("ArrowLeft", "ArrowLeft", 37);
+    assert.equal(await focusedAttr("data-topic-chapter"), "home-row");
     assert.equal(await value("#code"), "", "Browsing the first topic does not load a typing exercise");
     await key("Enter", "Enter", 13);
     assert.ok(await pageIs("topic"), "Activating a chapter is still browsing");
     assert.notEqual(await focused(), "typing");
     assert.equal(await value("#progress"), "0");
-    assert.match(await value("#dashboard-start"), /第\s*1\s*章/);
+    assert.match(await value("#dashboard-start"), /第\s*1\s*课/);
     await click('[data-topic-lesson="home-anchors"]');
     assert.equal(await value("#page-title"), await evaluate("TypeCatalog.getLesson('keyboard','home-anchors').title"));
     assert.equal(await focused(), "typing");
@@ -261,8 +268,14 @@ async function run() {
     await point(blank);
     assert.equal(await evaluate("document.querySelector('#editor-scroll').dataset.inputState"), "running");
 
+    await click("#home-history");
+    assert.ok(await pageIs("history"));
+    assert.match(await value("#workspace-back"), /返回练习/);
+    await click("#workspace-back");
+    await eventually(() => pageIs("practice"));
+    assert.equal(await value("#progress"), "2");
     await click("#workspace-topic");
-    assert.equal(await evaluate("document.querySelectorAll('#topic [data-topic-lesson]').length"), 0);
+    assert.equal(await evaluate("document.querySelectorAll('#topic [data-topic-lesson]').length"), 5);
     await click('[data-topic-chapter="home-row"]');
     const pick = '[data-topic-lesson="home-left"]';
     await click(pick);
@@ -304,7 +317,7 @@ async function run() {
     await viewport(390,750);
     await click("#workspace-topic");
     assert.ok(await pageIs("topic"));
-    assert.equal(await focusedAttr("data-topic-chapter"), "home-row");
+    assert.equal(await focusedAttr("data-topic-lesson"), nextId);
     assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), true);
     await click('[data-topic-chapter="home-row"]');
     const upperChapter = '[data-topic-chapter="upper-row"]';
@@ -546,7 +559,7 @@ async function run() {
     assert.match(await value("#code"), /int main\(\)/);
     await click("#io-example summary");
     assert.match(await value("#example-out"), /Ready/);
-    await click("#workspace-chapter");
+    await click("#workspace-topic");
     assert.ok(await pageIs("topic"));
     assert.equal(await focusedAttr("data-topic-lesson"), "program-entry");
     await click('[data-topic-chapter="stl"]');
@@ -580,20 +593,24 @@ async function run() {
     await click("#workspace-back");
     await eventually(() => pageIs("topic"));
     assert.equal(await focusedAttr("data-topic-lesson"), "stl-map-clear");
-    await click("#topic-library");
-    assert.equal(await evaluate("document.querySelectorAll('#course-list .unit-card').length"), 19);
-    await click("#search");
+    assert.equal(await evaluate("document.querySelectorAll('#topic-lessons [data-topic-lesson]').length"), 19);
+    await key("/", "Slash", 191);
+    assert.equal(await focused(), "search");
     await insert("vector");
-    await click('#course-list [data-lesson="stl-vector"]');
+    await key("Enter", "Enter", 13);
+    assert.equal(await focusedAttr("data-topic-lesson"), "stl-vector");
+    assert.ok(await pageIs("topic"));
+    await click('[data-topic-chapter="stl"]');
+    await click('[data-topic-lesson="stl-vector"]');
     assert.equal(await visibleSentence(), "scores.push_back(8);");
     await insert(await evaluate("TypeCatalog.getLesson('cpp','stl-vector').code.slice(0,3)"));
     assert.equal(await value("#progress"), "3");
     await evaluate("history.back()");
-    await eventually(() => pageIs("library"));
+    await eventually(() => pageIs("topic"));
     async function checkVectorOrigin() {
-      assert.equal(await evaluate("document.querySelector('#unit-filter').value"), "stl");
+      assert.equal(await selectedChapter(), "stl");
       assert.equal(await evaluate("document.querySelector('#search').value"), "vector");
-      assert.equal(await focusedAttr("data-lesson"), "stl-vector");
+      assert.equal(await focusedAttr("data-topic-lesson"), "stl-vector");
     }
     await checkVectorOrigin();
     await evaluate("history.forward()");
@@ -601,8 +618,29 @@ async function run() {
     assert.equal(await visibleSentence(), "scores.push_back(8);");
     assert.equal(await value("#progress"), "3");
     await click("#workspace-back");
-    await eventually(() => pageIs("library"));
+    await eventually(() => pageIs("topic"));
     await checkVectorOrigin();
+    await click("#home-history");
+    assert.match(await value("#workspace-back"), /返回搜索结果/);
+    await click("#workspace-back");
+    await eventually(() => pageIs("topic"));
+    assert.equal(await selectedChapter(), "stl");
+    assert.equal(await evaluate("document.querySelector('#search').value"), "vector");
+    await click("#search");
+    await key("Escape", "Escape", 27);
+    assert.equal(await selectedChapter(), "stl");
+    assert.equal(await evaluate("document.querySelector('#search').value"), "");
+    await click("#keywords-tab");
+    await click("#search");
+    await insert("return");
+    await click('#course-list [data-lesson="kw-return"]');
+    assert.ok(await pageIs("practice"));
+    await click("#workspace-back");
+    await eventually(() => pageIs("topic"));
+    assert.equal(await focusedAttr("data-lesson"), "kw-return");
+    assert.equal(await evaluate("document.querySelector('#search').value"), "return");
+    await click("#path-tab");
+    assert.equal(await selectedChapter(), "stl");
     // Independent, repeatable measurements in this temporary profile.
     await evaluate(`(() => {
       const source = TypeCatalog.getLesson("cpp","stl-map",1,3).code;
@@ -712,15 +750,14 @@ async function run() {
           assert.equal(await focusedAttr("data-topic-lesson"), last.id);
           assert.match(await value(selector), /已完成/);
           if (chapterId === "classics") {
-            await click("#topic-library");
             await click("#search");
             await insert(first.attribution);
-            assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#course-list .unit-card'), b => b.dataset.lesson)"), [first.id]);
-            await click('#course-list [data-lesson="' + first.id + '"]');
+            assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#topic-lessons [data-topic-lesson]'), b => b.dataset.topicLesson)"), [first.id]);
+            await click('[data-topic-lesson="' + first.id + '"]');
             assert.ok((await value("#filename")).includes(first.attribution));
             await click("#workspace-back");
-            await eventually(() => pageIs("library"));
-            await click("#workspace-topic");
+            await eventually(() => pageIs("topic"));
+            await click("#clear-search");
           }
         }
       }

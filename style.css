@@ -225,9 +225,7 @@ p {
 .editor-tools,
 .editor-footer,
 .live-status,
-.library-tools,
-.search-box,
-.filter-wrap {
+.search-box {
   display: flex;
   align-items: center;
 }
@@ -254,7 +252,7 @@ p {
 }
 
 html[data-motion="reduced"] .tk-key.is-down,
-html[data-motion="reduced"] :is(.primary, .secondary, .icon-btn, .unit-card, .word-card, .collection-switch button):active {
+html[data-motion="reduced"] :is(.primary, .secondary, .icon-btn, .word-card, .collection-switch button):active {
   transform: none;
 }
 
@@ -318,8 +316,7 @@ main:has(#practice:not([hidden])) .page-heading p { margin: 0; font-size: 13px; 
 
 .primary,
 .secondary,
-.select-wrap,
-.filter-wrap {
+.select-wrap {
   border-radius: 7px;
   height: 38px;
   justify-content: center;
@@ -335,13 +332,13 @@ main:has(#practice:not([hidden])) .page-heading p { margin: 0; font-size: 13px; 
   border: 1px solid #b1ebd3;
 }
 .primary:hover { background: #b5efd8; }
-.secondary, .select-wrap, .filter-wrap {
+.secondary, .select-wrap {
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--ink);
 }
 .secondary { padding: 0 14px; }
-.secondary:hover, .select-wrap:hover, .filter-wrap:hover { background: var(--raised); }
+.secondary:hover, .select-wrap:hover { background: var(--raised); }
 .head-actions .primary, .head-actions .select-wrap {
   height: 33px;
   border-radius: 6px;
@@ -351,8 +348,7 @@ main:has(#practice:not([hidden])) .page-heading p { margin: 0; font-size: 13px; 
 .head-actions .select-wrap > i:first-child { left: 8px; width: 13px; }
 .head-actions .select-wrap > i:last-child { right: 7px; width: 10px; }
 
-.select-wrap,
-.filter-wrap {
+.select-wrap {
   position: relative;
 }
 
@@ -364,16 +360,14 @@ main:has(#practice:not([hidden])) .page-heading p { margin: 0; font-size: 13px; 
   width: 16px;
 }
 
-.select-wrap i:last-child,
-.filter-wrap i:last-child {
+.select-wrap i:last-child {
   position: absolute;
   right: 10px;
   width: 13px;
   pointer-events: none;
 }
 
-.select-wrap select,
-.filter-wrap select {
+.select-wrap select {
   width: 100%;
   font-size: 14px;
   appearance: none;
@@ -945,11 +939,6 @@ h2 { font-size: 17px; line-height: 1.4; font-weight: 550; letter-spacing: -.02em
   pointer-events: none;
 }
 
-.library-tools {
-  gap: 12px;
-  margin: 0 0 20px;
-}
-
 .search-box {
   height: 40px;
   border: 1px solid var(--border);
@@ -973,15 +962,6 @@ h2 { font-size: 17px; line-height: 1.4; font-weight: 550; letter-spacing: -.02em
   outline: none;
   font-size: 14px;
 }
-
-.filter-wrap {
-  height: 40px;
-}
-
-.filter-wrap select {
-  padding-left: 13px;
-}
-
 
 .empty {
   padding: 34px;
@@ -1224,7 +1204,6 @@ body.wide #code {
 .secondary,
 .icon-btn,
 .select-wrap,
-.filter-wrap,
 .theme-control,
 .word-card,
 .history-row,
@@ -1234,7 +1213,7 @@ body.wide #code {
     transform var(--fast) var(--ease);
 }
 
-:is(.primary, .secondary, .icon-btn, .unit-card, .word-card, .collection-switch button):active:not(:disabled) {
+:is(.primary, .secondary, .icon-btn, .word-card, .collection-switch button):active:not(:disabled) {
   transform: translateY(1px);
   transition-duration: 0s;
 }
@@ -1272,7 +1251,7 @@ body.wide #code {
     animation-delay: 0s !important;
   }
 
-  :is(.primary, .secondary, .icon-btn, .unit-card, .word-card, .collection-switch button):active:not(:disabled) {
+  :is(.primary, .secondary, .icon-btn, .word-card, .collection-switch button):active:not(:disabled) {
     transform: none;
   }
 }
@@ -1392,7 +1371,6 @@ body.wide #expand::after {
   #practice { --editor-limit: clamp(154px, 25vh, 222px); }
   #code { padding: 12px 0; font-size: 17px; --ed-leading: 1.6; }
   .ln { flex-basis: 34px; }
-  .library-tools { flex-wrap: wrap; }
   body.wide main { padding-top: 12px; }
 }
 
