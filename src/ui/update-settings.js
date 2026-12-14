@@ -107,11 +107,13 @@
       render();
       checkIfDue();
     } else if (data.state === "checked") {
-      busy = false;
+      // The host is still fetching notes for a newer tag.
+      busy = newer(data.value);
       prefs.latest = data.value;
       save();
-      render(data.value ? (newer(data.value) ? "" : "当前已是最新版本。") : "GitHub 暂无正式版本。");
+      render(busy ? "正在获取更新说明…" : data.value ? "当前已是最新版本。" : "GitHub 暂无正式版本。");
     } else if (data.state === "release" && data.value?.version === prefs.latest) {
+      busy = false;
       prefs.release = {version:data.value.version, notes:data.value.notes};
       save();
       render();

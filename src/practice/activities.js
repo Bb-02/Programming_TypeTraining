@@ -12,7 +12,7 @@
   const modeFor = scope => ({ keyboard:"keyboard", zh:"chinese", en:"english" })[scope] || "programming";
   const scopeFor = (mode, program) => ({ keyboard:"keyboard", chinese:"zh", english:"en", programming:program })[mode] || "keyboard";
   function recordScope(record) {
-    const original = record.lessonId?.split("~");
+    const original = typeof record.lessonId === "string" ? record.lessonId.split("~") : null;
     const id = original?.[0] === "review" ? original[1] : record.lessonId;
     return catalog.foundationIds.has(id) ? "keyboard" : record.language;
   }

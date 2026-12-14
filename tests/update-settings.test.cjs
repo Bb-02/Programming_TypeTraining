@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
-const script = fs.readFileSync(path.join(__dirname, '../update-settings.js'), 'utf8');
+const script = fs.readFileSync(path.join(__dirname, '../src/ui/update-settings.js'), 'utf8');
 
 function launch(saved, now = 250000000) {
   const controls = new Map(), messages = [];
@@ -51,8 +51,12 @@ test('An available update persists across restarts and downloading requires a se
   const ui = launch(null);
   ui.element('check-update').click();
   ui.reply('checked', '1.10.0');
+  assert.equal(ui.element('check-update').disabled, true);
+  ui.element('check-update').click();
+  assert.equal(ui.messages.filter(m => m === 'update:check').length, 1);
   assert.equal(ui.element('download-update').hidden, true);
   ui.reply('release', {version:'1.10.0',notes:'新增练习'});
+  assert.equal(ui.element('check-update').disabled, false);
   assert.equal(ui.element('update-changes').textContent, '新增练习');
   assert.equal(ui.element('download-update').hidden, false);
   const restart = launch(ui.preferences());

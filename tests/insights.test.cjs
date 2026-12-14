@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const context = {window:{}};
-vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../insights.js"),"utf8"), context);
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../src/practice/insights.js"),"utf8"), context);
 const insights = context.window.TypeInsights;
 const scopeOf = r => r.language;
 function record(id, change = {}) {

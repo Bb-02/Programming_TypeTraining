@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const scripts = ['engine.js', 'reactions.js'].map(name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8'));
+const scripts = ['src/practice/engine.js', 'src/audio/reactions.js'].map(name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8'));
 
 // Drive the real textarea handlers, including native input and IME events.
 function room(draw = () => 0) {

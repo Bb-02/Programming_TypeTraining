@@ -1,5 +1,5 @@
 // Light mechanical key by bigmonmulgrew (CC0), mono 44.1 kHz PCM16LE.
-// Source and mastering details: audio/candidates/README.md.
+// Source and mastering details: assets/audio/README.md.
 window.TypeKeyboardSample = {
   sampleRate: 44100,
   pcm16le:

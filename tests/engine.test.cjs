@@ -4,8 +4,8 @@ const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const source = readFileSync(path.join(__dirname, '..', 'engine.js'), 'utf8');
-const insightsSource = readFileSync(path.join(__dirname, '..', 'insights.js'), 'utf8');
+const source = readFileSync(path.join(__dirname, '..', 'src/practice/engine.js'), 'utf8');
+const insightsSource = readFileSync(path.join(__dirname, '..', 'src/practice/insights.js'), 'utf8');
 
 function exercise(text) {
   let now = 0;
@@ -57,9 +57,19 @@ test('plain passages and game prompts run independently and reserve Tab for focu
   assert.equal(engine.snapshot().index, 4);
 });
 
+test('reset preserves full-width separators only for lessons that opt in', () => {
+  for (const acceptFullWidthSpace of [true, false]) {
+    const { engine, type } = exercise({ text:'云 月', acceptFullWidthSpace });
+    type('云');
+    engine.reset();
+    type('云　月');
+    assert.equal(engine.snapshot().status === 'complete', acceptFullWidthSpace);
+  }
+});
+
 test('Chinese wordlists distinguish selecting an IME candidate from typing the separator after it', async () => {
   const window = {};
-  for (const file of ['chinese-classics.js', 'chinese-fiction.js', 'articles.js']) {
+  for (const file of require("./sources.cjs").reading) {
     vm.runInNewContext(readFileSync(path.join(__dirname, '..', file), 'utf8'), { window }, {filename:file});
   }
   const lesson = window.TypeArticles.list('zh', 'wordlist')[0];

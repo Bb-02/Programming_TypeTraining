@@ -108,6 +108,8 @@ if (!$rejected -or (Test-Path (Join-Path $session 'Updates/active.json'))) { thr
 $store.Invoke($installer, @($release, [IO.File]::ReadAllBytes($sampleExe)))
 if (Test-Path (Join-Path $session 'Updates/active.json')) { throw 'Staging activated the update too early.' }
 $token = [guid]::NewGuid().ToString('N')
+[IO.File]::WriteAllText((Join-Path $session 'Updates/active.json'), '{"version":')
+if ($installer.GetType().GetMethod('LaunchActive', $flags).Invoke($installer, @($null))) { throw 'Corrupt metadata accepted.' }
 $installer.GetType().GetMethod('Activate', $flags).Invoke($installer, @($release, $token))
 $marker = Join-Path $session ("Updates/" + $future + "/" + $release.sha256.ToLowerInvariant() + "/started.txt")
 for ($i = 0; $i -lt 50 -and !(Test-Path $marker); $i++) { Start-Sleep -Milliseconds 100 }
@@ -117,6 +119,10 @@ for ($i = 0; $i -lt 50 -and (Get-Item $marker).Length -ne 0; $i++) { Start-Sleep
 if ((Get-Item $marker).Length -ne 0) { throw 'Regular startup replayed an update session.' }
 $method = $package.GetType('Typecraft.Program').GetMethod('PrepareAssets', [Reflection.BindingFlags]'Static,NonPublic')
 $assets = $method.Invoke($null, @([string]$session))
+$site = Join-Path $assets 'site'
+foreach ($file in @('LICENSE', 'assets/audio/README.md', 'assets/fonts/OFL-NotoSansSC.txt', 'assets/fonts/OFL-JetBrainsMono.txt')) {
+    if (!(Test-Path -LiteralPath (Join-Path $site $file) -PathType Leaf)) { throw "Missing license or credit: $file" }
+}
 $profile = Join-Path $session 'Profile'
 $constructor = $package.GetType('Typecraft.TrainerWindow').GetConstructor([type[]]@([string], [string]))
 $form = $constructor.Invoke([object[]]@([string]$assets, [string]$profile))
@@ -167,7 +173,7 @@ $query = @'
             const media = new Audio();
             media.onloadedmetadata = () => resolve(media.duration > 0 && Number.isFinite(media.duration));
             media.onerror = () => resolve(false);
-            media.src = 'audio/candidates/' + clip.file + '.wav';
+            media.src = 'assets/audio/' + clip.file + '.wav';
             media.preload = 'metadata';
             media.load();
         }))).then(results => { window.loadedVoices = results.filter(Boolean).length; });

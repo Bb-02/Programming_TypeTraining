@@ -5,7 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const context = {window:{}};
-for (const file of ["chinese-classics.js", "chinese-fiction.js", "articles.js"]) {
+for (const file of require("./sources.cjs").reading) {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", file), "utf8"), context, {filename:file});
 }
 const materials = context.window.TypeArticles;

@@ -13,14 +13,12 @@ function load(files, globals = {}) {
   return context;
 }
 
-const articleFiles = ["chinese-classics.js", "chinese-fiction.js", "articles.js"];
+const { practice: practiceFiles } = require("./sources.cjs");
 
 test("statement drills restore the right edition of a draft, review or focus exercise", () => {
-  const {TypeActivities:activity, TypeCatalog:catalog, TypeInsights:insights} = load([
-    "engine.js", "courses.js", "development-courses.js", "programming-courses.js", "curriculum-c.js", "curriculum-cpp.js",
-    "curriculum-java.js", "curriculum-python.js", "statement-drills.js",
-    "keywords.js", "catalog.js", "programming-material.js", ...articleFiles, "insights.js", "activities.js"
-  ]);
+  const {TypeActivities:activity, TypeCatalog:catalog, TypeInsights:insights} = load(practiceFiles);
+  assert.equal(activity.recordScope({language:"cpp", lessonId:42}), "cpp");
+  assert.equal(activity.getLesson("cpp", 42), null);
   const lang = "cpp", id = "stl-sort";
   const formerEntry = ["int main() {", 'std::cout << "Ready\\n";'];
   assert.deepEqual(Array.from(catalog.getLesson(lang, "program-entry", 1, 3).phrases), formerEntry);
@@ -59,7 +57,7 @@ test("activity drafts and results stay isolated and programming retains the orig
     get length() { return data.size; }, key(i) { return [...data.keys()][i]; },
     getItem(k) { return data.get(k) ?? null; }, setItem(k,v) { data.set(k,v); }, removeItem(k) { data.delete(k); }
   };
-  const { TypePracticeStore } = load(["practice-store.js"], { localStorage:storage, crypto:{ randomUUID:() => "fixture" } });
+  const { TypePracticeStore } = load(["src/practice/practice-store.js"], { localStorage:storage, crypto:{ randomUUID:() => "fixture" } });
   const programming = TypePracticeStore.create("programming");
   const reading = TypePracticeStore.create("reading");
   data.set("typecraft.record.old", JSON.stringify({ lessonId:"old" }));
@@ -79,12 +77,27 @@ test("activity drafts and results stay isolated and programming retains the orig
   assert.equal(reading.drafts("en.uk")[0].value.index, 7);
 });
 
+test("a failed score write keeps the draft until the save succeeds", () => {
+  const data = new Map();
+  let full = false;
+  const localStorage = {
+    getItem:key => data.get(key), removeItem:key => data.delete(key),
+    setItem(key, value) { if (full) throw new Error("quota"); data.set(key, value); }
+  };
+  const { TypePracticeStore } = load(["src/practice/practice-store.js"], {localStorage, crypto:{randomUUID:() => "test"}});
+  const store = TypePracticeStore.create("keyboard");
+  const draft = {group:"keyboard", id:"home-left@2"};
+  store.saveDraft(draft.group, draft.id, {index:42});
+  full = true;
+  store.saveResult({characters:120}, draft);
+  assert.equal(store.readDraft(draft.group, draft.id).index, 42);
+  full = false;
+  store.saveResult({characters:120}, draft);
+  assert.equal(store.readDraft(draft.group, draft.id), null);
+});
+
 test("Chinese word lists introduce separators only from the saved cursor and preserve actual keystrokes", () => {
-  const {TypeActivities:activity, TypeEngine:engine, TypeInsights:insights} = load([
-    "engine.js", "courses.js", "development-courses.js", "programming-courses.js", "curriculum-c.js", "curriculum-cpp.js",
-    "curriculum-java.js", "curriculum-python.js", "statement-drills.js",
-    "keywords.js", "catalog.js", "programming-material.js", ...articleFiles, "insights.js", "activities.js"
-  ]);
+  const {TypeActivities:activity, TypeEngine:engine, TypeInsights:insights} = load(practiceFiles);
   const fresh = activity.getLesson("zh", "zh-list-basic");
   const words = fresh.targetWords;
   const legacy = words.join("");
@@ -140,11 +153,7 @@ test("Chinese word lists introduce separators only from the saved cursor and pre
 });
 
 test("spaced word-list drafts adopt new rows only before the first changed target", () => {
-  const {TypeActivities:activity, TypeEngine:engine} = load([
-    "engine.js", "courses.js", "development-courses.js", "programming-courses.js", "curriculum-c.js", "curriculum-cpp.js",
-    "curriculum-java.js", "curriculum-python.js", "statement-drills.js",
-    "keywords.js", "catalog.js", "programming-material.js", ...articleFiles, "insights.js", "activities.js"
-  ]);
+  const {TypeActivities:activity, TypeEngine:engine} = load(practiceFiles);
   for (const locale of ["zh", "en"]) {
     const fresh = activity.unitsFor(locale)[0].lessons[0];
     const singleLine = fresh.targetWords.join(" ");
@@ -169,7 +178,7 @@ test("spaced word-list drafts adopt new rows only before the first changed targe
 });
 
 test("only an exact legacy checkpoint migrates, preserving the cursor, error buffer, and target misses", () => {
-  const { TypeProgrammingMaterial } = load(["engine.js", "programming-material.js"]);
+  const { TypeProgrammingMaterial } = load(["src/practice/engine.js", "src/practice/programming-material.js"]);
   const old = { version:1, text:"f\nj", index:2, wrong:"x", attempts:5, correct:2, errors:3,
     backspaces:2, replacedErrors:0, elapsedMs:2200, status:"running", misses:{"\n":1,j:2} };
   const lesson = { code:"f j jff", legacyText:"f\nj", stages:[{start:0},{start:4}] };
@@ -188,8 +197,7 @@ test("only an exact legacy checkpoint migrates, preserving the cursor, error buf
 });
 
 test("new reviews select short practice stages and old review ids still open their original lines", () => {
-  const { TypeCatalog: catalog } = load(["courses.js", "development-courses.js", "programming-courses.js", "curriculum-c.js", "curriculum-cpp.js",
-    "curriculum-java.js", "curriculum-python.js", "statement-drills.js", "keywords.js", "catalog.js"]);
+  const { TypeCatalog: catalog } = load(require("./sources.cjs").catalog);
   const source = catalog.getLesson("cpp", "home-left", 2);
   const result = { lessonId:"home-left", round:2, materialVersion:2, misses:{ f:3 } };
   const id = catalog.reviewId(result);

@@ -2,7 +2,7 @@
   "use strict";
 
   // Per-recording gain at the normal setting, measured against the actual keyboard preview.
-  // See audio/candidates/README.md for the reference signal and measurement windows.
+  // See assets/audio/README.md for the reference signal and measurement windows.
   const cues = {
     sigh:{file:"01-sigh", gain:.187}, yes:{file:"07-yes", gain:.165},
     interesting:{file:"interesting", gain:.25, extended:true},
@@ -115,7 +115,7 @@
     function play(clip, preview = false) {
       let play;
       try {
-        const player = audio("audio/candidates/" + clip.file + ".wav");
+        const player = audio("assets/audio/" + clip.file + ".wav");
         play = {player, clip, preview, started:false, audible:false, deadline:null};
         current = play;
         setVolume(play);

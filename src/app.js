@@ -914,11 +914,13 @@
     });
   }
   function complete(result, finalState) {
-    clearDraft(lessonId, language, round);
     const materialVersion = lesson.materialVersion || (lessonId.endsWith("~v4") ? 4 : lessonId.endsWith("~v3") ? 3 :
       lesson.legacyText || lessonId.endsWith("~v2") ? 2 : 1);
     if (language === "zh") result = { ...result, cpm:chineseCpm(finalState) };
-    const lastResult = stores.forScope(language).saveResult({ ...result, language, lessonId, round, route, materialVersion });
+    const lastResult = stores.forScope(language).saveResult(
+      { ...result, language, lessonId, round, route, materialVersion },
+      { group:language, id:draftId(lessonId, round) }
+    );
     const personalBest = TypeInsights.isPersonalBest(lastResult, history, recordScope);
     history.push(lastResult);
     pendingEnglish = language === "zh" || inputLanguage(state) === "en";

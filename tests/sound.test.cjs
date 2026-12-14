@@ -4,8 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const script = fs.readFileSync(path.join(__dirname, '..', 'sound.js'), 'utf8');
-const keyboardSample = fs.readFileSync(path.join(__dirname, '..', 'keyboard-sample.js'), 'utf8');
+const script = fs.readFileSync(path.join(__dirname, '..', 'src/audio/sound.js'), 'utf8');
+const keyboardSample = fs.readFileSync(path.join(__dirname, '..', 'src/audio/keyboard-sample.js'), 'utf8');
 
 function audioDevice({ state = 'running', sampleRate = 48000, unavailable = false, canHold = true } = {}) {
   let now = 0;

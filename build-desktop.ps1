@@ -64,22 +64,28 @@ foreach ($notice in @('LICENSE.txt', 'NOTICE.txt')) {
     $file = Join-Path $desktop "licenses\Microsoft.Web.WebView2-$version\$notice"
     $flags += "/resource:$file,notice.$notice"
 }
-foreach ($asset in @('index.html', 'style.css', 'keyboard.css', 'editor-view.css', 'typography.css', 'collections.css',
-    'dashboard.css', 'dashboard.js', 'completion.js', 'practice-flow.css', 'keyboard-sample.js', 'sound.js', 'reactions.js', 'programming-material.js', 'practice-store.js',
-    'chinese-classics.js', 'chinese-fiction.js', 'articles.js', 'articles.css', 'activities.js',
-    'programming-courses.js', 'statement-drills.js', 'workspace-nav.js', 'workspace-nav.css', 'window-frame.js', 'window-frame.css',
-    'curriculum-c.js', 'curriculum-cpp.js', 'curriculum-java.js', 'curriculum-python.js',
-    'chapter-catalog.js', 'topic-dashboard.js', 'topic-dashboard.css', 'settings.css', 'settings.js', 'update-settings.js',
-    'fonts/NotoSansSC.woff2', 'fonts/JetBrainsMono.woff2', 'fonts/OFL-NotoSansSC.txt', 'fonts/OFL-JetBrainsMono.txt',
-    'courses.js', 'development-courses.js', 'keywords.js', 'catalog.js', 'insights.js', 'engine.js', 'editor-view.js', 'hand-pose.js', 'keyboard.js', 'app.js', 'mark.svg')) {
+# Use the same entry point as WebView2. Only ship local app files, never
+# untracked working files, test profiles or documentation screenshots.
+$entry = Get-Content -LiteralPath (Join-Path $root 'index.html') -Raw -Encoding UTF8
+$assets = @('index.html', 'LICENSE', 'assets/audio/README.md', 'assets/fonts/README.md',
+    'assets/fonts/OFL-NotoSansSC.txt', 'assets/fonts/OFL-JetBrainsMono.txt')
+foreach ($match in [regex]::Matches($entry, '(?:src|href)="([^"]+)"')) {
+    $asset = $match.Groups[1].Value
+    if ($asset -notmatch '^(src|assets)/([a-z0-9_-]+/)*[a-z0-9_-]+\.(js|css|svg)$') {
+        throw "Unexpected app resource: $asset"
+    }
+    $assets += $asset
+}
+$assets += @('assets/fonts/NotoSansSC.woff2', 'assets/fonts/JetBrainsMono.woff2')
+foreach ($name in @('01-sigh', '07-yes', 'applause', 'didnt-work', 'interesting', 'well-done')) {
+    $assets += "assets/audio/$name.wav"
+}
+foreach ($asset in ($assets | Sort-Object -Unique)) {
     $file = Join-Path $root $asset
     if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing frontend file: $file" }
     $flags += "/resource:$file,site.$asset"
 }
 $flags += Join-Path $desktop 'Program.cs'
-foreach ($asset in (Get-ChildItem -LiteralPath (Join-Path $root 'audio/candidates') -File)) {
-    $flags += "/resource:$($asset.FullName),site.audio/candidates/$($asset.Name)"
-}
 $flags += Join-Path $desktop 'WindowFrame.cs'
 $flags += Join-Path $desktop 'TrainerWindow.cs'
 $flags += Join-Path $desktop 'UpdateChannel.cs'

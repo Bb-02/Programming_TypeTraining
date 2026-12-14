@@ -5,8 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const context = vm.createContext({ window: {} });
-for (const file of ["courses.js", "development-courses.js", "programming-courses.js", "curriculum-c.js", "curriculum-cpp.js",
-    "curriculum-java.js", "curriculum-python.js", "statement-drills.js", "keywords.js", "catalog.js"]) {
+for (const file of require("./sources.cjs").catalog) {
   const source = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
   vm.runInContext(source, context, { filename: file });
 }
@@ -152,7 +151,7 @@ test("each foundation round has four distinct, reachable stages on already intro
 });
 
 test("returning keyboard graduates can continue into mixed real-world entries", () => {
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "chapter-catalog.js"), "utf8"), context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src/content/chapter-catalog.js"), "utf8"), context);
   const chapters = context.window.TypeChapters.forScope("keyboard");
   const capstone = chapters.at(-1);
   const earlier = chapters.slice(0, -1).flatMap(chapter => chapter.lessons);

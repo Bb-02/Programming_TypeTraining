@@ -1032,11 +1032,12 @@ try {
   const sourceHtml = fs.readFileSync(path.join(source, 'index.html'), 'utf8');
   for (const match of sourceHtml.matchAll(/(?:src|href)="([^"#?]+)"/g)) {
     const asset = match[1];
-    assert.match(asset, /^[a-z0-9_-]+\.[a-z]+$/i, 'Expected a local app asset');
-    fs.copyFileSync(path.join(source, asset), path.join(temporary, asset));
+    assert.match(asset, /^(src|assets)\/([a-z0-9_-]+\/)*[a-z0-9_-]+\.(js|css|svg)$/i, 'Expected a local app asset');
+    assert.ok(fs.statSync(path.join(source, asset)).isFile());
   }
-  fs.cpSync(path.join(source, 'fonts'), path.join(temporary, 'fonts'), { recursive: true });
-  fs.cpSync(path.join(source, 'audio'), path.join(temporary, 'audio'), { recursive: true });
+  for (const dir of ['src', 'assets']) {
+    fs.cpSync(path.join(source, dir), path.join(temporary, dir), { recursive: true });
+  }
   fs.writeFileSync(pagePath, sourceHtml.replace('</head>', '<script defer src="smoke-probe.js"></script></head>'));
   fs.writeFileSync(path.join(temporary, 'smoke-probe.js'), '(' + exerciseBrowser.toString() + ')();');
   checkPage(browser, temporary, pagePath, 'practice');

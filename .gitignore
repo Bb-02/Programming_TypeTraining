@@ -1,0 +1,15 @@
+# Temporary desktop builds and in-use Windows executables
+.Typecraft-*.exe
+Typecraft.exe~RF*.TMP
+*.tmp
+
+# Local tooling
+.vs/
+.idea/
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+.env
+.env.*

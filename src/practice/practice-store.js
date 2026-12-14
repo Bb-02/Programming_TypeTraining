@@ -34,10 +34,11 @@
       records(skip) {
         return entries(recordsPrefix, skip).map(({ key, value }) => ({ ...value, id: key }));
       },
-      saveResult(result) {
+      saveResult(result, draft) {
         const uid = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + "-" + Math.random().toString(36).slice(2);
         const record = { ...result, id: recordsPrefix + uid };
-        write(record.id, record);
+        // Keep the checkpoint when storage is unavailable or full.
+        if (write(record.id, record) && draft) this.removeDraft(draft.group, draft.id);
         return record;
       },
       readDraft(group, id) { return read(draftPrefix(group) + id); },

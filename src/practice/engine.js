@@ -365,7 +365,7 @@
     function checkpoint() {
       return {...snapshot(), positions:tracker?.checkpoint()};
     }
-    return { start, restore, reset: () => start({ text, indentWithTab }), bind, pause, resume, snapshot, checkpoint, setCorrectionMode };
+    return { start, restore, reset: () => start({ text, indentWithTab, acceptFullWidthSpace }), bind, pause, resume, snapshot, checkpoint, setCorrectionMode };
   }
 
   window.TypeEngine = { create, validCheckpoint };

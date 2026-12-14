@@ -169,7 +169,7 @@ async function run() {
       const play = HTMLMediaElement.prototype.play;
       HTMLMediaElement.prototype.play = function(...args) {
         const promise = play.apply(this,args);
-        if (this.src.includes('/audio/candidates/')) promise.then(() => {
+        if (this.src.includes('/assets/audio/')) promise.then(() => {
           window.samples.voices.push({volume:this.volume, file:new URL(this.src).pathname.split('/').pop()});
         }, () => {});
         return promise;

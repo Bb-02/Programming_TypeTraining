@@ -77,9 +77,16 @@ namespace Typecraft
         {
             if (!File.Exists(ActiveFile)) return null;
             string text = File.ReadAllText(ActiveFile);
-            var data = new JavaScriptSerializer().Deserialize<UpdateChannel.Release>(text);
-            if (data == null || UpdateChannel.DownloadAddress(data.version) == null) return null;
-            return UpdateChannel.ReadRelease(text, data.version);
+            // A fresh verified update can replace corrupt metadata. Disk errors still surface.
+            try {
+                var data = new JavaScriptSerializer().Deserialize<UpdateChannel.Release>(text);
+                if (data == null || UpdateChannel.DownloadAddress(data.version) == null) return null;
+                return UpdateChannel.ReadRelease(text, data.version);
+            }
+            catch (ArgumentException) { return null; }
+            catch (FormatException) { return null; }
+            catch (InvalidOperationException) { return null; }
+            catch (OverflowException) { return null; }
         }
 
         private static void Start(string path, string token)

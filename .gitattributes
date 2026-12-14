@@ -1,4 +1,6 @@
 *.exe binary
 *.ico binary
 *.png binary
+*.woff2 binary
+*.wav binary
 desktop/licenses/** binary
