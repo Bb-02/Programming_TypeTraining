@@ -68,6 +68,7 @@ foreach ($asset in @('index.html', 'style.css', 'keyboard.css', 'editor-view.css
     'dashboard.css', 'dashboard.js', 'completion.js', 'practice-flow.css', 'keyboard-sample.js', 'sound.js', 'reactions.js', 'programming-material.js', 'practice-store.js',
     'chinese-classics.js', 'chinese-fiction.js', 'articles.js', 'articles.css', 'activities.js',
     'programming-courses.js', 'statement-drills.js', 'workspace-nav.js', 'workspace-nav.css',
+    'curriculum-c.js', 'curriculum-cpp.js', 'curriculum-java.js', 'curriculum-python.js',
     'chapter-catalog.js', 'topic-dashboard.js', 'topic-dashboard.css', 'settings.css', 'settings.js', 'update-settings.js',
     'fonts/NotoSansSC.woff2', 'fonts/JetBrainsMono.woff2', 'fonts/OFL-NotoSansSC.txt', 'fonts/OFL-JetBrainsMono.txt',
     'courses.js', 'development-courses.js', 'keywords.js', 'catalog.js', 'insights.js', 'engine.js', 'editor-view.js', 'keyboard.js', 'app.js', 'mark.svg')) {

@@ -518,6 +518,7 @@
     $("example-program").querySelector("pre").textContent = next.example?.source || "";
     $("statement-reference").hidden = !next.reference;
     $("statement-reference").open = false;
+    $("statement-reference").querySelector("summary").textContent = next.project ? "查看整章代码" : "查看原片段";
     $("statement-reference").querySelector("pre").textContent = next.reference || "";
     if (next.example) {
       $("example-in").textContent = next.example.input || "无需输入";
@@ -744,7 +745,7 @@
     if (page === "topic") {
       completion.guardHeldKeys();
       const choice = options.chapterId === undefined ? read("chapter." + scope, null) : options.chapterId;
-      const chapter = ({syntax:"sequences", bubble:"algorithms", comments:"naming"})[choice] || choice;
+      const chapter = ({syntax:"values", bubble:"algorithms", comments:"naming"})[choice] || choice;
       rememberChapter(units.some(unit => unit.id === chapter) ? chapter : null);
     }
     $("language").innerHTML = (page === "history" ? recordFilters : languages)
@@ -775,7 +776,7 @@
       $("page-sub").textContent = scope === "zh" ? "选一张词表练选词，或挑篇古文、小说试读后跟打。" :
         scope === "en" ? "可以连续跟打一张词表，也可以选生活场景或短篇。" :
         scope === "keyboard" ? "从基准键起步，逐排熟悉键位，最后练习日常场景里的大小写、数字和符号。" :
-        "选一种语言，挑一段常写的代码跟打。";
+        "从第一章按顺序练，或直接选一个主题。每节先逐句复打，最后连起来练。";
     } else {
       $("page-sub").textContent = page === "library" ? units.length + " 个单元 · 共 " + allLessons.length + " 课" :
         (historyFilter === "all" ? "全部练习" : langLabel(historyFilter)) + " · 查看同课进步，选择片段巩固。";

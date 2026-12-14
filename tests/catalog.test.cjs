@@ -5,7 +5,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const context = vm.createContext({ window: {} });
-for (const file of ["courses.js", "development-courses.js", "programming-courses.js", "statement-drills.js", "keywords.js", "catalog.js"]) {
+for (const file of ["courses.js", "development-courses.js", "programming-courses.js", "curriculum-c.js", "curriculum-cpp.js",
+    "curriculum-java.js", "curriculum-python.js", "statement-drills.js", "keywords.js", "catalog.js"]) {
   const source = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
   vm.runInContext(source, context, { filename: file });
 }
@@ -93,13 +94,11 @@ test("the two foundation rounds introduce all 26 letters in stages and preserve 
 });
 
 test("every course in the library opens in its language with teaching notes for every line", () => {
-  const pathLessons = catalog.units.flatMap(unit => unit.lessons);
-  assert.equal(catalog.units.length, 8);
-  assert.equal(pathLessons.length, 96);
+  const expected = {keyboard:26, cpp:109, c:97, python:99, java:96};
+  assert.equal(catalog.units.flatMap(unit => unit.lessons).length, 427);
   for (const language of ["keyboard", ...catalog.languages.map(entry => entry.id)]) {
     const localLessons = catalog.unitsFor(language).flatMap(unit => unit.lessons);
-    const expectedCount = language === "keyboard" ? 26 : language === "cpp" ? 67 : 51;
-    assert.equal(localLessons.length, expectedCount);
+    assert.equal(localLessons.length, expected[language]);
     const listed = [...localLessons, ...catalog.keywords(language)];
     assert.equal(new Set(listed.map(item => item.id)).size, listed.length);
     for (const item of listed) {
@@ -253,7 +252,8 @@ test("complete program templates expose language-specific teaching and C++ STL r
     assert.ok(chapters.find(unit => unit.id === "sequences").lessons.some(lesson => lesson.id === "string-basics"));
     assert.equal(chapters.some(unit => unit.id === "stl"), language === "cpp");
     assert.equal(Boolean(catalog.getLesson(language, "stl-bounds")), language === "cpp");
-    const executable = chapters.filter(unit => ["program-frames", "stl"].includes(unit.id)).flatMap(unit => unit.lessons);
+    const executable = [...context.window.TypeProgrammingCourses.units.find(unit => unit.id === "program-frames").lessons,
+      ...(chapters.find(unit => unit.id === "stl")?.lessons || [])];
     for (const {id} of executable) {
       const lesson = catalog.getLesson(language, id);
       assert.ok(lesson.example.output.endsWith("\n") && typeof lesson.example.input === "string");
@@ -270,13 +270,14 @@ test("complete program templates expose language-specific teaching and C++ STL r
 test("programming sections cover each task in order and toolbox previews use the selected language", () => {
   for (const {id:lang} of catalog.languages) {
     const chapters = catalog.unitsFor(lang);
-    assert.equal(chapters.length, 6);
+    assert.equal(chapters.length, ["cpp", "python"].includes(lang) ? 14 : 13);
+    assert.equal(new Set(chapters.map(unit => unit.id)).size, chapters.length);
     for (const chapter of chapters.filter(chapter => chapter.sections)) {
       const starts = Array.from(chapter.sections, s => chapter.lessons.findIndex(row => row.id === s.start));
       assert.equal(starts[0], 0);
       assert.ok(starts.every((start, i) => !i || start > starts[i - 1]));
     }
-    const tools = chapters[2];
+    const tools = chapters.find(unit => unit.id === (lang === "cpp" ? "stl" : "toolbox"));
     for (const {id} of tools.lessons) {
       const lesson = catalog.getLesson(lang, id);
       assert.ok(lesson.preview && lesson.code.includes(lesson.preview), lang + " " + id);
@@ -284,4 +285,23 @@ test("programming sections cover each task in order and toolbox previews use the
   }
   assert.equal(catalog.getLesson("cpp","tool-copy"), null);
   assert.equal(catalog.getLesson("c","stl-map-clear"), null);
+});
+
+test("each language has its own fragments, review targets and a connected final project", () => {
+  for (const {id:lang} of catalog.languages) {
+    const chapters = catalog.unitsFor(lang);
+    const project = chapters.at(-1);
+    assert.equal(project.id, lang + "-report");
+    const reference = catalog.getLesson(lang, project.lessons[0].id).reference;
+    for (const {id} of chapters.flatMap(unit => unit.lessons).filter(item => item.id.startsWith(lang + "-"))) {
+      const lesson = catalog.getLesson(lang, id);
+      assert.ok(lesson.phrases.every(line => lesson.reference.includes(line)), id);
+      assert.equal(catalog.getLesson(lang === "c" ? "cpp" : "c", id), null);
+      const review = catalog.reviewId({lessonId:id, materialVersion:4, misses:{[lesson.preview[0]]:1}});
+      assert.ok(catalog.getLesson(lang, review).code.includes(lesson.preview[0]), id);
+      if (project.lessons.some(row => row.id === id)) {
+        assert.ok(lesson.project && lesson.reference === reference, id);
+      }
+    }
+  }
 });

@@ -39,6 +39,17 @@ main:has(#topic:not([hidden])) .stats { display: none; }
 .topic-panel-heading h2 { font-size: 16px; font-weight: 590; }
 .topic-panel-heading small { color: var(--dim); font-size: 12px; }
 #topic-chapters { display: grid; gap: 3px; }
+#topic[data-mode=programming] .topic-chapter {
+  min-height: 36px; padding: 6px 8px; gap: 7px;
+}
+#topic[data-mode=programming] .topic-index-copy {
+  grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px;
+}
+#topic[data-mode=programming] .topic-index-copy small { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#topic[data-mode=programming] .topic-index-copy strong { font-size: 13px; }
+@container topic (max-width: 540px) {
+  #topic[data-mode=programming] .topic-index-copy { grid-template-columns: 1fr; gap: 2px; }
+}
 .topic-chapter {
   display: flex; min-width: 0; width: 100%; min-height: 49px; align-items: center; gap: 11px;
   text-align: left; padding: 7px 11px; border: 1px solid transparent; border-radius: 7px;

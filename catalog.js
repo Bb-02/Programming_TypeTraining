@@ -7,7 +7,6 @@
   const languageIds = new Set(core.languages.map(item => item.id));
   const keyboardUnit = core.units.find(unit => unit.id === "keyboard");
   const foundationIds = new Set(keyboardUnit.lessons.map(item => item.id));
-  const framesUnit = programs.units.find(unit => unit.id === "program-frames");
   const stlUnit = programs.units.find(unit => unit.id === "stl");
   const sourceUnits = new Map([...core.units, ...development.units].map(unit => [unit.id, unit]));
   function combine(id, title, description, parts) {
@@ -17,9 +16,6 @@
     });
     return {id, title, description, sections, lessons:parts.flatMap(([sourceId]) => sourceUnits.get(sourceId).lessons)};
   }
-  const daily = combine("sequences", "写判断、循环和下标", "从给变量赋值开始，写几行循环，再用同样的手势访问数组和文本。", [
-    ["syntax", "赋值、判断与循环"], ["sequences", "按下标取值与处理文本"]
-  ]);
   const algorithms = combine("algorithms", "查找、累计与排序", "挑一种解题写法跟打。想把比较和交换练顺，可以单独展开冒泡练习。", [
     ["algorithms", "查找、前缀和与双指针"], ["bubble", "相邻比较与交换 · 冒泡专项"]
   ]);
@@ -37,15 +33,37 @@
     {start:"stl-extrema", title:"区间运算 · 找极值与求和"},
     {start:"stl-ranks", title:"组合练习 · 为分数排名"}
   ]};
-  const toolbox = programs.units.find(unit => unit.id === "toolbox");
-  const toolNames = {c:"调用 C 标准库与数组操作", java:"调用 Java 集合与数组工具", python:"调用 Python 内置工具"};
-  const cppUnits = [framesUnit, daily, stl, algorithms, writing, developmentUnit];
-  const units = [keyboardUnit, ...cppUnits, toolbox];
+  const shared = new Map([stl, algorithms, writing, developmentUnit].map(unit => [unit.id, unit]));
+  const published = new Map([...sourceUnits.values(), ...programs.units]
+    .flatMap(unit => unit.lessons.map(item => [item.id, item])));
+  const snippets = new Map();
+  const indent = (source, spaces) => source.split("\n").map(line => " ".repeat(spaces) + line).join("\n");
   const tracks = new Map([["keyboard", [keyboardUnit]]]);
   for (const language of languageIds) {
-    tracks.set(language, language === "cpp" ? cppUnits :
-      [framesUnit, daily, {...toolbox, title:toolNames[language]}, algorithms, writing, developmentUnit]);
+    const chapters = programs.curricula[language].map(chapter => {
+      if (typeof chapter === "string") return shared.get(chapter);
+      const project = chapter.assemble?.(chapter.lessons.map(item => item.source), indent);
+      const lessons = chapter.lessons.map(item => {
+        if (typeof item === "string") return published.get(item);
+        const {id, title, source, previewAt} = item;
+        const phrases = source.split("\n").map(line => line.trim()).filter(line => line && !/^[{};]+$/.test(line));
+        const preview = phrases.find(line => previewAt && line.includes(previewAt)) || phrases[0];
+        snippets.set(id, {id, title, language, filename:programs.filenames[language], description:title,
+          reference:project || source, project:Boolean(project), phrases, preview});
+        return {id, title};
+      });
+      const unit = {id:chapter.id, title:chapter.title, description:chapter.description, lessons};
+      if (unit.id === "sequences") {
+        unit.sections = [
+          {start:lessons[0].id, title:language === "python" ? "列表、切片与元组" : "数组与遍历"},
+          {start:"string-basics", title:"字符串与字段提取"}
+        ];
+      }
+      return unit;
+    });
+    tracks.set(language, chapters);
   }
+  const units = [...tracks.values()].flat();
   const unitsFor = language => tracks.get(language) || [];
   const paths = new Map([...tracks].map(([language, chapters]) =>
     [language, chapters.flatMap(unit => unit.lessons)]));
@@ -184,6 +202,11 @@
     if (typeof id !== "string" || !tracks.has(language)) return null;
     if (round === 2 && foundationIds.has(id)) return core.practiceVariant(language, id, round);
     if (id.startsWith("review~")) return reviewLesson(language, id);
+    const snippet = snippets.get(id);
+    if (snippet) {
+      if (snippet.language !== language) return null;
+      return {...snippet, ...window.TypeStatementDrills.practiceLines(snippet.phrases, 4), preview:snippet.preview};
+    }
     const original = originalLesson(language, id);
     if (!original || version < 3 || foundationIds.has(id)) return original;
     return window.TypeStatementDrills.fromLesson(original, language, version);

@@ -353,5 +353,6 @@
     };
   }
 
-  window.TypeProgrammingCourses = { units, getLesson };
+  // Language files declare their own chapter order. String entries reuse published lesson IDs.
+  window.TypeProgrammingCourses = { units, getLesson, curricula:{}, filenames };
 })();

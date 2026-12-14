@@ -190,7 +190,7 @@ $timer.Add_Tick({
             if ($reply -ne 'null') {
                 $script:lastReply = $reply
                 $state = $reply | ConvertFrom-Json | ConvertFrom-Json
-                if ($state.ready -and $state.languages -eq 4 -and $state.lessons -eq 96 -and
+                if ($state.ready -and $state.languages -eq 4 -and $state.lessons -eq 427 -and
                     $state.activities -eq 4 -and $state.articles -eq 18 -and $state.readingChapters -and
                     $state.vocabulary -and $state.wordlists -and $state.stl -eq 19 -and
                     $state.javaKeywords -ge 51 -and $state.keyboard -gt 0 -and $state.editorThemes -eq 4 -and

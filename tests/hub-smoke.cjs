@@ -513,7 +513,7 @@ async function run() {
     }
     for (const [lang, spelling] of [["python", "enumerate("], ["java", "names.size()"], ["c", "sizeof names"]]) {
       await switchProgram(lang);
-      assert.equal(await evaluate("document.querySelectorAll('[data-topic-chapter]').length"), 6);
+      assert.equal(await evaluate("document.querySelectorAll('[data-topic-chapter]').length"), lang === "python" ? 14 : 13);
       await click('[data-topic-chapter="toolbox"]');
       assert.ok(await pageIs("topic"));
       assert.ok((await value('[data-topic-lesson="tool-positions"] code')).includes(spelling));
@@ -523,6 +523,25 @@ async function run() {
       await eventually(() => pageIs("topic"));
     }
     await switchProgram("cpp");
+    for (const lang of ["c", "java", "python", "cpp"]) {
+      await switchProgram(lang);
+      await click('[data-topic-chapter="' + lang + '-report"]');
+      const course = await evaluate("TypeCatalog.unitsFor('" + lang + "').at(-1)");
+      const first = course.lessons[0].id;
+      await click('[data-topic-lesson="' + first + '"]');
+      const material = await evaluate("TypeCatalog.getLesson('" + lang + "','" + first + "')");
+      assert.equal(await value("#statement-reference summary"), "查看整章代码");
+      assert.equal(await value("#statement-reference pre"), material.reference);
+      assert.equal(await value("#code .code-line:not([hidden]) .source"), material.phrases[0]);
+      await insert(material.code.slice(0, 4));
+      await click("#workspace-back");
+      await eventually(() => pageIs("topic"));
+      assert.equal(await focusedAttr("data-topic-lesson"), first);
+      await click('[data-topic-lesson="' + first + '"]');
+      assert.equal(await value("#progress"), "4");
+      await click("#workspace-back");
+      await eventually(() => pageIs("topic"));
+    }
     await openRecommendedLesson();
     assert.match(await value("#code"), /int main\(\)/);
     await click("#io-example summary");

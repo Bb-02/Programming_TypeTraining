@@ -139,6 +139,9 @@
         find("#topic-detail").scrollIntoView({block:"start", behavior:"instant"});
       } else {
         chaptersList.querySelector('[data-topic-chapter="' + CSS.escape(id) + '"]')?.focus({preventScroll:true});
+        if (view.mode === "programming" && find("#topic-detail").getBoundingClientRect().top < 60) {
+          find("#topic-detail").scrollIntoView({block:"start", behavior:"instant"});
+        }
       }
     }
     find("#topic-chapter-picker").onclick = () => {
@@ -184,7 +187,9 @@
           group.lessons.length + (article ? " " + languageLabels[group.lessons[0].format].count : " 节课");
         const suggested = !view.chapterId && current.id === group.id;
         button.classList.toggle("is-suggested", suggested);
-        title.append(node("strong", "", group.title), node("small", "", suggested && !article ? count + " · 推荐章节" : count));
+        const progress = done ? done + "/" + group.lessons.length : group.lessons.length + " 课";
+        const caption = view.mode === "programming" ? progress : suggested && !article ? count + " · 推荐章节" : count;
+        title.append(node("strong", "", group.title), node("small", "", caption));
         const arrow = node("span", "topic-chapter-arrow");
         arrow.setAttribute("aria-hidden", "true");
         button.append(number, title, arrow);

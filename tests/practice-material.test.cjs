@@ -17,7 +17,8 @@ const articleFiles = ["chinese-classics.js", "chinese-fiction.js", "articles.js"
 
 test("statement drills restore the right edition of a draft, review or focus exercise", () => {
   const {TypeActivities:activity, TypeCatalog:catalog, TypeInsights:insights} = load([
-    "engine.js", "courses.js", "development-courses.js", "programming-courses.js", "statement-drills.js",
+    "engine.js", "courses.js", "development-courses.js", "programming-courses.js", "curriculum-c.js", "curriculum-cpp.js",
+    "curriculum-java.js", "curriculum-python.js", "statement-drills.js",
     "keywords.js", "catalog.js", "programming-material.js", ...articleFiles, "insights.js", "activities.js"
   ]);
   const lang = "cpp", id = "stl-sort";
@@ -80,7 +81,8 @@ test("activity drafts and results stay isolated and programming retains the orig
 
 test("Chinese word lists introduce separators only from the saved cursor and preserve actual keystrokes", () => {
   const {TypeActivities:activity, TypeEngine:engine, TypeInsights:insights} = load([
-    "engine.js", "courses.js", "development-courses.js", "programming-courses.js", "statement-drills.js",
+    "engine.js", "courses.js", "development-courses.js", "programming-courses.js", "curriculum-c.js", "curriculum-cpp.js",
+    "curriculum-java.js", "curriculum-python.js", "statement-drills.js",
     "keywords.js", "catalog.js", "programming-material.js", ...articleFiles, "insights.js", "activities.js"
   ]);
   const fresh = activity.getLesson("zh", "zh-list-basic");
@@ -139,7 +141,8 @@ test("Chinese word lists introduce separators only from the saved cursor and pre
 
 test("spaced word-list drafts adopt new rows only before the first changed target", () => {
   const {TypeActivities:activity, TypeEngine:engine} = load([
-    "engine.js", "courses.js", "development-courses.js", "programming-courses.js", "statement-drills.js",
+    "engine.js", "courses.js", "development-courses.js", "programming-courses.js", "curriculum-c.js", "curriculum-cpp.js",
+    "curriculum-java.js", "curriculum-python.js", "statement-drills.js",
     "keywords.js", "catalog.js", "programming-material.js", ...articleFiles, "insights.js", "activities.js"
   ]);
   for (const locale of ["zh", "en"]) {
@@ -185,7 +188,8 @@ test("only an exact legacy checkpoint migrates, preserving the cursor, error buf
 });
 
 test("new reviews select short practice stages and old review ids still open their original lines", () => {
-  const { TypeCatalog: catalog } = load(["courses.js", "development-courses.js", "programming-courses.js", "statement-drills.js", "keywords.js", "catalog.js"]);
+  const { TypeCatalog: catalog } = load(["courses.js", "development-courses.js", "programming-courses.js", "curriculum-c.js", "curriculum-cpp.js",
+    "curriculum-java.js", "curriculum-python.js", "statement-drills.js", "keywords.js", "catalog.js"]);
   const source = catalog.getLesson("cpp", "home-left", 2);
   const result = { lessonId:"home-left", round:2, materialVersion:2, misses:{ f:3 } };
   const id = catalog.reviewId(result);
