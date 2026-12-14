@@ -605,6 +605,7 @@
     return latest;
   }
   function renderDashboard() {
+    $("page-sub").textContent = history.length ? "" : "第一次练习，建议从「键盘基础」开始。";
     const modes = ["keyboard", "programming", "chinese", "english"];
     const counts = Object.fromEntries(modes.map(mode => [mode,
       learningProgress(history, activities.scopeFor(mode, programLanguage)).completed.size]));

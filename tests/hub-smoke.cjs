@@ -138,6 +138,17 @@ async function run() {
     await eventually(() => evaluate("document.querySelector('#home-keyboard')?.offsetWidth"));
     assert.equal(await evaluate("document.querySelector('#sidebar').getBoundingClientRect().width"), 0);
     assert.equal(await focused(), "home-keyboard");
+    assert.match(await value("#page-sub"), /键盘基础/);
+    assert.equal(await value("#home-programming .home-code-file"), "main.cpp");
+    await key("ArrowDown", "ArrowDown", 40);
+    assert.equal(await focused(), "home-chinese", "Down follows the column of the two-column lobby");
+    await key("Home", "Home", 36);
+    await viewport(540,790);
+    await key("ArrowDown", "ArrowDown", 40);
+    assert.equal(await focused(), "home-programming", "Down follows the next card in a single column");
+    assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"));
+    await key("Home", "Home", 36);
+    await viewport(1360,815);
     await openSettings("dashboard");
     // Observe real audio output requests without replacing the browser's audio playback.
     const observePreviews = () => evaluate(`(() => {
@@ -523,7 +534,8 @@ async function run() {
     assert.equal(await focusedAttr("data-record"), record);
     await click("#workspace-home");
     assert.equal(await focused(), "home-chinese");
-    await click("#home-programming");
+    assert.equal(await value("#page-sub"), "", "First-time guidance disappears after a recorded practice");
+    await click("#home-programming .home-code");
     assert.ok(await pageIs("topic"));
     async function switchProgram(lang) {
       await evaluate("(()=>{const select=document.querySelector('#dashboard-language');select.value=" +
@@ -545,6 +557,11 @@ async function run() {
     await click('[data-topic-chapter="development"]');
     await switchProgram("java");
     assert.equal(await selectedChapter(), "toolbox", "Java remembers its own chapter even though both languages offer development");
+    await click("#workspace-home");
+    assert.equal(await value("#home-programming .home-code-file"), "Main.java");
+    assert.match(await value("#home-programming .home-topic-meta"), /Java/);
+    await click("#home-programming .home-topic-action");
+    assert.equal(await selectedChapter(), "toolbox");
     await switchProgram("c");
     assert.equal(await selectedChapter(), "development");
     await switchProgram("cpp");
