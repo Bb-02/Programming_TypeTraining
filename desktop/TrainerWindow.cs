@@ -8,7 +8,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 namespace Typecraft
 {
-    internal sealed class TrainerWindow : Form
+    internal sealed class TrainerWindow : WindowFrame
     {
         private const string Host = "typecraft.example";
         private const int UseImmersiveDarkMode = 20;
@@ -40,6 +40,7 @@ namespace Typecraft
             BackColor = Color.FromArgb(21, 25, 29);
             browser = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor };
             Controls.Add(browser);
+            AttachFrame(browser);
             Shown += InitializeBrowser;
         }
 
@@ -48,6 +49,10 @@ namespace Typecraft
             base.OnHandleCreated(args);
             int useDarkFrame = SystemInformation.HighContrast ? 0 : 1;
             DwmSetWindowAttribute(Handle, UseImmersiveDarkMode, ref useDarkFrame, sizeof(int));
+            if (useDarkFrame != 0) {
+                int color = ColorTranslator.ToWin32(BackColor);
+                DwmSetWindowAttribute(Handle, 35, ref color, sizeof(int)); // DWMWA_CAPTION_COLOR
+            }
         }
 
         private async void InitializeBrowser(object sender, EventArgs args)
@@ -61,7 +66,7 @@ namespace Typecraft
                 var core = browser.CoreWebView2;
                 core.SetVirtualHostNameToFolderMapping(Host, site, CoreWebView2HostResourceAccessKind.Deny);
                 core.Settings.IsStatusBarEnabled = false;
-                core.WebMessageReceived += OnUpdateMessage;
+                core.WebMessageReceived += OnBrowserMessage;
                 core.NewWindowRequested += (s, e) => { e.Handled = true; };
                 core.NavigationStarting += (s, e) => {
                     Uri address;
@@ -77,7 +82,7 @@ namespace Typecraft
             catch (Exception error) { Failed(error.Message); }
         }
 
-        private async void OnUpdateMessage(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+        private async void OnBrowserMessage(object sender, CoreWebView2WebMessageReceivedEventArgs e)
         {
             Uri source;
             if (!Uri.TryCreate(e.Source, UriKind.Absolute, out source) ||
@@ -85,7 +90,9 @@ namespace Typecraft
             string command;
             try { command = e.TryGetWebMessageAsString(); }
             catch (ArgumentException) { return; }
-            if (command == "update:init")
+            if (command != null && command.StartsWith("frame:", StringComparison.Ordinal))
+                SetFrame(command);
+            else if (command == "update:init")
             {
                 Reply("ready", UpdateChannel.Installed);
                 if (Program.ResumeToken != null) { Reply("resume", Program.ResumeToken); Program.ResumeToken = null; }

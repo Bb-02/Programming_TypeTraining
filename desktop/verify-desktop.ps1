@@ -28,6 +28,42 @@ if (!$ProbeDirectory) {
     return
 }
 Add-Type -AssemblyName System.Windows.Forms
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class FrameProbe {
+    [DllImport("user32.dll")]
+    public static extern IntPtr SendMessage(IntPtr window, int message, IntPtr w, IntPtr l);
+}
+"@
+
+function Test-WindowFrame($window, $view, $frame) {
+    # Keep maximized probes offscreen too. Exercise only this isolated test window.
+    $bounds = $window.Bounds
+    $max = [Drawing.Rectangle]::new($bounds.X, $bounds.Y, $bounds.Width + 180, $bounds.Height + 100)
+    [Windows.Forms.Form].GetProperty('MaximizedBounds', [Reflection.BindingFlags]'Instance,NonPublic').SetValue($window, $max, $null)
+    $y = [int]$frame.y
+    foreach ($hit in @(2, 8, 9, 20, 1)) {
+        $x = switch ($hit) {
+            2 { [int]$frame.drag }
+            1 { [int]$frame.home }
+            8 { [int]($window.ClientSize.Width - 2.5 * $frame.button) }
+            9 { [int]($window.ClientSize.Width - 1.5 * $frame.button) }
+            20 { [int]($window.ClientSize.Width - 0.5 * $frame.button) }
+        }
+        $p = $window.PointToScreen([Drawing.Point]::new($x, $y))
+        $coords = ($p.Y -shl 16) -bor ($p.X -band 65535)
+        $actual = [FrameProbe]::SendMessage($window.Handle, 0x84, 0, $coords).ToInt32()
+        if ($actual -ne $hit -or $view.Region.IsVisible($x, $y) -ne ($hit -eq 1)) {
+            throw "Unexpected title bar hit at $x,$y. Expected $hit, got $actual."
+        }
+    }
+    for ($i = 0; $i -lt 2; $i++) {
+        $window.WindowState = 'Maximized'
+        $window.WindowState = 'Normal'
+        if ($window.Bounds -ne $bounds) { throw "Restore changed window bounds from $bounds to $($window.Bounds)." }
+    }
+}
 [Windows.Forms.Application]::EnableVisualStyles()
 $package = [Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $Executable).Path)
 $channel = $package.GetType('Typecraft.UpdateChannel')
@@ -136,7 +172,15 @@ $query = @'
             media.load();
         }))).then(results => { window.loadedVoices = results.filter(Boolean).length; });
     }
+    const bar = document.querySelector('#window-bar');
+    const path = bar.querySelector('.crumbs').getBoundingClientRect();
+    const home = bar.querySelector('#workspace-home').getBoundingClientRect();
+    const px = n => Math.round(n * devicePixelRatio);
     return JSON.stringify({
+        frame: document.documentElement.classList.contains('desktop') && {
+            home: px(home.left + 12), drag: px(path.right + 10), y: px(20),
+            button: px(parseFloat(getComputedStyle(bar).getPropertyValue('--caption-button')))
+        },
         url: location.href,
         languages: document.querySelectorAll('#dashboard-language option').length,
         lessons: window.TypeCatalog.units.reduce((sum, u) => sum + u.lessons.length, 0),
@@ -199,9 +243,10 @@ $timer.Add_Tick({
                     $state.chapterSelection -and $state.guidedStart -and $state.courseNavigation -and $state.settingsReturn -and
                     $state.handOverlay -and $state.soundLevels -eq 4 -and $state.practiceStages -eq 4 -and
                     $state.statementPhases -ge 3 -and $state.statementLines -ge 12 -and $state.voices -eq 6 -and $state.selectedSounds -and
-                    $state.installed -eq "v$installed" -and $state.updateOptIn) {
-                    $script:status = $state
+                    $state.installed -eq "v$installed" -and $state.updateOptIn -and $state.frame) {
                     $timer.Stop()
+                    Test-WindowFrame $form $browser $state.frame
+                    $script:status = $state
                     $form.Close()
                     return
                 }
