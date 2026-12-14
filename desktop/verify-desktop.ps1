@@ -161,7 +161,8 @@ $query = @'
         chapterSelection: Boolean(window.themeDirectoryVerified && window.lessonDirectoryVerified),
         courseNavigation: Boolean(window.drawerVerified),
         settingsReturn: window.settingsVerified && document.activeElement.id === 'typing' && !document.querySelector('#practice').hidden,
-        handOverlay: Boolean(document.querySelector('.tk-keyboard > .tk-overlay')),
+        handOverlay: document.querySelectorAll('.tk-keyboard > .tk-overlay .tk-hand .tk-skin[d]').length === 2 &&
+            Boolean(document.querySelector('.tk-finger.is-target .tk-edge[d]')),
         soundLevels: window.TypeSound && document.querySelectorAll('#sound-level option').length,
         voices: window.loadedVoices,
         selectedSounds: window.TypeReactions.clips.map(clip => clip.file).sort().join(',') ===

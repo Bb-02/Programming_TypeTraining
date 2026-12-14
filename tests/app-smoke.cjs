@@ -320,6 +320,50 @@ function exerciseBrowser() {
       Number(gradient.lastElementChild.getAttribute('stop-opacity')) < .1,
       'Active finger ink fades toward the palm');
   }
+  function checkHandPoses() {
+    const keyboard = window.TypeKeyboard;
+    const chars = Array.from({length:95}, (_, i) => String.fromCharCode(32 + i)).concat('\t', '\n', '\b');
+    const pitch = get('.tk-key[data-code="KeyJ"]').getBoundingClientRect().width;
+    const checked = new Set();
+    for (const char of chars) {
+      keyboard.update(char);
+      const {code, modifier} = keyboard.describe(char);
+      const target = get('.tk-finger.is-target').dataset;
+      keyIsLit(code, target.hand, target.digit);
+      if (modifier) keyIsLit(modifier, 1 - Number(target.hand), 0, 'is-modifier');
+      for (const hand of document.querySelectorAll('.tk-hand')) {
+        expect(!/NaN|Infinity/.test(hand.querySelector('.tk-skin').getAttribute('d')), 'Finite outline for ' + code);
+        const tips = Array.from(hand.querySelectorAll('.tk-contact'), tip =>
+          new DOMPoint(tip.cx.baseVal.value, tip.cy.baseVal.value).matrixTransform(tip.getScreenCTM()));
+        for (let i = 1; i < 4; i++) {
+          expect(Math.hypot(tips[i].x - tips[i-1].x, tips[i].y - tips[i-1].y) > pitch * .5,
+            'Adjacent fingertips stay separate on ' + code);
+        }
+        const active = hand.querySelector('.is-target, .is-modifier');
+        if (active && !checked.has(active.dataset.code)) {
+          checked.add(active.dataset.code);
+          const edge = active.querySelector('.tk-edge');
+          const length = edge.getTotalLength();
+          const others = [...hand.querySelectorAll('.tk-finger:not(.is-target):not(.is-modifier) .tk-region')];
+          for (let i = 1; i < 32; i++) {
+            const point = edge.getPointAtLength(length * i / 32);
+            expect(!others.some(region => region.isPointInFill(point)),
+              'The active finger avoids adjacent fingers on ' + active.dataset.code);
+          }
+        }
+        if (hand.querySelector('.is-modifier')) {
+          const row = get('.tk-key[data-code="KeyF"]').getBoundingClientRect();
+          expect(tips.slice(1,4).every(t => t.y >= row.top && t.y <= row.bottom),
+            'The three inactive fingers stay over the home row while pressing ' + modifier);
+        }
+      }
+    }
+    keyboard.update('中', {composing:true});
+    expect(!document.querySelector('.tk-finger.is-target, .tk-finger.is-modifier') &&
+      [...document.querySelectorAll('.tk-skin')].every(s => !/NaN|Infinity/.test(s.getAttribute('d'))),
+      'Composition restores a neutral hand pose');
+    keyboard.update(get('#code .here').textContent);
+  }
   function chooseStringLesson(lang) {
     click('#workspace-topic');
     setValue('#dashboard-language', lang, 'change');
@@ -681,6 +725,7 @@ function exerciseBrowser() {
       expect(get('#after-lesson').value === 'repeat' && get('#toggle-hands').getAttribute('aria-pressed') === 'false' &&
         get('.tk-overlay').getBoundingClientRect().width === 0, 'Hands visibility and completion policy survive reopening');
       click('#toggle-hands');
+      checkHandPoses();
       expect(get('input[name="codeSize"][value="large"]').checked && get('input[name="motion"][value="reduced"]').checked,
         'Both display preferences survive reopening');
       openSettings();
@@ -727,6 +772,7 @@ function exerciseBrowser() {
     expect(location.protocol === 'file:', 'Application opens from a file URL');
     expect(get('#sound-level').value === 'off', 'Practice sounds default to off on a fresh profile');
     expect(get('#page-title').textContent.includes('字符串基础'), 'Selected lesson is available offline');
+    checkHandPoses();
     expect(get('#correction-mode').value === 'backspace', 'First launch uses correction with Backspace');
     expect(!get('#dashboard-language').offsetWidth && !get('#history-filter').offsetWidth &&
       !document.querySelector('.topbar select:not([hidden])')?.offsetWidth,

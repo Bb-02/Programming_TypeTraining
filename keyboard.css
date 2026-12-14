@@ -156,24 +156,23 @@
 }
 .tk-overlay[hidden] { display: none; }
 .tk-overlay[data-pose="ime"] { opacity: .45; }
-.tk-skin, .tk-edge, .tk-tendons, .tk-crease {
+.tk-skin, .tk-edge, .tk-crease {
   vector-effect: non-scaling-stroke;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 .tk-skin {
   fill: #bad4cc;
-  fill-opacity: .07;
+  fill-opacity: .055;
   stroke: #c8e0d8;
-  stroke-opacity: .30;
+  stroke-opacity: .29;
   stroke-width: 1.2px;
 }
 .tk-region, .tk-edge, .tk-contact { fill: none; stroke: none; }
-.tk-tendons { fill: none; stroke: #c1ceca; stroke-opacity: .13; stroke-width: 1px; }
-.tk-crease { fill: none; stroke: #b9cec6; stroke-opacity: .23; stroke-width: 1px; }
+.tk-crease { fill: none; stroke: #b9cec6; stroke-opacity: .18; stroke-width: 1px; }
 .tk-overlay stop { stop-color: var(--tk-accent); }
 .tk-finger.is-target .tk-region {
-  fill: var(--tk-finger-ink); fill-opacity: .28;
+  fill: var(--tk-finger-ink); fill-opacity: .23;
 }
 .tk-finger.is-target .tk-edge {
   stroke: var(--tk-finger-ink); stroke-opacity: .96; stroke-width: 1.8px;
@@ -220,7 +219,7 @@
   .tk-key.is-down { border-color: CanvasText; outline: 1px solid CanvasText; }
   .tk-overlay { mask-image: none; }
   .tk-skin { fill: none; stroke: GrayText; stroke-opacity: .7; }
-  .tk-crease, .tk-tendons { stroke: GrayText; }
+  .tk-crease { stroke: GrayText; }
   .tk-finger.is-target .tk-edge, .tk-finger.is-modifier .tk-edge {
     fill: none; stroke: Highlight; stroke-opacity: 1; stroke-width: 2px;
   }
