@@ -8,7 +8,7 @@
 
 一款免费的 Windows 离线打字练习软件。从找准 F 和 J，到一口气敲完一行代码。
 
-[**下载 Windows 版 · x64**](https://github.com/Bb-02/Programming_TypeTraining/raw/refs/heads/main/Typecraft.exe)　·　[练习手册](docs/guide.md)　·　[反馈问题](https://github.com/Bb-02/Programming_TypeTraining/issues)　·　[参与开发](docs/development.md)
+[**下载 Windows 安装版 · x64**](https://github.com/Bb-02/Programming_TypeTraining/releases/latest/download/Typecraft-Setup-x64.exe)　·　[免安装版](https://github.com/Bb-02/Programming_TypeTraining/releases/latest/download/Typecraft.exe)　·　[练习手册](docs/guide.md)　·　[反馈问题](https://github.com/Bb-02/Programming_TypeTraining/issues)　·　[参与开发](docs/development.md)
 
 </div>
 
@@ -20,7 +20,7 @@
 
 ## 第一次打开，选一件想练的事
 
-下载后双击 **Typecraft.exe**，无需注册。课程、字体和音效都在程序里。选好主题后可以先翻目录，开始输入才计时。
+安装后从桌面打开 **Typecraft**，无需注册。课程、字体和音效都在程序里。选好主题后可以先翻目录，开始输入才计时。
 
 | 你想练什么 | 从这里开始 |
 | --- | --- |
@@ -79,7 +79,8 @@ std::sort(scores.begin(), scores.end());
 
 ## 下载与使用
 
-- **[下载 Typecraft.exe](https://github.com/Bb-02/Programming_TypeTraining/raw/refs/heads/main/Typecraft.exe)**，适用于 64 位 Windows，需要 .NET Framework 4.8 和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。练代码无需安装编译器，程序不会执行你输入的代码。
+- **[安装版](https://github.com/Bb-02/Programming_TypeTraining/releases/latest/download/Typecraft-Setup-x64.exe)** 会创建桌面和开始菜单快捷方式。想先试一试，也可以直接运行 **[免安装版](https://github.com/Bb-02/Programming_TypeTraining/releases/latest/download/Typecraft.exe)**。两种版本选一个即可。
+- **系统要求**　64 位 Windows、.NET Framework 4.8 和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。练代码无需安装编译器，程序不会执行你输入的代码。
 - **进度留在这台电脑上。** 未完成的练习可从上次的位置继续。成绩、偏好和能力分析保存在本地，无需联网练习。
 - **更新由你决定。** 在「设置 → 应用更新」查看改动。选择下载后，正在进行的练习会等本轮结束再重启。自动检查默认关闭，检查和下载更新时会连接 GitHub。
 

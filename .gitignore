@@ -1,4 +1,5 @@
 # Temporary desktop builds and in-use Windows executables
+dist/
 .Typecraft-*.exe
 Typecraft.exe~RF*.TMP
 *.tmp

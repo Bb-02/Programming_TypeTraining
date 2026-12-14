@@ -8,7 +8,8 @@
 
 ## 启动
 
-- **Windows 桌面版**　下载并双击 [Typecraft.exe](https://github.com/Bb-02/Programming_TypeTraining/raw/refs/heads/main/Typecraft.exe)。这是内嵌全部课程和界面的 x64 单文件程序，使用 .NET Framework 4.8 和 Microsoft Edge WebView2 运行时。首次启动会将资源解包到当前用户的本地应用目录。
+- **Windows 安装版**　双击 [Typecraft-Setup-x64.exe](https://github.com/Bb-02/Programming_TypeTraining/releases/latest/download/Typecraft-Setup-x64.exe)，按提示安装。以后可从桌面或开始菜单打开。卸载时会保留本地练习数据。
+- **Windows 免安装版**　下载后直接打开 [Typecraft.exe](https://github.com/Bb-02/Programming_TypeTraining/releases/latest/download/Typecraft.exe)。两个版本使用同一份本地进度，均需要 64 位 Windows、.NET Framework 4.8 和 Microsoft Edge WebView2 运行时。
 - **浏览器版**　下载并解压整个仓库，用现代浏览器打开根目录的 [index.html](../index.html)。请保留 `src` 和 `assets` 的相对位置。
 
 两个入口分别在本机保存成绩和未完成的练习。桌面版将 WebView2 配置与学习数据保存在 `%LOCALAPPDATA%\Typecraft\Profile`。章节页按进度推荐下一门课，也提供上次自选课程的续练入口。续练从保存的字符和轮次开始，离开窗口的时间不计入成绩。

@@ -68,7 +68,9 @@ powershell.exe -NoProfile -STA -File .\desktop\verify-desktop.ps1
 1. 同步修改 [程序集版本](../desktop/Program.cs) 和 [应用清单](../desktop/app.manifest)。在 [release-notes.txt](../desktop/release-notes.txt) 写给用户看的变化。
 2. 重新构建并执行上述验收。确认 [release.json](../desktop/release.json) 的版本、字节数与 SHA-256 对应根目录中的程序。
 3. 在同一个提交里发布源码、程序和发行信息。为该提交创建 `v主版本.次版本.修订号` 形式的标签，将分支和标签一起推送。
-4. 从对应标签下载程序，再次核实散列值。已发布的标签保持不变。
+4. 从对应标签下载程序，再次核实散列值。已发布的标签保持不变。应用内更新通过标签读取 `desktop/release.json` 和 `Typecraft.exe`，推送正式标签后用户即可检测到新版。
+5. 用 [NSIS 3](https://nsis.sourceforge.io/Download) 制作安装版。在仓库根目录运行 `./build-installer.ps1`，若编译器不在 PATH 中，加上 `-MakeNSIS 'C:\Program Files (x86)\NSIS\makensis.exe'`。脚本会检查程序集版本、大小及 SHA-256，再生成发行文件。
+6. 在没有安装 Typecraft 的 Windows 测试账户中验证安装、快捷方式、重复安装和卸载。为同一标签创建 GitHub Release，上传 `dist` 中的 `Typecraft-Setup-x64.exe`、`Typecraft.exe` 和 `SHA256SUMS.txt`。保留这三个文件名，发布为最新正式版后，匿名下载两个程序并校验散列。README 的下载入口依赖这些名称。
 
 [更新通道](../desktop/UpdateChannel.cs) 默认指向 Bb-02/Programming_TypeTraining。独立发行的分支应先调整仓库地址、存储位置和测试预期，避免与原版共用更新目录。
 
