@@ -43,7 +43,6 @@ body:has(#dashboard:not([hidden])) #menu { display: none; }
 .top-actions #menu:hover, .top-actions #menu[aria-expanded=true] { border-color: #689b88; background: #2b4038; color: #ddf5e9; }
 body:not(:has(#dashboard:not([hidden]))) .offline { display: none; }
 body:not(:has(#dashboard:not([hidden]))) .offline + .vr { display: none; }
-.head-actions:has(> [hidden]):not(:has(> :not([hidden]))) { display: none; }
 
 #sidebar.sidebar {
   --tint: var(--accent);

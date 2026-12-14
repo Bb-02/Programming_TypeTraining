@@ -320,6 +320,14 @@ function exerciseBrowser() {
       Number(gradient.lastElementChild.getAttribute('stop-opacity')) < .1,
       'Active finger ink fades toward the palm');
   }
+  function chooseStringLesson(lang) {
+    click('#workspace-topic');
+    setValue('#dashboard-language', lang, 'change');
+    expect(!get('#topic').hidden && get('#practice').hidden, 'Changing language only browses the destination catalog');
+    click('[data-topic-chapter="sequences"]');
+    if (!get('[data-topic-lesson="string-basics"]').offsetWidth) click('[data-topic-section="string-basics"]');
+    click('[data-topic-lesson="string-basics"]');
+  }
   function openStringLesson() {
     click('#home-programming');
     click('[data-topic-chapter="sequences"]');
@@ -720,7 +728,9 @@ function exerciseBrowser() {
     expect(get('#sound-level').value === 'off', 'Practice sounds default to off on a fresh profile');
     expect(get('#page-title').textContent.includes('字符串基础'), 'Selected lesson is available offline');
     expect(get('#correction-mode').value === 'backspace', 'First launch uses correction with Backspace');
-    expect(get('#language').options.length === 4, 'Four programming languages available');
+    expect(!get('#dashboard-language').offsetWidth && !get('#history-filter').offsetWidth &&
+      !document.querySelector('.topbar select:not([hidden])')?.offsetWidth,
+      'The current exercise has no language switcher');
     expect(get('#editor-theme').value === 'vscode' && get('.editor').dataset.theme === 'vscode',
       'First launch uses the VS Code editor theme');
     expect(document.querySelectorAll('.tk-key').length === 61, 'All ANSI typing keys are visible');
@@ -789,14 +799,14 @@ function exerciseBrowser() {
     chooseDisplay('motion', 'system');
     await closeSettings();
     click('#home-history');
-    setValue('#language', 'java', 'change');
+    setValue('#history-filter', 'java', 'change');
     click('#workspace-home');
     click('#home-programming');
     setValue('#dashboard-language', 'cpp', 'change');
     click('#dashboard-resume-pick');
-    expect(get('#language').value === 'cpp' && get('#progress').textContent === '2',
+    expect(get('#workspace-topic').textContent.includes('C++') && get('#progress').textContent === '2',
       'Browsing another language in history preserves the current lesson');
-    setValue('#language', 'java', 'change');
+    chooseStringLesson('java');
     keyIsLit('KeyS', 0, 1);
     keyIsLit('ShiftRight', 1, 0, 'is-modifier');
     checkCorrectionGeometry();
@@ -825,13 +835,13 @@ function exerciseBrowser() {
     type(javaLine.slice(6) + '\n');
     await wait(120);
     checkCaret('Crossing a line places the caret at the next row');
-    setValue('#language', 'cpp', 'change');
+    chooseStringLesson('cpp');
     expect(get('#progress').textContent === '2' && get('#accuracy').textContent === '67',
       'Switching back restores the unfinished course and its error count');
-    setValue('#language', 'c', 'change');
+    chooseStringLesson('c');
     keyIsLit('KeyC', 0, 2);
     checkAppearance();
-    setValue('#language', 'python', 'change');
+    chooseStringLesson('python');
     keyIsLit('KeyW', 0, 1);
 
     openPracticeDirectory();
@@ -840,19 +850,19 @@ function exerciseBrowser() {
     setValue('#dashboard-language', 'java', 'change');
     setValue('#search', 'throw', 'input');
     click('#course-list [data-lesson="kw-throw"]');
-    expect(get('#language').value === 'java' && get('#code').textContent.includes('throw'), 'Individual Java keyword opens');
+    expect(get('#workspace-topic').textContent.includes('Java') && get('#code').textContent.includes('throw'), 'Individual Java keyword opens');
     click('#expand');
     expect(getComputedStyle(get('.stats')).display === 'none', 'Focus mode hides metrics');
     click('#expand');
     click('#home-history');
-    setValue('#language', 'python', 'change');
+    setValue('#history-filter', 'python', 'change');
     expect(get('.history-empty').textContent.includes('Python') && !get('#history').querySelector('.summary-card'),
       'Empty language history presents a starting action without zero-filled statistics');
     click('#first-practice');
     expect(!get('#topic').hidden && get('#practice').hidden && get('#dashboard-language').value === 'python',
       'The empty history opens the selected language’s chapter dashboard');
     openRecommendedLesson();
-    expect(get('#language').value === 'python' && get('#page-title').textContent === window.TypeCatalog.getLesson('python', 'program-entry').title,
+    expect(get('#workspace-topic').textContent.includes('Python') && get('#page-title').textContent === window.TypeCatalog.getLesson('python', 'program-entry').title,
       'Starting from empty history falls back from a Java-only keyword to the first Python lesson');
     openPracticeDirectory();
     click('#path-tab');

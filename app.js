@@ -2,7 +2,7 @@
   "use strict";
 
   const $ = id => document.getElementById(id);
-  const { languages, reviewId, keywords, foundationIds, minAccuracy, requiredRounds, qualifies } = window.TypeCatalog;
+  const { reviewId, keywords, foundationIds, minAccuracy, requiredRounds, qualifies } = window.TypeCatalog;
   const activities = window.TypeActivities;
   const { getLesson, isArticle, progress:learningProgress, recordScope } = activities;
   const unitsFor = TypeChapters.forScope;
@@ -156,7 +156,9 @@
   };
 
   const langLabel = scope => activities.labels[scope] || scope;
-  const recordFilters = [{id:"all", label:"全部记录"}, ...activities.scopes.map(id => ({id,label:langLabel(id)}))];
+  const recordFilter = $("history-filter");
+  recordFilter.add(new Option("全部记录", "all"));
+  for (const scope of activities.scopes) recordFilter.add(new Option(langLabel(scope), scope));
   const sound = TypeSound.create();
   const reactions = TypeReactions.create({onVoiceActive:sound.setVoiceActive});
   const engine = TypeEngine.create({
@@ -225,8 +227,8 @@
       storeLocation(viewLocation(), true);
     },
     onLanguage(lang) {
-      const common = chapterId && unitsFor(lang).some(chapter => chapter.id === chapterId);
-      navigate("topic", lang, {chapterId:common ? chapterId : undefined, listing});
+      // Each language remembers its own chapter, even when chapter IDs overlap.
+      navigate("topic", lang, {listing:{...listing, unit:""}});
       $("dashboard-language").focus({preventScroll:true});
     },
     onStart(id, _, action, source) {
@@ -509,7 +511,6 @@
     compositionText = "";
     displayedStep = -1;
     state = null;
-    $("language").value = lang;
     updateWorkspaceToolbar(next);
     $("guide-steps").replaceChildren(...(next.stages || next.steps).map(() => document.createElement("span")));
     $("progress-total").textContent = "/ " + (article ? next.characterCount : [...material.text].length);
@@ -740,12 +741,8 @@
       const chapter = ({syntax:"values", bubble:"algorithms", comments:"naming"})[choice] || choice;
       rememberChapter(units.some(unit => unit.id === chapter) ? chapter : null);
     }
-    $("language").innerHTML = (page === "history" ? recordFilters : languages)
-      .map(item => '<option value="' + item.id + '">' + escape(item.label) + '</option>').join("");
-    $("language").value = page === "history" ? historyFilter : scope;
-    $("language").setAttribute("aria-label", page === "history" ? "训练记录类别" : "编程语言");
-    $("language").closest("label").hidden = !programming && page !== "history";
-    $("language").closest(".head-actions").hidden = ["dashboard", "topic", "settings"].includes(page);
+    recordFilter.closest(".head-actions").hidden = page !== "history";
+    if (page === "history") recordFilter.value = historyFilter;
     for (const name of Object.keys(pageNames)) $(name).hidden = name !== page;
     $("page-title").textContent = page === "practice" ? lesson.title : pageNames[page];
     if (page === "practice") {
@@ -1050,13 +1047,8 @@
     const comparison = TypeInsights.compare(record, older, recordScope);
     dialog("练习详情", reportHtml(record) + (comparison ? '<section class="personal-comparison"><h3>同课对照</h3>' + comparisonHtml(comparison) + '</section>' : ""), actions);
   };
-  $("language").onchange = () => {
-    const next = $("language").value;
-    if (page === "history") navigate("history", undefined, {historyFilter:next});
-    else if (page === "practice" && !getLesson(next, lessonId)) {
-      navigate("topic", next, {listing:{collection:lessonId.startsWith("kw-") ? "keywords" : "path"}});
-    } else if (page === "practice") openLesson(lessonId, next, route);
-    else navigate(page, next);
+  recordFilter.onchange = () => {
+    if (page === "history") navigate("history", undefined, {historyFilter:recordFilter.value});
   };
   document.addEventListener("keydown", event => {
     if (event.repeat && event.key === "Enter" && event.target.closest?.("#topic button, #dashboard button")) {

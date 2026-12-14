@@ -188,8 +188,8 @@ async function run() {
     await eventually(() => pageIs("dashboard"));
     assert.equal(await evaluate("localStorage.getItem('typecraft.selection')"), null,
       "Opening settings from the lobby does not start a lesson");
-    const recordFilter = () => evaluate("document.querySelector('#language').value");
-    const chooseRecordFilter = scope => evaluate("(()=>{const select=document.querySelector('#language');select.value=" +
+    const recordFilter = () => evaluate("document.querySelector('#history-filter').value");
+    const chooseRecordFilter = scope => evaluate("(()=>{const select=document.querySelector('#history-filter');select.value=" +
       JSON.stringify(scope) + ";select.dispatchEvent(new Event('change',{bubbles:true}))})()");
     await click("#home-history");
     assert.equal(await recordFilter(), "all");
@@ -532,9 +532,16 @@ async function run() {
       assert.ok((await value('[data-topic-lesson="tool-positions"] code')).includes(spelling));
       await click('[data-topic-lesson="tool-positions"]');
       assert.ok((await value("#code")).includes(spelling));
+      assert.equal(await evaluate("Array.from(document.querySelectorAll('.topbar select')).some(el => el.offsetWidth > 0)"), false);
+      assert.equal(await evaluate("document.querySelector('#dashboard-language').offsetWidth"), 0);
       await click("#workspace-back");
       await eventually(() => pageIs("topic"));
     }
+    await click('[data-topic-chapter="development"]');
+    await switchProgram("java");
+    assert.equal(await selectedChapter(), "toolbox", "Java remembers its own chapter even though both languages offer development");
+    await switchProgram("c");
+    assert.equal(await selectedChapter(), "development");
     await switchProgram("cpp");
     for (const lang of ["c", "java", "python", "cpp"]) {
       await switchProgram(lang);

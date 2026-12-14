@@ -138,7 +138,7 @@ $query = @'
     }
     return JSON.stringify({
         url: location.href,
-        languages: document.querySelectorAll('#language option').length,
+        languages: document.querySelectorAll('#dashboard-language option').length,
         lessons: window.TypeCatalog.units.reduce((sum, u) => sum + u.lessons.length, 0),
         activities: document.querySelectorAll('#dashboard [data-mode]').length,
         articles: window.TypeArticles.list(undefined, 'passage').length,
