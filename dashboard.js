@@ -2,10 +2,10 @@
   "use strict";
 
   const modes = [
-    { id:"keyboard", name:"键盘基础", note:"从 F、J 定位起步，逐步练到字母、数字和符号混输。", action:"查看章节" },
-    { id:"programming", name:"编程练习", note:"用熟悉的语言，跟打循环、工具调用和解题片段。", action:"查看章节" },
-    { id:"chinese", name:"中文练习", note:"跟打常用词和生活场景，也能选古文或小说来读。", action:"选择练习" },
-    { id:"english", name:"英文练习", note:"逐词连打练拼写，也可以选场景例句或英文短篇。", action:"选择练习" }
+    { id:"keyboard", name:"键盘基础", note:"从 F、J 开始，练到全键混输" },
+    { id:"programming", name:"编程练习", note:"C++、Python、Java、C" },
+    { id:"chinese", name:"中文练习", note:"常用词、生活场景、古文与小说" },
+    { id:"english", name:"英文练习", note:"单词拼写、场景例句与短篇" }
   ];
 
   function create({ host, onMode }) {
@@ -20,17 +20,12 @@
       button.className = "home-topic";
       button.dataset.mode = mode.id;
       button.innerHTML = `
-        <span class="home-topic-body">
-          <span class="home-topic-copy">
-            <strong class="home-topic-name">${mode.name}</strong>
-            <span class="home-topic-note">${mode.note}</span>
-          </span>
-          <span class="home-specimen" aria-hidden="true"></span>
-        </span>
-        <span class="home-topic-footer">
+        <span class="home-topic-copy">
+          <strong class="home-topic-name">${mode.name}<span aria-hidden="true">→</span></strong>
+          <span class="home-topic-note">${mode.note}</span>
           <span class="home-topic-meta"></span>
-          <span class="home-topic-action">${mode.action}<span class="home-chevron" aria-hidden="true"></span></span>
-        </span>`;
+        </span>
+        <span class="home-specimen" aria-hidden="true"></span>`;
       button.onclick = () => onMode(mode.id);
       return button;
     });
@@ -48,29 +43,21 @@
     }
 
     const program = cards[1].querySelector(".home-specimen");
-    program.innerHTML = '<span class="home-code"><span class="home-code-file"></span><span class="home-code-lines"></span></span>';
-    function showProgram(scope, entry) {
-      if (!entry || program.dataset.scope === scope) return;
-      program.dataset.scope = scope;
-      const first = window.TypeActivities.getLesson(scope, entry.id);
-      program.querySelector(".home-code-file").textContent = first.filename;
-      const sample = first.example?.source || first.reference || first.code;
-      const lines = sample.split("\n").filter(line => line.trim()).slice(0, 3);
-      program.querySelector(".home-code-lines").replaceChildren(...lines.map(line => {
-        const row = document.createElement("span");
-        row.textContent = line;
-        return row;
-      }));
-    }
+    program.classList.add("home-code");
+    const samples = {
+      cpp: ["int main() {", "  return 0;", "}"],
+      c: ["int main(void) {", "  return 0;", "}"],
+      java: ["class Main {", "  int count = 0;", "}"],
+      python: ["def add(x, y):", "    return x + y", "print(add(2, 3))"]
+    };
 
     for (const [index, locale] of [[2, "zh"], [3, "en"]]) {
       const first = window.TypeArticles.list(locale, "wordlist")[0];
       if (!first) continue;
       const sheet = cards[index].querySelector(".home-specimen");
       sheet.lang = locale;
-      sheet.innerHTML = '<span class="home-wordlist"><span class="home-wordlist-title"></span><span class="home-wordlist-words"></span></span>';
-      sheet.querySelector(".home-wordlist-title").textContent = first.title;
-      sheet.querySelector(".home-wordlist-words").append(...first.targetWords.slice(0, 4).map(word => {
+      sheet.classList.add("home-wordlist");
+      sheet.append(...first.targetWords.slice(0, 3).map(word => {
         const item = document.createElement("span");
         item.textContent = word;
         return item;
@@ -84,20 +71,20 @@
         const scope = window.TypeActivities.scopeFor(topic.id, language);
         const chapters = window.TypeChapters.forScope(scope);
         const total = chapters.reduce((sum, chapter) => sum + chapter.lessons.length, 0);
-        const languagePractice = window.TypeActivities.isArticle(scope);
         const facts = [];
         if (topic.id === "programming") {
           facts.push(window.TypeActivities.labels[scope]);
-          showProgram(scope, chapters[0]?.lessons[0]);
+          program.replaceChildren(...samples[scope].map(line => {
+            const row = document.createElement("span");
+            row.textContent = line;
+            return row;
+          }));
         }
-        if (languagePractice) {
-          const wordCount = window.TypeArticles.list(scope, "wordlist").reduce((sum, item) => sum + item.wordCount, 0);
-          facts.push(wordCount + " 个词", window.TypeArticles.list(scope, "vocabulary").length + " 个场景",
-            window.TypeArticles.list(scope, "passage").length + (scope === "zh" ? " 篇选文" : " 篇短文"));
-          if (counts[topic.id]) facts.push("已完成 " + counts[topic.id] + " / " + total);
-        } else {
-          facts.push(chapters.length + " 章", counts[topic.id] > 0 ? "已完成 " + counts[topic.id] + " / " + total + " 课" : total + " 课");
-        }
+        if (counts[topic.id]) facts.push("已完成 " + counts[topic.id] + " / " + total);
+        else if (window.TypeActivities.isArticle(scope)) {
+          const words = window.TypeArticles.list(scope, "wordlist").reduce((sum, item) => sum + item.wordCount, 0);
+          facts.push(words + " 个词", window.TypeArticles.list(scope, "passage").length + (scope === "zh" ? " 篇选文" : " 篇短文"));
+        } else facts.push(chapters.length + " 章", total + " 课");
         cards[index].querySelector(".home-topic-meta").textContent = facts.join(" · ");
       }
     }

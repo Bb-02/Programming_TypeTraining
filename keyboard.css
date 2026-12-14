@@ -21,7 +21,7 @@
   padding: clamp(5px, .82cqi, 10px);
   overflow: hidden;
   border: 1px solid #31414a;
-  border-radius: 12px;
+  border-radius: 7px;
   background: #111b22;
   box-shadow: inset 0 1px #c8e4f209;
 }

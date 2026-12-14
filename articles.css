@@ -72,7 +72,6 @@
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: "cue tools" "keyboard keyboard";
 }
-#practice[data-layout="article"] .reading-head .panel-title,
 #practice[data-layout="article"] #reading-line { display: none; }
 #practice[data-layout="article"] .reading-strip { display: contents; }
 #practice[data-layout="article"] .reading-finger {

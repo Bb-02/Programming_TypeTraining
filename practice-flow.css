@@ -15,21 +15,15 @@ main:has(#practice:not([hidden])) { max-width: 1660px; }
   align-items: start;
   gap: clamp(20px, 2vw, 32px);
 }
-.practice-surface {
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-}
-.practice-surface .editor { border: 0; border-radius: 0; }
+.practice-surface { min-width: 0; }
+.practice-surface .editor { border: 1px solid var(--ed-border); border-radius: 7px; }
 .guide {
-  padding: 6px 0 0;
+  padding: 4px 0 0;
   border: 0;
   border-radius: 0;
   background: transparent;
 }
-.guide > .panel-title { padding: 0 0 11px; border-bottom: 1px solid var(--border); }
+.guide #guide-title:not(.sr-only) { font-size: 14px; color: var(--accent); margin-bottom: 8px; }
 .guide-options {
   display: grid;
   gap: 9px;
@@ -60,15 +54,14 @@ body.wide main:has(#practice:not([hidden])) { max-width: 1430px; }
 
 .practice-surface .tk-training { width: 100%; }
 .mapping {
-  padding: 4px clamp(8px, 1.1vw, 18px) clamp(8px, 1.1vw, 18px);
-  border-top: 1px solid var(--border);
+  padding-top: 6px;
   container: mapping / inline-size;
 }
 .keyboard-inner {
   margin-inline: auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "title tools" "strip strip" "keyboard keyboard";
+  grid-template-areas: "strip tools" "keyboard keyboard";
   gap: 4px 9px;
 }
 @media (min-width: 901px) {
@@ -81,8 +74,6 @@ body.wide main:has(#practice:not([hidden])) { max-width: 1430px; }
   #practice[data-layout="single"] .tk-key { height: clamp(34px, min(6.2cqi, 7.5vh), 70px); }
 }
 .reading-head { display: contents; }
-.reading-head .panel-title { grid-area: title; color: var(--muted); }
-.reading-head h2 { font-size: 13px; font-weight: 500; }
 .mapping-tools { grid-area: tools; display: flex; align-items: center; gap: 12px; }
 .sound-control {
   display: inline-flex;
@@ -154,23 +145,14 @@ body.wide main:has(#practice:not([hidden])) { max-width: 1430px; }
 .reading-strip .reading-finger { flex: none; }
 #keyboard { grid-area: keyboard; min-width: 0; }
 #practice[data-layout="single"] .keyboard-inner {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: "title cue tools" "keyboard keyboard keyboard";
+  grid-template-areas: "cue tools" "keyboard keyboard";
 }
 /* A one-line exercise already puts the real caret immediately above the keys. */
 #practice[data-layout="single"] .reading-strip { display: contents; }
 #practice[data-layout="single"] .reading-finger { grid-area: cue; justify-content: start; }
 #practice[data-layout="single"] .reading-finger small { display: none; }
 #practice[data-layout="single"] .reading-strip:is(.has-error, [data-language="en"], [data-language="zh"]) .reading-finger small { display: inline; }
-@container mapping (min-width: 610px) {
-  #practice[data-layout="multiline"] .keyboard-inner { grid-template-areas: "strip tools" "keyboard keyboard"; }
-  #practice[data-layout="multiline"] .reading-head .panel-title {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+@container mapping (min-width: 541px) {
   #practice[data-layout="multiline"] .reading-strip { margin: 0; border: 0; padding-inline: 7px; background: transparent; }
   #practice[data-layout="multiline"] .mapping-tools { align-self: center; padding-left: 10px; border-left: 1px solid var(--faint); }
 }
@@ -196,7 +178,9 @@ body.wide main:has(#practice:not([hidden])) { max-width: 1430px; }
 .finish-kicker { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--accent); }
 #finish-title { margin: 7px 0 14px; font-size: clamp(23px, 3vw, 30px); line-height: 1.35; font-weight: 590; outline: none; }
 #finish-score { font-size: 13px; color: var(--muted); line-height: 1.7; }
-#finish-score .results { margin-block: 0 14px; }
+#finish-score .results { margin-block: 0 12px; }
+#finish-note:empty { display: none; }
+#finish-score:has(.results:only-child) .results { margin-bottom: 16px; }
 #finish-note { margin: 15px 0 10px; font-size: 14px; color: var(--ink); text-wrap: pretty; }
 .finish-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 .finish-actions button { justify-content: space-between; padding-inline: 12px; }
@@ -215,7 +199,7 @@ body.wide main:has(#practice:not([hidden])) { max-width: 1430px; }
     align-items: start;
     padding: 0 2px;
   }
-  .guide > .panel-title { grid-column: 1 / -1; }
+  .guide #guide-title { grid-column: 1 / -1; }
   .guide-options { border: 0; margin: 0; padding-top: 12px; }
 }
 @media (max-width: 560px) {
@@ -223,21 +207,17 @@ body.wide main:has(#practice:not([hidden])) { max-width: 1430px; }
   main:has(#practice:not([hidden])) .page-heading { gap: 2px; }
   main:has(#practice:not([hidden])) .page-head { gap: 7px; margin-bottom: 10px; }
   main:has(#practice:not([hidden])) h1 { font-size: 27px; }
-  .practice-surface { margin-inline: calc(4px - var(--page-gutter)); border-radius: 8px; }
+  .practice-surface { margin-inline: calc(4px - var(--page-gutter)); }
   .guide { grid-template-columns: minmax(0, 1fr); }
   .guide-options { display: flex; flex-wrap: wrap; gap: 8px 14px; }
   .guide-options .correction-control { gap: 6px; }
-  .guide > .panel-title { padding-bottom: 8px; }
   .guide-body { padding-top: 8px; }
 }
 @container mapping (max-width: 540px) {
-  #practice[data-layout="single"] .keyboard-inner { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "cue tools" "keyboard keyboard"; }
-  #practice[data-layout="single"] .reading-head .panel-title { display: none; }
   #practice[data-layout="multiline"] .keyboard-inner {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "cue tools" "line line" "keyboard keyboard";
   }
-  #practice[data-layout="multiline"] .reading-head .panel-title { display: none; }
   #practice[data-layout="multiline"] .reading-strip { display: contents; }
   #practice[data-layout="multiline"] #reading-line {
     grid-area: line;

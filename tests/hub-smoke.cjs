@@ -211,6 +211,10 @@ async function run() {
     assert.equal(await evaluate("document.querySelectorAll('#topic [data-topic-chapter]').length"), 6);
     assert.equal(await evaluate("document.querySelectorAll('#topic [data-topic-lesson]').length"), 5);
     assert.equal(await evaluate("document.querySelector('#library')"), null);
+    assert.equal(await evaluate("document.querySelectorAll('#topic-lessons .is-next .topic-lesson-action').length"), 1);
+    assert.equal(await evaluate("document.querySelectorAll('#topic-lessons button:not(.is-next) .topic-lesson-action').length"), 0,
+      "Unstarted optional lessons use a chevron, not a repeated call to action");
+    assert.match(await evaluate("document.querySelector('[data-topic-lesson=home-left]').getAttribute('aria-label')"), /单练/);
     await key("ArrowRight", "ArrowRight", 39);
     assert.equal(await focusedAttr("data-topic-lesson"), "home-anchors");
     await key("ArrowDown", "ArrowDown", 40);
@@ -228,6 +232,7 @@ async function run() {
     assert.equal(await focused(), "typing");
     assert.match(await value("#page-sub"), /按顺序学/);
     await insert("f");
+    assert.ok(await evaluate("Number(document.querySelector('#editor-footer').style.getPropertyValue('--typed')) > 0"));
     await click("#help");
     assert.equal(await evaluate("document.querySelector('#editor-scroll').dataset.inputState"), "paused");
     await click(".handbook details:nth-child(3) summary");
@@ -756,6 +761,8 @@ async function run() {
           assert.equal(await selectedChapter(), chapterId);
           assert.equal(await focusedAttr("data-topic-lesson"), last.id);
           assert.match(await value(selector), /已完成/);
+          assert.ok(await evaluate("document.querySelector(" + JSON.stringify(selector + " .topic-check") + ")?.offsetWidth"),
+            "Finished lessons retain a visible completion check");
           if (chapterId === "classics") {
             await click("#search");
             await insert(first.attribution);

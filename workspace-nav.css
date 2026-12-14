@@ -39,10 +39,11 @@ body:has(#dashboard:not([hidden])) #menu { display: none; }
 .top-actions .toolbar-link i, #menu i, .top-actions #home-history i { width: 15px; height: 15px; }
 #workspace-back i { transform: rotate(180deg); }
 .top-actions .toolbar-link:hover, .top-actions #home-history:hover { color: var(--ink); background: var(--raised); }
-.top-actions #menu { border: 1px solid #3c5951; background: #20312c; color: #b3e7d5; font-weight: 560; }
-.top-actions #menu:hover, .top-actions #menu[aria-expanded=true] { border-color: #689b88; background: #2b4038; color: #ddf5e9; }
-body:not(:has(#dashboard:not([hidden]))) .offline { display: none; }
-body:not(:has(#dashboard:not([hidden]))) .offline + .vr { display: none; }
+.top-actions #menu { color: var(--accent); font-weight: 540; }
+.top-actions #menu:hover, .top-actions #menu[aria-expanded=true] { background: var(--raised); }
+body:has(#practice:not([hidden])) #crumb { display: none; }
+body:has(#practice:not([hidden])) .topbar { padding-inline: max(var(--page-gutter), calc((100% - 1660px) / 2 + var(--page-gutter))); }
+.top-actions .vr:has(+ #open-settings[hidden]) { display: none; }
 
 #sidebar.sidebar {
   --tint: var(--accent);

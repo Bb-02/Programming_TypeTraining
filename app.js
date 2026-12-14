@@ -355,10 +355,10 @@
     const target = nextCharacter(s);
     if (needsBackspace(s)) return target ? "按 Backspace 删除错字，再输入「" + (spokenKeys[target] || target) + "」" : "按 Backspace 删除多出的字符";
     if (s.wrong) return "重新输入「" + (spokenKeys[target] || target) + "」即可继续";
-    if (s.status === "ready" && document.activeElement !== field) return "点击练习区，即可从光标处跟打";
+    if (s.status === "ready" && document.activeElement !== field) return "点击练习区继续";
     if (target === "\n") {
       if (lesson.format === "wordlist") return "按 Enter 换行，接着打下一行的词";
-      return lesson.statementDrill ? "按 Enter，接着敲下一句" : isArticle(language) ? "按 Enter，开始下一" + textUnit(lesson) : "按 Enter 换行，继续下一行";
+      return lesson.statementDrill ? "按 Enter 进入下一句" : isArticle(language) ? "按 Enter，开始下一" + textUnit(lesson) : "按 Enter 换行，继续下一行";
     }
     if (target === "\t") return "按 Tab 输入制表符";
     if (target === " ") {
@@ -368,14 +368,14 @@
         const spaces = s.text.slice(s.index).match(/^ +/)[0].length;
         return "缩进还需 " + spaces + " 格，可按空格或 Tab";
       }
-      return "按空格键输入光标处的空格";
+      return "按空格键";
     }
     if (/[^\x00-\x7f]/.test(target)) {
       if (language === "zh" && /\p{P}/u.test(target)) return "输入中文标点「" + target + "」";
       return chineseInputLabel(s) + "，选词后继续";
     }
-    if (s.status === "ready") return "从「" + target + "」开始，照着虚字输入";
-    return "正在跟打";
+    if (s.status === "ready") return "从「" + target + "」开始跟打";
+    return "";
   }
   function chineseCpm(s) {
     const uncounted = lesson.format === "wordlist" ? /[ \n]/g : /\n/g;
@@ -415,6 +415,9 @@
     $("pause").title = pauseLabel;
     $("pause").disabled = s.status === "complete";
     $("editor-footer").classList.toggle("error", Boolean(s.wrong));
+    if (!previous || previous.index !== s.index || previous.text !== s.text) {
+      $("editor-footer").style.setProperty("--typed", String(s.index / (s.text.length || 1)));
+    }
     textIfChanged($("input-hint"), inputHint(s));
     const mode = inputLanguage(s);
     textIfChanged($("ime-badge").firstElementChild, mode === "en" ? "切回英文半角" : mode === "zh" ? chineseInputLabel(s) : "");
@@ -490,6 +493,7 @@
     $("toggle-article-keys").hidden = !article;
     showArticleKeys(article ? read("articleKeys." + lang, lang === "en") : true);
     $("speed-unit").textContent = lang === "zh" ? "字/分" : "WPM";
+    $("guide-title").classList.toggle("sr-only", !next.previousEdition);
     $("guide-title").textContent = next.previousEdition ? "旧版续练" : article ? languageView(next).guide : "课程指引";
     if (next.previousEdition) notice(next.format === "wordlist" ? "已接上这张词表的原有进度。重新练习可切换到分行词表。" :
       "已恢复旧版进度。点击编辑器的「重新练习」可切到新版短句。");
@@ -745,28 +749,20 @@
     if (page === "history") recordFilter.value = historyFilter;
     for (const name of Object.keys(pageNames)) $(name).hidden = name !== page;
     $("page-title").textContent = page === "practice" ? lesson.title : pageNames[page];
+    $("page-sub").textContent = "";
     if (page === "practice") {
       const unit = units.find(unit => unit.lessons.some(item => item.id === lessonId));
       const position = allLessons.findIndex(item => item.id === lessonId);
-      $("page-sub").textContent = lesson.format === "wordlist" ? langLabel(scope) + " · 词汇连打 · " + lesson.wordCount + " 个词" :
-        isArticle(scope) ? langLabel(scope) + " · " + lesson.paragraphCount + " " + textUnit(lesson) + " · " +
+      $("page-sub").textContent = lesson.format === "wordlist" ? lesson.wordCount + " 个词" :
+        isArticle(scope) ? lesson.paragraphCount + " " + textUnit(lesson) + " · " +
         (scope === "zh" ? lesson.characterCount + " 字符" : lesson.wordCount + " 词") : position >= 0 ?
         (route === "guided" ? "按顺序学" : "自选练习") + " · 第 " + (position + 1) + " / " + allLessons.length + " 课" +
         (foundationIds.has(lessonId) ? " · 第 " + round + " / " + requiredRounds + " 轮" : " · " + unit.title) :
         (lessonId.startsWith("focus~") ? "能力分析 · 专项巩固" : lessonId.startsWith("review~") ? "易错片段复练" : langLabel(scope) + " · 关键字专练");
     } else if (page === "settings") {
-      $("page-sub").textContent = "";
       $("settings-back").querySelector(".settings-back-label").textContent = originLabel(origin);
-    } else if (page === "dashboard") {
-      $("page-sub").textContent = "初次练习建议从键盘基础开始。选好主题后，再按章节选课。";
     } else if (page === "topic") {
       $("page-title").textContent = programming ? "编程练习" : langLabel(scope);
-      $("page-sub").textContent = scope === "zh" ? "选一张词表练选词，或挑篇古文、小说试读后跟打。" :
-        scope === "en" ? "可以连续跟打一张词表，也可以选生活场景或短篇。" :
-        scope === "keyboard" ? "从基准键起步，逐排熟悉键位，最后练习日常场景里的大小写、数字和符号。" :
-        "从第一章按顺序练，或直接选一个主题。每节先逐句复打，最后连起来练。";
-    } else {
-      $("page-sub").textContent = (historyFilter === "all" ? "全部练习" : langLabel(historyFilter)) + " · 查看同课进步，选择片段巩固。";
     }
     if (page === "history") renderHistory();
     if (page === "dashboard") renderDashboard();
@@ -851,15 +847,16 @@
       [record.cpm ?? record.wpm, record.cpm != null ? "字/分" : "WPM"], [accuracyLabel(record), "准确率"], [duration(record.elapsedMs), "用时"]
     ].map(([value, label]) => "<div><b>" + escape(value) + "</b><span>" + label + "</span></div>").join("");
     const feedback = misses.length ? "易错目标键　" + misses.map(([char,count]) => escape(readable(char)) + " × " + count).join("　") :
-      record.errors ? "多输入的结尾字符也会计入错误数。" : "这次练习的每个字符都一次打对了。";
+      record.errors ? "多输入的结尾字符也会计入错误数。" : "";
     const scope = recordScope(record);
     const heading = includeTitle ? '<p><strong>' + escape(getLesson(scope,record.lessonId)?.title || "") + '</strong> · ' +
       escape(langLabel(scope)) + '</p>' : "";
-    return heading + '<div class="results">' + scoreSummary +
-      "</div><p>误输 " + record.errors + " 次，退格 " + record.backspaces + " 次" + replaced + "。</p><p>" + feedback + "</p>";
+    const corrections = record.errors || record.backspaces || replaced ?
+      "<p>误输 " + record.errors + " 次，退格 " + record.backspaces + " 次" + replaced + "。</p>" : "";
+    return heading + '<div class="results">' + scoreSummary + "</div>" + corrections + (feedback ? "<p>" + feedback + "</p>" : "");
   }
   function continuationFor(record) {
-    if (lessonId.startsWith("focus~")) return {returnToSource:true, label:originLabel(origin), note:"巩固片段已完成。按 R 可以再练一次。"};
+    if (lessonId.startsWith("focus~")) return {returnToSource:true, label:originLabel(origin), note:"巩固片段已完成。"};
     const base = lesson.originalId || lessonId;
     const unit = unitsFor(language).find(item => item.lessons.some(course => course.id === base));
     if (isArticle(language)) {
@@ -869,15 +866,15 @@
         if (next) return {id:next.id, label:unit.nextLabel, note:"接下来 · " + next.title};
       }
       if (lesson.format === "wordlist" || lesson.format === "vocabulary") {
-        return {returnToSource:true, label:originLabel(origin), note:(lesson.format === "wordlist" ? "这张词表" : "这个场景") + "已练完。按 R 可以再练一次。"};
+        return {returnToSource:true, label:originLabel(origin), note:(lesson.format === "wordlist" ? "这张词表" : "这个场景") + "已练完。"};
       }
-      return { returnToSource:true, label:originLabel(origin), note:"全文已完成，共 " + lesson.paragraphCount + " 段。按 R 可以重读再练。" };
+      return { returnToSource:true, label:originLabel(origin), note:"全文已完成，共 " + lesson.paragraphCount + " 段。" };
     }
     const mastery = learningProgress(history, language);
     const drill = route === "guided" && foundationIds.has(lessonId);
     if (drill && !mastery.completed.has(lessonId)) {
       if (round === 1 && qualifies(record)) {
-        return { id:lessonId, variant:2, label:"进入巩固练习", note:"第一轮已达标。接下来换一组材料，练习相同的键。" };
+        return { id:lessonId, variant:2, label:"进入巩固练习", note:"第一轮已达标，换组材料巩固指法。" };
       }
       return { id:lessonId, variant:round, label:"再练本轮", note:"本轮未达标。正确 " + record.correct +
         " / " + record.attempts + " 次，本轮目标为 " + minAccuracy + "%。" };
@@ -960,7 +957,7 @@
       if (comparison) break;
     }
     const findings = TypeInsights.weaknesses(items,recordScope);
-    function panel(reason, title, empty) {
+    function panel(reason, title) {
       const choices = findings.filter(e => reason === "slow" ? e.reason === "slow" : e.reason !== "slow");
       const rows = [], more = [];
       for (const kind of ["keys","words"]) {
@@ -977,14 +974,18 @@
           if (++shown === 3) break;
         }
       }
-      return '<section><h3>' + title + '</h3>' + (rows.join("") || '<p>' + empty + '</p>') +
+      if (!rows.length) return "";
+      return '<section><h3>' + title + '</h3>' + rows.join("") +
         (more.length ? '<details><summary>另有 ' + more.length + ' 项可巩固</summary>' + more.join("") + '</details>' : '') + '</section>';
     }
-    return '<section class="ability-report" aria-label="能力分析"><h2>能力分析</h2><section class="personal-comparison"><h3>和以前的自己比</h3>' +
-      (comparison ? comparisonHtml(comparison) : '<p>再完成一次同课、同轮的材料，就能对照速度、准确率和退格次数。</p>') +
-      '</section>' + (historyFilter === "zh" ? '<p>中文练习按候选词上屏，以字速、准确率和退格次数作同课比较。</p>' :
-      '<div class="ability-patterns">' + panel("miss","反复打错","还没有反复出现的误输。") +
-      panel("slow","经常打得慢","还没有稳定出现的慢键或慢词。") + '</div>') + '<details><summary>这些结果怎么算？</summary>' +
+    const patterns = historyFilter === "zh" ? "" :
+      panel("miss", "反复打错") + panel("slow", "经常打得慢");
+    return '<section class="ability-report" aria-label="能力分析">' +
+      (comparison ? '<section class="personal-comparison"><h2>同课对比</h2>' + comparisonHtml(comparison) + '</section>' :
+        '<p>再练一次相同的内容，就能对比速度、准确率和退格次数。</p>') +
+      (patterns ? '<div class="ability-patterns">' + patterns + '</div>' : "") +
+      '<details><summary>分析依据</summary>' +
+      '<p>只对比同一课、同一轮、同一版本的成绩。中文练习按候选词上屏，比较字速、准确率和退格次数。</p>' +
       '<p>每个类别取最近 20 次常规练习。一次打错后连续退格或重试，只算这个位置首次误输。键和英文单词分别统计，单词包括代码标识符。旧记录可用于同课对照和跨次误输计数。</p>' +
       '<p>速度只统计直接输入的键，单词看词内击键间隔。与自己本次练习的节奏比较，过滤输入法组词、批量输入、退格纠错和超过两秒的停顿。至少两次练习重复出现同一情况，才列入巩固。</p>' +
       '</details></section>';
@@ -996,7 +997,7 @@
     let html = "";
     if (!items.length) {
       const label = all ? "" : escape(langLabel(historyFilter));
-      html = '<div class="empty history-empty">' + icon("bars") + '<h2>还没有' + label + '训练记录</h2><p>完成一课后，回来查看速度和准确率，或重练刚才容易打错的片段。</p><button class="primary" id="first-practice">' + (all ? "去练习大厅选课" : "去" + label + "选课") + '</button></div>';
+      html = '<div class="empty history-empty">' + icon("bars") + '<h2>还没有' + label + '训练记录</h2><p>完成一次练习后，就能在这里查看成绩。</p><button class="primary" id="first-practice">' + (all ? "去大厅选课" : "去" + label + "选课") + '</button></div>';
     } else {
       const thirdStat = all ? ["已练主题",new Set(items.map(item => activities.modeFor(recordScope(item)))).size,"个"] :
         ["最快速度",items.reduce((best,item) => Math.max(best,item.cpm ?? item.wpm),0),historyFilter === "zh" ? "字/分" : "WPM"];

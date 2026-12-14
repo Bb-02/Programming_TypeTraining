@@ -11,39 +11,40 @@
 .history-empty > i { width: 36px; height: 36px; color: var(--accent); }
 .empty h2 { font-size: 21px; font-weight: 580; }
 .history-empty p { max-width: 32em; margin-inline: auto; }
-.summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 20px; border-block: 1px solid var(--border); }
-.summary-card { padding: 18px 0; background: none; box-shadow: none; border: 0; border-radius: 0; }
-.summary-card + .summary-card { padding-left: 20px; }
+.summary-grid {
+  display: flex; flex-wrap: wrap; gap: 14px var(--section-gap); align-items: baseline;
+  padding: 0 0 22px; margin-bottom: 24px; border-bottom: 1px solid var(--border);
+}
+.summary-card { display: flex; align-items: baseline; gap: 10px; }
 .summary-card span { font-size: 13px; color: var(--muted); }
-.summary-card b { display: block; margin-top: 6px; font: 500 clamp(20px, 2.6vw, 31px)/1.45 var(--mono); color: var(--ink); }
+.summary-card b { font: 500 22px/1.35 var(--mono); color: var(--ink); }
 .summary-card b small { font: 12px var(--ui); color: var(--muted); }
 .history-head { font-size: 14px; font-weight: 550; color: var(--muted); margin: 24px 0 8px; }
-.ability-report h2 { margin: 0 0 12px; font-size: 20px; }
-.ability-report h3, .personal-comparison h3 { font-size: 15px; margin: 0 0 8px; }
+.ability-report { border-bottom: 1px solid var(--border); padding-bottom: 20px; }
+.ability-report h2 { font-size: 20px; font-weight: 590; margin-bottom: 8px; }
+.ability-report h3 { font-size: 15px; margin: 0 0 8px; }
 .ability-report p, .personal-comparison p { color: var(--muted); font-size: 13px; line-height: 1.65; }
-.personal-comparison, .ability-patterns > section {
-  background: var(--surface); border: 1px solid var(--faint); border-radius: 9px; padding: 14px 16px; min-width: 0;
-}
+.personal-comparison, .ability-patterns > section { min-width: 0; }
 .personal-comparison .comparison-caption { color: var(--ink); font-weight: 550; }
 .comparison-metrics { display: flex; gap: 12px 28px; flex-wrap: wrap; margin-top: 10px; }
 .comparison-metrics small, .insight-drill small { display: block; font: 12px var(--ui); color: var(--muted); }
 .comparison-metrics span { font: 14px var(--mono); }
 @media (min-width: 850px) {
-  .ability-report > .personal-comparison { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
-  .ability-report .comparison-metrics { grid-column: 2; grid-row: 1 / span 3; align-self: center; justify-content: space-around; }
+  .ability-report > .personal-comparison { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--section-gap); }
+  .ability-report .comparison-metrics { grid-column: 2; grid-row: 1 / span 3; align-self: center; gap: var(--section-gap); margin-top: 0; }
   .ability-report .comparison-metrics span { font-size: 16px; }
 }
 .comparison-metrics .improved, .insight-drill > span:last-child { color: var(--accent); }
-.ability-patterns { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,250px),1fr)); gap: 10px; margin-top: 10px; }
+.ability-patterns { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,250px),1fr)); gap: 18px var(--section-gap); margin-top: 24px; }
 .insight-drill { display: flex; width: 100%; justify-content: space-between; gap: 10px; align-items: center;
-  padding: 8px 3px; text-align: left; border-top: 1px solid var(--faint); }
+  padding: 10px 0; text-align: left; border-top: 1px solid var(--faint); }
 .insight-drill:hover { background: var(--raised); }
 .insight-drill b { font: 550 15px var(--mono); overflow-wrap: anywhere; }
 .insight-drill small { margin-top: 4px; }
 .insight-drill > span:last-child { font-size: 13px; white-space: nowrap; }
 .ability-report > details { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
 .ability-report summary { width: fit-content; cursor: pointer; padding-block: 3px; }
-.history-row { display: flex; width: 100%; text-align: left; align-items: center; gap: 18px; padding: 12px 8px; margin: 0; background: transparent; border: 0; border-bottom: 1px solid var(--faint); }
+.history-row { display: flex; width: 100%; text-align: left; align-items: center; gap: 18px; padding: 12px 0; margin: 0; background: transparent; border: 0; border-bottom: 1px solid var(--faint); }
 .history-row time { font: 12px var(--mono); color: var(--dim); }
 .history-row .record-name { flex: 1; }
 .history-row small { display: block; margin-top: 5px; font: 12px/1.5 var(--ui); color: var(--muted); }
@@ -52,7 +53,9 @@
 
 @container (max-width: 410px) {
   .word-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .summary-card + .summary-card { padding-left: 4px; }
+  .summary-grid { justify-content: space-between; gap: 12px; }
+  .summary-card { display: grid; gap: 2px; }
+  .summary-card b { font-size: 17px; }
   .history-row { gap: 10px; }
   .history-row > i { display: none; }
 }

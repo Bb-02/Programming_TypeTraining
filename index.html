@@ -82,8 +82,6 @@
           <button type="button" id="workspace-back" class="toolbar-link" hidden><i data-icon="forward"></i><span></span></button>
           <button type="button" id="menu" aria-label="打开快速换课" aria-haspopup="dialog" aria-expanded="false" aria-controls="sidebar" aria-keyshortcuts="Alt+M" title="打开快速换课（Alt+M）"><i data-icon="book"></i><span class="menu-full">快速换课</span><span class="menu-short">选课</span></button>
           <button type="button" id="home-history" aria-label="训练记录" title="训练记录"><i data-icon="bars"></i><span>训练记录</span></button>
-          <span class="offline"><span></span>离线模式</span>
-          <b class="vr"></b>
           <div class="head-actions" hidden>
             <label class="select-wrap">
               <i data-icon="bars"></i>
@@ -102,11 +100,11 @@
         <div class="page-head">
           <div class="page-heading">
             <h1 id="page-title">练习大厅</h1>
-            <p id="page-sub">选择一个主题，再到章节目录挑选课程。</p>
+            <p id="page-sub"></p>
           </div>
           <div class="stats" role="group" aria-label="本次练习数据">
             <div class="stat">
-              <div class="stat-label">打字速度</div>
+              <div class="stat-label">速度</div>
               <div class="stat-value">
                 <strong id="wpm">0</strong>
                 <span id="speed-unit">WPM</span>
@@ -120,14 +118,14 @@
               </div>
             </div>
             <div class="stat">
-              <div class="stat-label">输入进度</div>
+              <div class="stat-label">进度</div>
               <div class="stat-value">
                 <strong id="progress">0</strong>
                 <span id="progress-total"></span>
               </div>
             </div>
             <div class="stat">
-              <div class="stat-label">练习用时</div>
+              <div class="stat-label">用时</div>
               <div class="stat-value">
                 <strong id="elapsed">00:00</strong>
               </div>
@@ -255,7 +253,7 @@
             <section class="mapping" aria-labelledby="mapping-title">
               <div class="keyboard-inner">
                 <div class="reading-head">
-                  <div class="panel-title"><i data-icon="keyboard"></i><h2 id="mapping-title">键位引导</h2></div>
+                  <h2 class="sr-only" id="mapping-title">键位引导</h2>
                   <div class="mapping-tools">
                     <button id="toggle-article-keys" type="button" aria-expanded="false" aria-controls="keyboard" hidden>显示键盘</button>
                     <label class="sound-control"><span>击键音</span><select id="sound-level" aria-label="击键与结算音效"><option value="off">关闭</option><option value="soft">小</option><option value="normal">中</option><option value="loud">大</option></select></label>
@@ -273,14 +271,11 @@
             </section>
           </div>
           <aside class="guide panel" aria-labelledby="guide-title">
-            <div class="panel-title">
-              <i data-icon="book"></i>
-              <h2 id="guide-title">课程指引</h2>
-              <span id="lesson-no" class="lesson-no"></span>
-            </div>
+            <h2 id="guide-title" class="sr-only">课程指引</h2>
             <div class="guide-body">
               <div class="guide-route">
                 <span class="step-label" id="step-label"></span>
+                <span id="lesson-no" class="lesson-no"></span>
                 <div class="guide-steps" id="guide-steps" aria-hidden="true"></div>
               </div>
               <h3 id="lesson-title"></h3>
