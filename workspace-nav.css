@@ -42,7 +42,7 @@ body:has(#dashboard:not([hidden])) #menu { display: none; }
 .top-actions #menu { color: var(--accent); font-weight: 540; }
 .top-actions #menu:hover, .top-actions #menu[aria-expanded=true] { background: var(--raised); }
 body:has(#practice:not([hidden])) #crumb { display: none; }
-body:has(#practice:not([hidden])) .topbar { padding-inline: max(var(--page-gutter), calc((100% - 1660px) / 2 + var(--page-gutter))); }
+body:has(#practice:not([hidden])) .topbar { padding-inline: max(var(--page-gutter), (100% - var(--practice-width)) / 2); }
 .top-actions .vr:has(+ #open-settings[hidden]) { display: none; }
 
 #sidebar.sidebar {

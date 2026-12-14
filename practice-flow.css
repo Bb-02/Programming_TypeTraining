@@ -8,7 +8,7 @@
 #example-program { margin-top: 8px; }
 #io-example small { display: block; margin-top: 8px; color: var(--muted); }
 :is(#io-example, #statement-reference) pre { margin: 4px 0 0; padding: 6px 9px; background: var(--well); color: var(--ink); border-radius: 4px; font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-main:has(#practice:not([hidden])) { max-width: 1660px; }
+main:has(#practice:not([hidden])) { max-width: calc(var(--practice-width) + 2 * var(--page-gutter)); }
 #practice {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(215px, 18vw, 275px);
@@ -46,11 +46,16 @@ main:has(#practice:not([hidden])) { max-width: 1660px; }
   box-shadow: none;
 }
 body.wide #practice { grid-template-columns: minmax(0, 1fr); --editor-limit: min(45vh, 485px); }
-#practice[data-layout="single"] .statement-drill .code-line {
-  justify-content: flex-start;
-  padding-inline: clamp(20px, 4vw, 64px);
+#practice[data-layout="single"] .statement-drill .source {
+  /* One shared start for the whole drill, with room to scroll long lines. */
+  min-width: min(100%, var(--statement-measure));
 }
-body.wide main:has(#practice:not([hidden])) { max-width: 1430px; }
+body.wide .shell { display: flex; flex-direction: column; }
+body.wide main:has(#practice:not([hidden])) {
+  width: 100%;
+  max-width: 1430px;
+  padding-block: clamp(12px, 2vh, 24px);
+}
 
 .practice-surface .tk-training { width: 100%; }
 .mapping {
@@ -72,6 +77,22 @@ body.wide main:has(#practice:not([hidden])) { max-width: 1430px; }
   main:has(#practice:not([hidden])) h1 { font-size: clamp(26px, 2.3vw, 38px); }
   .mapping .tk-key { height: clamp(31px, min(5cqi, 5.45vh), 56px); }
   #practice[data-layout="single"] .tk-key { height: clamp(34px, min(6.2cqi, 7.5vh), 70px); }
+}
+/* Single-line drills have room above the keyboard. Keep long readings
+   close to the toolbar so the last row of keys stays in view. */
+@media (min-width: 1000px) {
+  body:has(#practice:not([hidden])) .topbar { min-height: clamp(44px, 10vh - 35px, 59px); }
+  body:not(.wide) main:has(#practice[data-layout="single"]:not([hidden])) {
+    padding-top: clamp(12px, 15vh - 86px, 84px);
+  }
+  main:has(#practice[data-layout="single"]:not([hidden])) .page-head {
+    margin-bottom: clamp(12px, 5vh - 22px, 32px);
+  }
+  #practice[data-layout="single"] #code { padding-block: clamp(18px, 6vh - 26px, 42px); }
+  #practice[data-layout="single"] .keyboard-inner { row-gap: clamp(4px, 3vh - 18px, 14px); }
+  #practice[data-layout="single"] .mapping { padding-top: clamp(6px, 3vh - 16px, 16px); }
+  .guide-options { gap: clamp(9px, 2vh - 6px, 16px); }
+  .guide :is(#io-example, #statement-reference) { padding-block: clamp(9px, 3vh - 14px, 18px) 0; }
 }
 .reading-head { display: contents; }
 .mapping-tools { grid-area: tools; display: flex; align-items: center; gap: 12px; }
@@ -190,7 +211,7 @@ body.wide main:has(#practice:not([hidden])) { max-width: 1430px; }
 .finish-options select { color-scheme: dark; padding: 4px; background: var(--well); border: 1px solid var(--border); border-radius: 4px; }
 .finish-options button, #finish-countdown { color: var(--muted); }
 #finish-countdown { display: block; width: 100%; margin-top: 10px; font-size: 12px; color: var(--accent); }
-@media (max-width: 1090px) {
+@media (width < 1000px) {
   #practice { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .guide {
     display: grid;

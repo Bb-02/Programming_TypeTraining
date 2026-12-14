@@ -57,6 +57,11 @@
       }
       const fragment = document.createDocumentFragment();
       const lines = material.text.replace(/\r\n?/g, "\n").split("\n");
+      if (material.statementDrill) {
+        // Reserve space once per lesson, including wide comments and the Enter cue.
+        const columns = lines.map(line => line.replace(/[^\x00-\x7f]/gu, "  ").length + 1);
+        code.style.setProperty("--statement-measure", Math.max(...columns) + "ch");
+      } else code.style.removeProperty("--statement-measure");
       const stageStarts = lines.length === 1 && material.stages?.length > 1
         ? new Set(material.stages.map(stage => stage.start)) : null;
       lines.forEach((line, lineIndex) => {
@@ -269,7 +274,7 @@
     scroll.addEventListener("scroll", () => {
       if (!annotation.hidden) locate();
     }, { passive: true });
-    const followReflow = () => locate(scroll.classList.contains("article-reader") && document.activeElement === field);
+    const followReflow = () => locate(document.activeElement === field);
     const reflowObserver = new ResizeObserver(followReflow);
     reflowObserver.observe(scroll);
     document.fonts?.ready.then(followReflow);

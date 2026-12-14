@@ -131,6 +131,7 @@ async function run() {
       assert.equal(await value("#progress-total"), "/ " + sheet.characterCount);
     }
     const viewport = (width, height) => cdp("Emulation.setDeviceMetricsOverride", {width,height,deviceScaleFactor:1,mobile:false});
+    const bounds = selector => evaluate("document.querySelector(" + JSON.stringify(selector) + ").getBoundingClientRect().toJSON()");
     const entry = pathToFileURL(path.resolve(__dirname, "..", "index.html")).href;
     await cdp("Runtime.enable");
     await viewport(1360,815);
@@ -139,6 +140,8 @@ async function run() {
     assert.equal(await evaluate("document.querySelector('#sidebar').getBoundingClientRect().width"), 0);
     assert.equal(await focused(), "home-keyboard");
     assert.match(await value("#page-sub"), /键盘基础/);
+    await viewport(1280,650);
+    assert.ok((await bounds("#dashboard")).bottom <= 650, "New learner guidance and cards fit a short window");
     assert.equal(await value("#home-programming .home-code-file"), "main.cpp");
     await key("ArrowDown", "ArrowDown", 40);
     assert.equal(await focused(), "home-chinese", "Down follows the column of the two-column lobby");
@@ -535,8 +538,12 @@ async function run() {
     await click("#workspace-home");
     assert.equal(await focused(), "home-chinese");
     assert.equal(await value("#page-sub"), "", "First-time guidance disappears after a recorded practice");
+    await viewport(1706,994);
+    const lobby = await bounds("#dashboard");
     await click("#home-programming .home-code");
     assert.ok(await pageIs("topic"));
+    assert.equal((await bounds(".topic-columns")).width, lobby.width, "Browsing pages share their content edges");
+    await viewport(1360,815);
     async function switchProgram(lang) {
       await evaluate("(()=>{const select=document.querySelector('#dashboard-language');select.value=" +
         JSON.stringify(lang) + ";select.dispatchEvent(new Event('change',{bubbles:true}))})()");
@@ -586,6 +593,18 @@ async function run() {
     }
     await openRecommendedLesson();
     assert.match(await value("#code"), /int main\(\)/);
+    await viewport(1706,994);
+    const surface = await bounds(".practice-surface");
+    assert.ok(surface.left > lobby.left / 2 && surface.left <= lobby.left, "Keep a margin around the wider typing area");
+    assert.ok((await bounds("#code .here")).left > surface.left + surface.width / 5, "Short statements sit over the keyboard");
+    await click("#expand");
+    const focus = await bounds(".practice-surface");
+    assert.ok(Math.abs(focus.top - (994 - focus.bottom)) < 3, "Focus mode centers the editor and keyboard together");
+    await click("#expand");
+    await viewport(1024,768);
+    assert.ok((await bounds(".guide")).left >= (await bounds(".practice-surface")).right);
+    assert.ok((await bounds("#keyboard")).bottom <= 768);
+    await viewport(1360,815);
     await click("#io-example summary");
     assert.match(await value("#example-out"), /Ready/);
     await click("#workspace-topic");
@@ -601,6 +620,7 @@ async function run() {
     assert.doesNotMatch(await value("#code"), /#include/);
     const visibleSentence = () => value("#code .code-line:not([hidden]) .source");
     assert.equal(await visibleSentence(), "counts.clear();");
+    const startX = (await bounds("#code .here")).left;
     await insert("counts.clear();");
     await key("Enter", "Enter", 13);
     assert.equal(await visibleSentence(), "counts.clear();");
@@ -611,6 +631,7 @@ async function run() {
     await insert("counts.clear();");
     await key("Enter", "Enter", 13);
     assert.equal(await visibleSentence(), "++counts[id];");
+    assert.ok(Math.abs((await bounds("#code .here")).left - startX) < 1, "Statements of different lengths share their starting column");
     assert.equal(await evaluate("document.querySelectorAll('#code .code-line:not([hidden])').length"), 1);
     assert.equal(await evaluate("document.querySelector('#completion').open"), false);
     assert.equal(await evaluate("document.querySelector('#step-body').hidden"), true);
@@ -922,6 +943,23 @@ async function run() {
     await click("#dialog-actions button.primary");
     assert.equal(await value("#progress"), "0");
     await checkWordlistLayout(en);
+    // Shrinking the window mid-sentence must reveal the cursor without a keystroke.
+    await viewport(1706,994);
+    await click("#workspace-home");
+    await click("#home-programming");
+    await switchProgram("java");
+    await click("[data-topic-chapter]");
+    await click('[data-topic-lesson="program-entry"]');
+    const prefix = "public static void main(String[] args)";
+    await insert(prefix);
+    await viewport(390,750);
+    await eventually(async () => {
+      const clip = await bounds("#editor-scroll");
+      const target = await bounds("#code .here");
+      return clip.width < 390 && target.left >= clip.left && target.right <= clip.right;
+    });
+    assert.equal(await value("#progress"), String(prefix.length));
+    assert.ok(await evaluate("document.querySelector('#editor-scroll').scrollLeft > 0 && scrollX === 0"));
     assert.deepEqual(exceptions, [], "No uncaught browser exceptions");
     console.log("PASS dedicated settings, independent audio previews, old sound preferences, keyboard return to practice, offline courses, narrow navigation, drafts, history and bilingual IME");
   } finally {
