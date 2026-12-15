@@ -103,7 +103,7 @@
       return button;
     });
     list.append(...cards);
-    host.replaceChildren(list);
+    host.prepend(list);
 
     const previews = Object.fromEntries(cards.map(card => [card.dataset.mode, card.querySelector(".home-specimen")]));
     previews.keyboard.innerHTML = `
@@ -136,16 +136,21 @@
       }
     }
 
-    list.addEventListener("keydown", event => {
+    const extras = Array.from(host.querySelectorAll(".home-extras button"));
+    const choices = [...cards, ...extras];
+    let lastColumn = 0;
+    host.addEventListener("keydown", event => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return;
-      const index = cards.indexOf(event.target);
+      const index = choices.indexOf(event.target);
       if (index < 0) return;
       const columns = getComputedStyle(list).gridTemplateColumns.split(" ").length;
-      const destinations = { ArrowRight:index + 1, ArrowLeft:index - 1, ArrowDown:index + columns, ArrowUp:index - columns,
-        Home:0, End:cards.length - 1 };
+      if (index < cards.length) lastColumn = index % columns;
+      const destinations = { ArrowRight:index + 1, ArrowLeft:index - 1, ArrowDown:index + columns,
+        ArrowUp:index === cards.length ? cards.length - columns + Math.min(lastColumn, columns - 1) : index - columns,
+        Home:0, End:choices.length - 1 };
       if (!Object.hasOwn(destinations, event.key)) return;
       event.preventDefault();
-      cards[Math.max(0, Math.min(cards.length - 1, destinations[event.key]))].focus();
+      choices[Math.max(0, Math.min(choices.length - 1, destinations[event.key]))].focus();
     });
 
     return { render, focusPrimary() { selected.focus(); } };

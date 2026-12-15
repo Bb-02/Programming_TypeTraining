@@ -117,7 +117,7 @@
       byId("workspace-topic").textContent = name;
       byId("workspace-topic").hidden = !["practice", "history"].includes(next.page) || next.allHistory;
       byId("workspace-topic").title = "查看" + name + "的章节";
-      const leaf = {topic:name, history:"训练记录", practice:next.lessonTitle, settings:"设置"}[next.page] || "练习大厅";
+      const leaf = {topic:name, history:"训练记录", practice:next.lessonTitle, settings:"设置", speed:"打字测速"}[next.page] || "练习大厅";
       byId("crumb").textContent = leaf;
       byId("crumb").title = leaf;
       back.hidden = !next.backLabel;
@@ -125,7 +125,7 @@
       back.title = next.backLabel || "";
       byId("directory-title").textContent = name;
       byId("menu").hidden = next.page !== "practice";
-      byId("home-history").hidden = next.page === "history" || next.page === "settings" || next.fromRecords;
+      byId("home-history").hidden = ["history", "settings", "speed"].includes(next.page) || next.fromRecords;
       byId("open-settings").hidden = next.page === "settings";
       const path = next.units.flatMap(group => group.lessons);
       const count = path.filter(item => next.completed.has(item.id)).length;

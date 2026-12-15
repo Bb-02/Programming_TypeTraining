@@ -17,7 +17,7 @@
   function wordIndex(entry, cursor) {
     return TypeArticles.wordStarts(entry).findLastIndex(start => start <= cursor);
   }
-  const pageNames = { dashboard:"练习大厅", topic:"章节目录", practice:"跟打练习", history:"训练记录", settings:"设置" };
+  const pageNames = { dashboard:"练习大厅", topic:"章节目录", practice:"跟打练习", history:"训练记录", settings:"设置", speed:"打字测速" };
   const paths = {
     home: "m3 10 9-7 9 7v10H3z M9 20v-7h6v7",
     terminal: "M4 4h16v16H4z M7 9l3 3-3 3m6 0h4",
@@ -208,6 +208,8 @@
   const completion = TypeCompletion.create({ onPolicyChange:changePolicy });
   completion.setPolicy(read("afterLesson", "ask"));
   $("after-lesson").onchange = () => changePolicy($("after-lesson").value);
+  const speed = TypeSpeedView.create({read, write, sound, onExit:returnToOrigin});
+  $("home-speed").onclick = () => navigate("speed", undefined, {from:viewLocation("#home-speed")});
   const dashboard = TypeDashboard.create({
     host: $("dashboard"),
     onMode(mode) {
@@ -244,7 +246,7 @@
     }
   });
   const workspaceNav = TypeWorkspaceNav.create({
-    onHome:() => navigate("dashboard"),
+    onHome:() => page === "speed" ? returnToOrigin() : navigate("dashboard"),
     onTopic:() => openTopic(false),
     onSearch:() => openTopic(true),
     onHistory:() => navigate("history", undefined, {historyFilter:page === "dashboard" ? "all" : currentScope()}),
@@ -672,6 +674,7 @@
     return here;
   }
   function originLabel(view) {
+    if (view?.page === "speed") return "返回测速";
     if (view?.page === "practice") return "返回练习";
     if (view?.page === "history") return "返回训练记录";
     if (view?.listing?.query?.trim()) return "返回搜索结果";
@@ -698,7 +701,7 @@
     const target = view.focus && document.querySelector(view.focus);
     const section = target?.closest(".topic-drill-group details, .ability-patterns details");
     if (section) section.open = true;
-    if (target?.offsetWidth) target.focus({preventScroll:true});
+    if (page !== "speed" && target?.offsetWidth) target.focus({preventScroll:true});
     window.scrollTo({top:view.scroll || 0, behavior:"instant"});
   }
   function returnToOrigin() {
@@ -726,8 +729,9 @@
     if (previous === "settings" && next !== "settings") settings.stopPreview();
     if (!options.restoring) {
       storeLocation(oldLocation);
-      if (next !== previous) origin = ["practice", "history", "settings"].includes(next) ? oldLocation : null;
+      if (next !== previous) origin = ["practice", "history", "settings", "speed"].includes(next) ? oldLocation : null;
     }
+    if (previous === "speed" && next !== "speed") speed.leave(next === "settings");
     if (next !== "practice" && previous === "practice") {
       reactions.stop();
       if (state.status === "running") engine.pause("blur");
@@ -790,6 +794,7 @@
       followKey(state);
     }
     if (page === "dashboard") dashboard.focusPrimary();
+    else if (page === "speed") speed.enter(previous === "settings");
     else if (page === "topic") topic.focusOverview();
     else if (page !== "practice" && (fromDrawer || previous !== page)) {
       $("page-title").tabIndex = -1;

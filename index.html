@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="src/styles/topic-dashboard.css">
     <link rel="stylesheet" href="src/styles/settings.css">
     <link rel="stylesheet" href="src/styles/window-frame.css">
+    <link rel="stylesheet" href="src/styles/speed.css">
     <script defer src="src/ui/window-frame.js"></script>
     <script defer src="src/content/courses.js"></script>
     <script defer src="src/content/programming/development-courses.js"></script>
@@ -50,6 +51,8 @@
     <script defer src="src/ui/topic-dashboard.js"></script>
     <script defer src="src/ui/workspace-nav.js"></script>
     <script defer src="src/ui/settings.js"></script>
+    <script defer src="src/practice/speed-test.js"></script>
+    <script defer src="src/ui/speed.js"></script>
     <script defer src="src/app.js"></script>
     <script defer src="src/ui/update-settings.js"></script>
   </head>
@@ -135,7 +138,77 @@
           </div>
           <button type="button" id="settings-back" class="secondary"><i data-icon="forward"></i><span class="settings-back-label">返回</span></button>
         </div>
-        <section id="dashboard" aria-label="练习大厅"></section>
+        <section id="dashboard" aria-label="练习大厅">
+          <div class="home-extras" role="group" aria-label="挑战">
+            <button id="home-speed" class="home-banner" type="button">
+              <svg class="race-art" aria-hidden="true" viewBox="0 0 420 128" fill="none">
+                <defs>
+                  <linearGradient id="lane"><stop stop-color="#72e9c6" stop-opacity="0"/><stop offset="1" stop-color="#72e9c6"/></linearGradient>
+                  <linearGradient id="dial" x2="1" y2=".2"><stop stop-color="#4ea79d"/><stop offset=".7" stop-color="#a5f5d8"/><stop offset="1" stop-color="#ffce82"/></linearGradient>
+                  <pattern id="race-grid" width="32" height="32" patternUnits="userSpaceOnUse" patternTransform="skewX(-24)"><path fill="#87dfc4" d="M0 0h16v16H0zM16 16h16v16H16z"/></pattern>
+                </defs>
+                <path fill="url(#race-grid)" opacity=".12" d="M245 0h148l-57 128H188z"/>
+                <g transform="skewX(-24)" fill="url(#lane)">
+                  <path d="M40 40h170v3H40zM5 62h215v7H5zM82 87h155v3H82zM320 29h78v3h-78zM325 80h102v5H325z" opacity=".5"/>
+                  <path d="M95 50h120v2H95zM55 76h130v4H55zM345 61h38v3h-38z"/>
+                </g>
+                <g transform="translate(236 84)">
+                  <path d="M-69 16a71 71 0 1 1 138 0" stroke="#112024" stroke-width="9"/>
+                  <path d="M-69 16a71 71 0 1 1 138 0" stroke="url(#dial)" stroke-width="7" stroke-linecap="round"/>
+                  <path d="M-58 10a59 59 0 1 1 116 0" stroke="#a8e4d2" stroke-width="7" stroke-dasharray="2 7.2"/>
+                  <path d="M-47 8a48 48 0 1 1 94 0" stroke="#6ea39a" opacity=".45" stroke-width="1.5"/>
+                  <path class="speed-needle" d="M-10 3L44 -37 1 9Z" fill="#ffcc89"/>
+                  <circle r="10" fill="#152828" stroke="#b1f2dc" stroke-width="4"/>
+                </g>
+              </svg>
+              <span class="banner-copy"><strong>打字测速</strong><span id="speed-invite">英文、中文或代码，挑战你的手速。</span></span>
+              <span class="banner-action">开始测速<i data-icon="forward"></i></span>
+            </button>
+          </div>
+        </section>
+        <section id="speed" hidden aria-label="打字测速">
+          <div class="race-controls">
+            <div id="race-modes" role="group" aria-label="测速内容">
+              <button data-speed="en">英文</button><button data-speed="zh">中文</button><button data-speed="code">代码</button>
+            </div>
+            <select id="race-lang" aria-label="测速代码语言" hidden>
+              <option value="cpp">C++</option><option value="python">Python</option><option value="java">Java</option><option value="c">C</option>
+            </select>
+            <div id="race-times" role="group" aria-label="测速时长">
+              <button>15</button><button>30</button><button>60</button><button>120</button><span>秒</span>
+            </div>
+          </div>
+          <div class="race-board">
+            <div class="race-stats">
+              <span class="race-time"><b id="race-left"></b> 秒</span>
+              <span id="race-wpm-group" title="平均每 5 个正确字符算 1 个标准词，含空格和换行"><b id="race-wpm">0</b> WPM</span>
+              <span><b id="race-rate">0</b> <span id="race-unit">字符/分</span></span>
+              <span><b id="race-accuracy">100</b>% 准确率</span>
+            </div>
+            <div class="race-track"><span></span></div>
+            <div id="race-play">
+              <div id="race-viewport">
+                <div id="race-text" aria-hidden="true"></div>
+                <textarea id="race-input" aria-label="测速输入区" aria-describedby="race-tip" autocomplete="off" autocapitalize="off" spellcheck="false" rows="1"></textarea>
+              </div>
+              <div id="race-tip"></div>
+            </div>
+            <div id="race-report" hidden>
+              <h2 id="race-title" tabindex="-1"></h2>
+              <p id="race-detail"></p>
+              <div class="race-graph">
+                <span id="race-chart-label"></span>
+                <svg id="race-chart" viewBox="0 0 800 90" preserveAspectRatio="none" role="img" aria-label="本局平均速度变化曲线"></svg>
+                <div><span>1 秒</span><span id="race-end"></span></div>
+              </div>
+            </div>
+          </div>
+          <div class="race-actions">
+            <span id="race-best"></span>
+            <button id="race-again"><i data-icon="restart"></i><span>换一组</span><kbd>Tab</kbd></button>
+            <button id="race-home">返回大厅 <kbd>Esc</kbd></button>
+          </div>
+        </section>
         <section id="topic" aria-label="章节与课程" hidden></section>
         <section id="settings" aria-labelledby="page-title" hidden>
           <section class="settings-panel sound-panel" aria-labelledby="settings-audio-title">
