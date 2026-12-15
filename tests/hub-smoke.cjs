@@ -391,6 +391,7 @@ async function run() {
     assert.match(await value("#page-sub"), /48 个词/);
     await checkWordlistLayout(zh);
     assert.equal(await value("#speed-unit"), "字/分");
+    assert.match(await evaluate("document.querySelector('#wpm').closest('.stat').title"), /含标点/);
     assert.equal(await evaluate("document.querySelector('#keyboard').getBoundingClientRect().height"), 0);
     async function checkChineseInputAnchor() {
       const geometry = await evaluate(`(() => {

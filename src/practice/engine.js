@@ -75,7 +75,9 @@
       onChange(snapshot(), gesture);
     }
 
-    function startClock() {
+    function startClockOnEdit() {
+      // An IME candidate may arrive after blur. Keep that edit, but stay paused.
+      if (startedAt !== null || status === 'paused') return;
       status = 'running';
       startedAt = performance.now();
       tick = setInterval(notify, 250);
@@ -156,8 +158,8 @@
     function resume() {
       if (status !== 'paused') return;
       pausedBy = '';
-      if (attempts || accumulated) startClock();
-      else status = 'ready';
+      // Focus makes the draft editable. Only the next edit resumes its clock.
+      status = attempts || accumulated ? 'running' : 'ready';
       syncField();
       notify();
     }
@@ -197,7 +199,7 @@
 
     function append(value, finishComposition = false, direct = true) {
       if (!editable(finishComposition) || !value) return;
-      if (status === 'ready') startClock();
+      startClockOnEdit();
       const priorErrors = errors;
       const priorReplaced = replacedErrors;
       const measure = direct && !finishComposition && value.length === 1 && !wrong && status === 'running';
@@ -232,6 +234,7 @@
       tracker?.interrupt();
       const source = wrong || text.slice(0, index);
       if (!source) return;
+      startClockOnEdit();
       const last = source.charCodeAt(source.length - 1);
       const size = last >= 0xdc00 && last <= 0xdfff && source.length >= 2 ? 2 : 1;
       if (wrong) wrong = wrong.slice(0, -size);
@@ -309,8 +312,8 @@
       tracker?.interrupt();
       composing = true;
       compositionVersion++;
-      if (status === 'ready') {
-        startClock();
+      if (startedAt === null) {
+        startClockOnEdit();
         notify();
       }
     }

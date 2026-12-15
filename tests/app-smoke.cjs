@@ -438,6 +438,9 @@ function exerciseBrowser() {
     expect(!get('#completion').open && records().length === initialCount, 'The last passage still waits for its final key');
     type(lesson.code.at(-1));
     const results = records();
+    const speedHint = get('#wpm').closest('.stat').title;
+    expect(speedHint.includes('字符/分') && speedHint === get('#finish-score .results > div').title,
+      'Live and completed speed hints agree on retained characters per minute');
     expect(get('#completion').open && results.length === initialCount + 1 &&
       results.some(record => record.errors === 1 && record.backspaces === 2 && record.elapsedMs >= 1000),
       'Exactly one score includes the time and corrections from all four passages');
@@ -822,6 +825,9 @@ function exerciseBrowser() {
     expect(parseFloat(getComputedStyle(get('#code')).fontSize) > standardSize, 'Large code visibly increases glyph size');
     expect(document.activeElement === input() && get('#editor-scroll').dataset.inputState === 'running',
       'Returning from settings resumes typing at the same character');
+    await wait(1150);
+    expect(get('#elapsed').textContent === pausedTime, 'Refocusing the editor only resumes timing after an edit');
+    expect(get('#wpm').closest('.stat').title.includes('标准词'), 'The speed hint explains standard words');
     type('x');
     expect(Number(get('#accuracy').textContent) === 50, 'Mismatched key affects accuracy');
     keyIsLit('Backspace', 1, 0);

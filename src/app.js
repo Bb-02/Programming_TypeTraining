@@ -382,6 +382,13 @@
     const characters = Array.from(s.text.slice(0, s.index).replace(uncounted, "")).length;
     return Math.round(characters * 60000 / Math.max(1000, s.elapsedMs));
   }
+  function speedHint(s, chinese) {
+    if (chinese) return "本轮平均每分钟打对的字数，含标点，不计词表分隔空格和换行。";
+    const rate = s.elapsedMs >= 1000 && Number.isFinite(s.characters)
+      ? "本轮平均 " + Math.round(s.characters * 60000 / s.elapsedMs) + " 字符/分。"
+      : "WPM 表示每分钟输入的标准词数。";
+    return rate + "每 5 个保留下来的正确字符算 1 个标准词，含空格和换行。";
+  }
   function showState(s, gesture) {
     const previous = state;
     state = s;
@@ -401,6 +408,9 @@
     const article = isArticle(language);
     const visibleChars = article ? s.characters - (s.text.slice(0, s.index).split("\n").length - 1) : s.characters;
     textIfChanged($("wpm"), language === "zh" ? chineseCpm(s) : s.wpm);
+    const speedStat = $("wpm").closest(".stat");
+    const hint = speedHint(s, language === "zh");
+    if (speedStat.title !== hint) speedStat.title = hint;
     textIfChanged($("accuracy"), s.accuracy);
     textIfChanged($("progress"), article ? visibleChars : s.characters);
     textIfChanged($("elapsed"), duration(s.elapsedMs));
@@ -846,7 +856,8 @@
       ? "，原位替换 " + record.replacedErrors + " 个误输字符" : "";
     const scoreSummary = [
       [record.cpm ?? record.wpm, record.cpm != null ? "字/分" : "WPM"], [accuracyLabel(record), "准确率"], [duration(record.elapsedMs), "用时"]
-    ].map(([value, label]) => "<div><b>" + escape(value) + "</b><span>" + label + "</span></div>").join("");
+    ].map(([value, label], i) => "<div" + (i === 0 ? ' title="' + escape(speedHint(record, record.cpm != null)) + '"' : "") +
+      "><b>" + escape(value) + "</b><span>" + label + "</span></div>").join("");
     const feedback = misses.length ? "易错目标键　" + misses.map(([char,count]) => escape(readable(char)) + " × " + count).join("　") :
       record.errors ? "多输入的结尾字符也会计入错误数。" : "";
     const scope = recordScope(record);

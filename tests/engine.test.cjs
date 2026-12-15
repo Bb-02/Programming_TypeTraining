@@ -218,7 +218,7 @@ test('errors stay visible until corrected, and WPM uses net correct characters',
 });
 
 test('clock excludes pre-start, blur and manual-pause time', () => {
-  const { engine, type, event, advance } = exercise('abc');
+  const { engine, type, event, advance } = exercise('abcd');
   advance(60000);
   type('a');
   advance(1000);
@@ -235,9 +235,87 @@ test('clock excludes pre-start, blur and manual-pause time', () => {
   assert.equal(engine.snapshot().index, 2);
   assert.equal(engine.snapshot().status, 'paused');
   engine.resume();
-  advance(1000);
+  advance(30000);
   type('c');
+  assert.equal(engine.snapshot().elapsedMs, 3000);
+  advance(1000);
+  type('d');
   assert.equal(engine.snapshot().elapsedMs, 4000);
+});
+
+test('300 retained characters in one active minute give 60 WPM even after refocus and reopening a draft', () => {
+  const text = 'int n = 1;\n '.repeat(25);
+  let run = exercise(text);
+  for (let i = 0; i < text.length; i++) {
+    if (i === 100) {
+      run.event('blur');
+      run.advance(90000);
+      run.event('focus');
+      run.advance(30000);
+    }
+    if (i === 200) {
+      const draft = run.engine.checkpoint();
+      run = exercise(text);
+      assert.ok(run.engine.restore(text, draft));
+      run.engine.resume();
+      run.advance(30000);
+      assert.equal(run.engine.checkpoint().elapsedMs, 40000);
+    }
+    run.type(text[i]);
+    if (i < text.length - 1) run.advance(i === 298 ? 400 : 200);
+  }
+  assert.equal(run.results[0].elapsedMs, 60000);
+  assert.equal(run.results[0].characters, 300);
+  assert.equal(run.results[0].wpm, 60);
+  assert.equal(run.engine.snapshot().wpm, 60);
+});
+
+test('code drills include Enter and keep one clock across statements, including reading time', () => {
+  const context = vm.createContext({ window:{} });
+  for (const file of require('./sources.cjs').catalog) {
+    vm.runInContext(readFileSync(path.join(__dirname, '..', file), 'utf8'), context, { filename:file });
+  }
+  for (const lang of ['cpp', 'c', 'java', 'python']) {
+    const lesson = context.window.TypeCatalog.getLesson(lang, 'program-entry');
+    const chars = Array.from(lesson.code);
+    const breaks = chars.filter(ch => ch === '\n').length;
+    assert.ok(breaks > 0);
+    for (const readingTime of [0, 2000]) {
+      const run = exercise(lesson.code);
+      for (const ch of chars) {
+        run.advance(400);
+        run.type(ch, ch === '\n' ? 'insertLineBreak' : 'insertText');
+        if (ch === '\n') run.advance(readingTime);
+      }
+      const [record] = run.results;
+      const elapsed = (chars.length - 1) * 400 + breaks * readingTime;
+      assert.equal(record.characters, chars.length);
+      assert.equal(record.elapsedMs, elapsed);
+      assert.equal(record.wpm, Math.round((chars.length / 5) / (elapsed / 60000)));
+    }
+  }
+});
+
+test('Tab indentation and a correction resume timing, blocked paste and focus alone do not', () => {
+  const run = exercise('a\n    b');
+  run.type('a');
+  run.advance(1000);
+  run.type('\n');
+  run.event('blur');
+  run.event('focus');
+  run.type('    ', 'insertFromPaste');
+  run.advance(30000);
+  run.key('Tab');
+  run.advance(1000);
+  run.type('x');
+  run.engine.pause();
+  run.engine.resume();
+  run.advance(30000);
+  run.key('Backspace');
+  run.advance(1000);
+  run.type('b');
+  assert.equal(run.results[0].elapsedMs, 3000);
+  assert.equal(run.results[0].wpm, 28);
 });
 
 test('IME conversion ignores preedit and counts each committed code point once', async () => {
@@ -386,8 +464,12 @@ test('IME commit after losing focus is retained once and idle time stays exclude
   assert.equal(engine.snapshot().elapsedMs, 750);
   assert.equal(event('beforeinput', { inputType: 'insertText' }).defaultPrevented, true);
   event('focus');
+  advance(30000);
+  event('compositionstart');
   advance(250);
-  type('文');
+  field.value = '中文';
+  event('compositionend', { data: '文' });
+  await Promise.resolve();
   assert.equal(results[0].elapsedMs, 1000);
   assert.equal(results[0].attempts, 2);
 });
