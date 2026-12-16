@@ -6,7 +6,7 @@
 
 **写代码，少按几次退格。**
 
-一款免费的 Windows 离线打字练习软件。从找准 F 和 J，到一口气敲完一行代码。
+免费的 Windows 离线打字练习软件。从找准 F 和 J，到一口气敲完一行代码。也可以用 30 秒，和上一次的自己比一场。
 
 [**下载 Windows 安装版 · x64**](https://github.com/Bb-02/Programming_TypeTraining/releases/latest/download/Typecraft-Setup-x64.exe)　·　[免安装版](https://github.com/Bb-02/Programming_TypeTraining/releases/latest/download/Typecraft.exe)　·　[练习手册](docs/guide.md)　·　[反馈问题](https://github.com/Bb-02/Programming_TypeTraining/issues)　·　[参与开发](docs/development.md)
 
@@ -28,7 +28,7 @@
 | 刚学编程 | **编程练习 → 选语言 → 第 1 章**。从第一句输出开始，逐句复打，再连起来写。 |
 | 刷题时总卡在同一行 | 在选课页按 <kbd>/</kbd>，搜 `sort`、`stack` 或你经常写错的语句。 |
 | 想练日常输入 | **中文练习 / 英文练习**。从一张词表、一段对话或一篇故事开始。 |
-| 想测测手速 | 点大厅下方的 **打字测速**（v1.12.0 起），选 30 秒试试。按 Enter 再来一局，挑战自己的最佳成绩。 |
+| 想测测手速 | 点大厅下方的 **打字测速**，选中文或英文，试一局 30 秒。 |
 
 ![练习大厅里，四个课程入口下方是打字测速横幅](docs/screenshots/start.png)
 
@@ -59,13 +59,19 @@ std::sort(scores.begin(), scores.end());
 | :---: | :---: |
 | ![左手中指移到 D 键](docs/screenshots/foundation.png) | ![中文输入法跟打古文](docs/screenshots/classic.png) |
 
-中文和英文各有 **288 个词、8 组场景**。想读点有情节的，可以从英文短篇 *The Spare Key* 开始，也可以看看《暂且收押》里的县太爷，胡子怎么就掉到了状纸上。
+中文和英文各有 **10 张词表、640 个词、8 组场景**。每课 64 个词，每行 8 个。中文可以从「起床、穿衣、刷牙」一路打到「关灯、躺下、睡觉」。英文从 *is*、*be* 这样的短词练起，再试试 *stopped* 和 *running* 里的双写字母。
+
+想读点有情节的，可以从英文短篇 *The Spare Key* 开始，也可以看看《暂且收押》里的县太爷，胡子怎么就掉到了状纸上。
 
 ## 这次能追上 30 秒前的自己吗？
 
-从大厅下方进入 **打字测速**。结束后按 <kbd>R</kbd> 重打原题，看看自己在哪一秒反超。想换题就按 <kbd>Enter</kbd>。从 v1.13.0 起，还能在「训练记录」里挑出以前的一局，再跟当时的自己比一次。[查看测速趋势示例](docs/screenshots/speed-history.png)
+从大厅下方进入 **打字测速**。选中文或英文，时长有 15、30、60、120 秒。开始输入才计时，最后三秒会有轻声提醒，打开击键音就能听到。
 
-![英文 30 秒原题挑战，实线为本局，虚线为原局。图中使用演示数据](docs/screenshots/speed-result.png)
+**点「重打原题」，和自己赛一场。** 同一组词，同样的时间。上次第 10 秒卡住的那个词，这次一口气打完了？把鼠标移到曲线上，看看在哪一秒反超。想换一组词，按 <kbd>Enter</kbd> 就能再来一局。
+
+起步快，最后十秒总慢下来？在「训练记录 → 打字测速」展开「查看分析」，对比前、中、后段的速度，挑出反复打错的词直接巩固。[查看测速分析示例](docs/screenshots/speed-history.png)
+
+![英文 30 秒重打原题，实线为本局，虚线为原局。图中使用演示数据](docs/screenshots/speed-result.png)
 
 ## 今天比上次少改了几个字？
 
@@ -89,11 +95,13 @@ std::sort(scores.begin(), scores.end());
 - **[安装版](https://github.com/Bb-02/Programming_TypeTraining/releases/latest/download/Typecraft-Setup-x64.exe)** 会创建桌面和开始菜单快捷方式。想先试一试，也可以直接运行 **[免安装版](https://github.com/Bb-02/Programming_TypeTraining/releases/latest/download/Typecraft.exe)**。两种版本选一个即可。
 - **系统要求**　64 位 Windows、.NET Framework 4.8 和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。练代码无需安装编译器，程序不会执行你输入的代码。
 - **进度留在这台电脑上。** 未完成的练习可从上次的位置继续。成绩、偏好和能力分析保存在本地，无需联网练习。
-- **更新由你决定。** 在「设置 → 应用更新」查看改动。选择下载后，正在进行的练习会等本轮结束再重启。自动检查默认关闭，检查和下载更新时会连接 GitHub。
+- **已有旧版？** 打开「设置 → 应用更新 → 检查更新」，查看改动后点「下载并更新」。练习中会等本轮结束再重启，原来的快捷方式可以继续使用。自动检查默认关闭。[查看设置页](docs/screenshots/settings.png)
 
 ## 一起改进 Typecraft
 
-如果有一行代码你每次写都要退格，欢迎[把它告诉我们](https://github.com/Bb-02/Programming_TypeTraining/issues)。附上语言、想练的片段和容易卡住的地方就好。请先去掉私人信息和项目里的密钥。
+如果有一行代码你每次写都要退格，欢迎[把它告诉我们](https://github.com/Bb-02/Programming_TypeTraining/issues/new)。附上语言、想练的片段和容易卡住的地方就好。请先去掉私人信息和项目里的密钥。
+
+设置页也可以直接提交 Issue。遇到更新问题，请附上原版本、Windows 版本和卡住的步骤。用得顺手的话，欢迎给仓库点个 **Star**，让更多刚学编程的人找到它。
 
 [开发与构建](docs/development.md) · [课程与快捷键](docs/guide.md) · [设计记录](docs/design-review.md)
 

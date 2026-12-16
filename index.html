@@ -51,9 +51,11 @@
     <script defer src="src/ui/topic-dashboard.js"></script>
     <script defer src="src/ui/workspace-nav.js"></script>
     <script defer src="src/ui/settings.js"></script>
+    <script defer src="src/content/reading/speed-words.js"></script>
     <script defer src="src/practice/speed-test.js"></script>
     <script defer src="src/practice/speed-records.js"></script>
     <script defer src="src/ui/speed-report.js"></script>
+    <script defer src="src/ui/confetti.js"></script>
     <script defer src="src/ui/speed.js"></script>
     <script defer src="src/app.js"></script>
     <script defer src="src/ui/update-settings.js"></script>
@@ -134,7 +136,7 @@
           <button type="button" id="settings-back" class="secondary"><i data-icon="forward"></i><span class="settings-back-label">返回</span></button>
         </div>
         <section id="dashboard" aria-label="练习大厅">
-          <div class="home-extras" role="group" aria-label="挑战">
+          <div class="home-extras" role="group" aria-label="测速">
             <button id="home-speed" class="home-banner" type="button">
               <svg class="race-art" aria-hidden="true" viewBox="0 0 420 128" fill="none">
                 <defs>
@@ -156,7 +158,7 @@
                   <circle r="10" fill="#152828" stroke="#b1f2dc" stroke-width="4"/>
                 </g>
               </svg>
-              <span class="banner-copy"><strong>打字测速</strong><span id="speed-invite">英文、中文或代码，挑战你的手速。</span></span>
+              <span class="banner-copy"><strong>打字测速</strong><span id="speed-invite">测一测英文或中文打字速度。</span></span>
               <span class="banner-action">开始测速<i data-icon="forward"></i></span>
             </button>
           </div>
@@ -164,20 +166,23 @@
         <section id="speed" hidden aria-label="打字测速">
           <div class="race-controls">
             <div id="race-modes" role="group" aria-label="测速内容">
-              <button data-speed="en">英文</button><button data-speed="zh">中文</button><button data-speed="code">代码</button>
+              <button data-speed="en">英文</button><button data-speed="zh">中文</button>
             </div>
-            <select id="race-lang" aria-label="测速代码语言" hidden>
-              <option value="cpp">C++</option><option value="python">Python</option><option value="java">Java</option><option value="c">C</option>
+            <select id="race-kind" aria-label="测速模式" hidden>
+              <option value="">日常测速</option>
+              <optgroup label="特殊挑战"></optgroup>
             </select>
+            <span id="race-rule" hidden></span>
+            <div id="race-level" role="group" aria-label="中文词库" hidden></div>
             <div id="race-times" role="group" aria-label="测速时长">
               <button>15</button><button>30</button><button>60</button><button>120</button><span>秒</span>
             </div>
           </div>
           <div class="race-board">
             <div class="race-stats">
-              <span class="race-time"><b id="race-left"></b> 秒</span>
+              <span class="race-time"><b id="race-left"></b> <span id="race-left-unit">秒</span></span>
               <span id="race-pace" hidden></span>
-              <span id="race-wpm-group" title="平均每 5 个正确字符算 1 个标准词，含空格和换行"><b id="race-wpm">0</b> WPM</span>
+              <span id="race-wpm-group" title="平均每 5 个正确字符算 1 个标准词，含空格"><b id="race-wpm">0</b> WPM</span>
               <span><b id="race-rate">0</b> <span id="race-unit">字符/分</span></span>
               <span><b id="race-accuracy">100</b>% 准确率</span>
             </div>
@@ -194,50 +199,58 @@
                 <h2 id="race-title"></h2>
                 <p id="race-detail"></p>
               </div>
+              <div id="race-unlock" hidden>
+                <svg width="36" height="36" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true">
+                  <path d="M15 5C17 15 19 17 29 19C19 21 17 23 15 33C13 23 11 21 1 19C11 17 13 15 15 5Z"/>
+                  <path d="M28 0Q29 7 36 8Q29 9 28 16Q27 9 20 8Q27 7 28 0Z"/>
+                </svg>
+                <div role="status"><strong id="race-reward"></strong><span id="race-examples"></span></div>
+                <button id="race-try">试试新词 <i data-icon="forward"></i></button>
+              </div>
               <div id="race-analysis"></div>
             </div>
           </div>
           <div class="race-actions">
             <span id="race-best"></span>
-            <button id="race-replay" hidden>原题挑战 <kbd>R</kbd></button>
+            <button id="race-replay" hidden>重打原题</button>
             <button id="race-again"><i data-icon="restart"></i><span>换一组</span><kbd>Ctrl ↵</kbd></button>
             <button id="race-home">返回大厅 <kbd>Esc</kbd></button>
           </div>
         </section>
         <section id="topic" aria-label="章节与课程" hidden></section>
         <section id="settings" aria-labelledby="page-title" hidden>
-          <section class="settings-panel sound-panel" aria-labelledby="settings-audio-title">
-            <header class="settings-panel-head"><i data-icon="keyboard"></i><h2 id="settings-audio-title">声音</h2></header>
-            <section class="settings-group" aria-labelledby="key-sound-heading">
-              <div class="settings-group-head">
-                <h3 id="key-sound-heading">击键音</h3>
-                <button type="button" id="preview-sound" class="preview-button" aria-label="试听击键音"><i data-icon="play"></i><span class="preview-label">试听击键音</span></button>
-              </div>
-              <div class="setting-row">
-                <label for="settings-sound-level">音量</label>
-                <span class="setting-select"><select id="settings-sound-level" aria-label="击键音量"><option value="off">关闭</option><option value="soft">小</option><option value="normal">中</option><option value="loud">大</option></select><i data-icon="chevron-down"></i></span>
-              </div>
-            </section>
-            <section id="reaction-settings" class="settings-group" aria-labelledby="reaction-heading">
-              <div class="settings-group-head">
-                <h3 id="reaction-heading">角色人声</h3>
-                <button type="button" id="preview-reaction" class="preview-button" aria-label="试听角色人声"><i data-icon="play"></i><span class="preview-label">试听人声</span></button>
-              </div>
-              <div class="setting-row">
-                <label for="reaction-level">音量</label>
-                <span class="setting-select"><select id="reaction-level" aria-label="角色音量"><option value="off">关闭</option><option value="soft">小</option><option value="normal">中</option><option value="loud">大</option></select><i data-icon="chevron-down"></i></span>
-              </div>
-              <div class="setting-row">
-                <label for="reaction-lines">声音范围</label>
-                <span class="setting-select"><select id="reaction-lines"><option value="short">长叹与简短肯定</option><option value="all">含英文对白与掌声</option></select><i data-icon="chevron-down"></i></span>
-              </div>
-              <div class="setting-row">
-                <label for="reaction-frequency">出现频率</label>
-                <span class="setting-select"><select id="reaction-frequency"><option value="rare">低</option><option value="occasional">中等</option><option value="frequent">高</option></select><i data-icon="chevron-down"></i></span>
-              </div>
-            </section>
-          </section>
           <div class="settings-side">
+            <section class="settings-panel sound-panel" aria-labelledby="settings-audio-title">
+              <header class="settings-panel-head"><i data-icon="keyboard"></i><h2 id="settings-audio-title">声音</h2></header>
+              <section class="settings-group" aria-labelledby="key-sound-heading">
+                <div class="settings-group-head">
+                  <h3 id="key-sound-heading">击键音</h3>
+                  <button type="button" id="preview-sound" class="preview-button" aria-label="试听击键音"><i data-icon="play"></i><span class="preview-label">试听击键音</span></button>
+                </div>
+                <div class="setting-row">
+                  <label for="settings-sound-level">音量</label>
+                  <span class="setting-select"><select id="settings-sound-level" aria-label="击键音量"><option value="off">关闭</option><option value="soft">小</option><option value="normal">中</option><option value="loud">大</option></select><i data-icon="chevron-down"></i></span>
+                </div>
+              </section>
+              <section id="reaction-settings" class="settings-group" aria-labelledby="reaction-heading">
+                <div class="settings-group-head">
+                  <h3 id="reaction-heading">角色人声</h3>
+                  <button type="button" id="preview-reaction" class="preview-button" aria-label="试听角色人声"><i data-icon="play"></i><span class="preview-label">试听人声</span></button>
+                </div>
+                <div class="setting-row">
+                  <label for="reaction-level">音量</label>
+                  <span class="setting-select"><select id="reaction-level" aria-label="角色音量"><option value="off">关闭</option><option value="soft">小</option><option value="normal">中</option><option value="loud">大</option></select><i data-icon="chevron-down"></i></span>
+                </div>
+                <div class="setting-row">
+                  <label for="reaction-lines">声音范围</label>
+                  <span class="setting-select"><select id="reaction-lines"><option value="short">长叹与简短肯定</option><option value="all">含英文对白与庆祝音效</option></select><i data-icon="chevron-down"></i></span>
+                </div>
+                <div class="setting-row">
+                  <label for="reaction-frequency">出现频率</label>
+                  <span class="setting-select"><select id="reaction-frequency"><option value="rare">低</option><option value="occasional">中等</option><option value="frequent">高</option></select><i data-icon="chevron-down"></i></span>
+                </div>
+              </section>
+            </section>
             <section class="settings-panel" aria-labelledby="settings-display-title">
               <header class="settings-panel-head"><i data-icon="palette"></i><h2 id="settings-display-title">外观</h2></header>
               <div class="settings-group">
@@ -261,16 +274,32 @@
                 </div>
               </div>
             </section>
+          </div>
+          <div class="settings-side">
+            <section class="project-card" aria-labelledby="project-name">
+              <header>
+                <img src="assets/mark.svg" width="68" height="68" alt="">
+                <div><h2 id="project-name">Typecraft</h2><p>离线打字练习 <span id="installed-version"></span></p></div>
+                <a id="project-star" target="_blank" rel="noopener noreferrer" aria-label="前往 GitHub 给 Typecraft 点个 Star" title="用得顺手？到 GitHub 仓库点个 Star">点个 Star<i data-icon="star"></i></a>
+              </header>
+              <nav aria-label="Typecraft 项目">
+                <a id="project-repo" target="_blank" rel="noopener noreferrer"><i data-icon="branch"></i>GitHub 仓库<i data-icon="external"></i></a>
+                <a id="project-issue" target="_blank" rel="noopener noreferrer"><i data-icon="issue"></i>提交 Issue<i data-icon="external"></i></a>
+              </nav>
+            </section>
             <section class="settings-panel" id="app-updates" aria-labelledby="settings-update-title" hidden>
-              <header class="settings-panel-head"><i data-icon="branch"></i><h2 id="settings-update-title">应用更新</h2><small id="installed-version"></small></header>
+              <header class="settings-panel-head">
+                <i data-icon="restart"></i><h2 id="settings-update-title">应用更新</h2>
+                <button type="button" id="check-update">检查更新</button>
+              </header>
               <div class="settings-group">
-                <label class="auto-update"><input type="checkbox" id="auto-update">启动时自动检查更新</label>
+                <label class="auto-update">
+                  <span>启动时自动检查更新<small id="auto-update-hint">通过 GitHub 检查，每天最多一次</small></span>
+                  <input type="checkbox" role="switch" id="auto-update" aria-label="启动时自动检查更新" aria-describedby="auto-update-hint">
+                </label>
                 <section id="update-notes" hidden><strong id="update-heading"></strong><p id="update-changes"></p></section>
-                <div class="update-actions">
-                  <button type="button" id="check-update">检查更新</button>
-                  <button type="button" id="download-update" hidden>下载并更新</button>
-                </div>
                 <p id="update-status" role="status"></p>
+                <button type="button" id="download-update" hidden>下载并更新</button>
               </div>
             </section>
           </div>
@@ -379,13 +408,18 @@
           </aside>
         </section>
         <section id="history" hidden aria-label="训练记录">
-          <div class="record-tabs" role="group" aria-label="训练类型">
-            <button data-kind="all">全部</button>
-            <button data-kind="course">课程练习</button>
-            <button data-kind="speed">打字测速</button>
-            <div class="head-actions">
+          <div class="record-toolbar">
+            <div class="record-tabs" role="group" aria-label="训练类型">
+              <button data-kind="all">全部</button>
+              <button data-kind="course">课程练习</button>
+              <button data-kind="speed">打字测速</button>
+            </div>
+            <div class="record-filters">
+              <button id="history-reset" aria-label="重置筛选" title="重置筛选" hidden><i data-icon="restart"></i>重置</button>
               <select id="history-filter" aria-label="训练内容"></select>
-              <select id="history-time" aria-label="测速时长" hidden></select>
+              <select id="history-level" aria-label="中文词库" hidden></select>
+              <div id="history-language" class="record-choices" role="group" aria-label="测速语言" hidden></div>
+              <div id="history-time" class="record-choices" role="group" aria-label="测速时长" hidden></div>
             </div>
           </div>
           <div id="history-content"></div>

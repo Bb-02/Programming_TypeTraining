@@ -8,7 +8,10 @@
     interesting:{file:"interesting", gain:.25, extended:true},
     retry:{file:"didnt-work", gain:.25, extended:true},
     recovered:{file:"well-done", gain:.25, extended:true},
-    applause:{file:"applause", gain:.25, extended:true}
+    applause:{file:"applause", gain:.25, extended:true},
+    cheer:{file:"cheer", gain:.093, extended:true},
+    poppers:{file:"poppers", gain:.11, extended:true},
+    celebration:{file:"celebration", gain:.106, extended:true}
   };
   // Use the same relative volume steps as the keyboard (0.12, 0.25, 0.44).
   const gains = {off:0, soft:.48, normal:1, loud:1.76};
@@ -35,6 +38,7 @@
     let current = null, pending = null, count = 0, lastClip = null, ended = -Infinity, previewIndex = 0;
     let directMiss = null, erasedMiss = null, cleanSince = Infinity, frontier = 0;
     let awaitingResult = false, finalPraise = false;
+    let lastRecordClip = null;
     const missedWords = new Map(), firstTypoAt = new Map(), offered = new Set();
 
     function clearRound() {
@@ -49,7 +53,7 @@
     function setAudible(play, audible) {
       if (play.audible === audible) return;
       play.audible = audible;
-      if (play.clip !== cues.applause) onVoiceActive(audible);
+      if (!play.record && play.clip !== cues.applause) onVoiceActive(audible);
     }
     function finish(play) {
       if (current !== play) return;
@@ -60,7 +64,7 @@
       player.onpause = player.onwaiting = player.onstalled = null;
       setAudible(play, false);
       player.pause();
-      if (play.preview) return;
+      if (play.preview || play.record) return;
       if (play.started) {
         count++;
         lastClip = play.clip;
@@ -112,16 +116,17 @@
         }, 320);
       } else play(cue);
     }
-    function play(clip, preview = false) {
+    function play(clip, {preview = false, record = false} = {}) {
       let play;
       try {
         const player = audio("assets/audio/" + clip.file + ".wav");
-        play = {player, clip, preview, started:false, audible:false, deadline:null};
+        play = {player, clip, preview, record, started:false, audible:false, deadline:null};
         current = play;
         setVolume(play);
         player.onplaying = () => {
           if (current !== play) return;
           play.started = true;
+          if (play.record) lastRecordClip = clip;
           clearTimeout(play.deadline);
           play.deadline = null;
           setAudible(play, true);
@@ -145,7 +150,17 @@
       cancelPending();
       if (current) finish(current);
       const lines = [cues.interesting, cues.retry, cues.recovered];
-      play(prefs.lines ? lines[previewIndex++ % lines.length] : cues.sigh, true);
+      play(prefs.lines ? lines[previewIndex++ % lines.length] : cues.sigh, {preview:true});
+    }
+    // One sound per result. Leave at least one ordinary applause between cheers.
+    function celebrateRecord(reward) {
+      if (!prefs.lines || prefs.level === "off" || current || pending) return false;
+      let clip = cues.applause;
+      if (reward === "first") clip = cues.poppers;
+      else if (reward === "confetti") clip = cues.celebration;
+      else if (lastRecordClip === cues.applause && random() < .2) clip = cues.cheer;
+      play(clip, {record:true});
+      return Boolean(current);
     }
     function classify(previous, next, gesture) {
       const index = previous.index;
@@ -204,7 +219,7 @@
       }
       return Boolean(current);
     }
-    return {configure, observe, finishRound, stop, preview};
+    return {configure, observe, finishRound, celebrateRecord, stop, preview};
   }
   window.TypeReactions = {create, clips:Object.values(cues), frequencies};
 })();

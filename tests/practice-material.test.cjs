@@ -152,6 +152,26 @@ test("Chinese word lists introduce separators only from the saved cursor and pre
   }
 });
 
+test("existing 48-word drafts finish on the original sheet while new attempts use 64 words", () => {
+  const {TypeActivities:activity} = load(practiceFiles);
+  for (const locale of ["zh", "en"]) {
+    const sheets = activity.unitsFor(locale)[0].lessons;
+    for (const sheet of sheets.slice(0, 6)) {
+      const text = sheet.text.split("\n").slice(0, 6).join("\n");
+      const index = text.length - 1;
+      const saved = {version:1, text, index, wrong:"", correct:index, errors:0, attempts:index,
+        backspaces:0, elapsedMs:48000, status:"paused", misses:{}};
+      const previous = activity.lessonForDraft(locale, sheet.id, 1, saved);
+      assert.equal(previous.previousEdition, true);
+      assert.equal(previous.text, text);
+      assert.equal(previous.wordCount, 48);
+      assert.equal(activity.compatibleDraft(previous, saved), saved);
+      assert.equal(activity.getLesson(locale, sheet.id).wordCount, 64);
+      assert.ok(activity.progress([{language:locale, lessonId:sheet.id}], locale).completed.has(sheet.id));
+    }
+  }
+});
+
 test("spaced word-list drafts adopt new rows only before the first changed target", () => {
   const {TypeActivities:activity, TypeEngine:engine} = load(practiceFiles);
   for (const locale of ["zh", "en"]) {
@@ -166,7 +186,7 @@ test("spaced word-list drafts adopt new rows only before the first changed targe
       const material = activity.lessonForDraft(locale, fresh.id, 1, saved);
       assert.equal(material.text, expectedRows ? fresh.text : singleLine);
       assert.equal(Boolean(material.previousEdition), !expectedRows);
-      assert.equal(material.paragraphCount, expectedRows ? 6 : 1);
+      assert.equal(material.paragraphCount, expectedRows ? 8 : 1);
       assert.equal(material.materialVersion, fresh.materialVersion - (expectedRows ? 0 : 1));
       const restored = activity.compatibleDraft(material, saved);
       assert.ok(engine.validCheckpoint(material, restored));

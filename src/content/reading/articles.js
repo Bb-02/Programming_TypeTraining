@@ -324,102 +324,212 @@
     });
   }
 
+  // Preserve the first six rows in order for old drafts and v1.13 speed replays.
+  function expandedWordList(locale, id, title, description, rows) {
+    const originalSheet = wordList(locale, id, title, description, rows.slice(0, 6));
+    return {...wordList(locale, id, title, description, rows), originalSheet};
+  }
+
   const wordLists = [
-    wordList("zh", "zh-list-basic", "常用双音词（一）", "从日常听到的两个字的词开始，熟悉连续选词的节奏。", [
+    expandedWordList("zh", "zh-list-basic", "常用双音词（一）", "从日常听到的两个字的词开始，熟悉连续选词的节奏。", [
       "天空 钥匙 出发 朋友 颜色 米饭 安静 课本",
       "清晨 蓝色 发现 门口 认真 苹果 草地 温暖",
       "雨伞 光线 讨论 洗手 声音 抽屉 早饭 风景",
       "明天 铅笔 走路 笑容 公园 回答 方便 衣服",
       "花园 照片 休息 故事 漂亮 早晚 城市 出现",
-      "窗户 帽子 打开 心情 旁边 河流 记住 时候"
+      "窗户 帽子 打开 心情 旁边 河流 记住 时候",
+      "月亮 书包 喝水 客厅 开心 路口 远方 太阳",
+      "桌子 傍晚 小雨 厨房 散步 音乐 关心 家人"
     ]),
-    wordList("zh", "zh-list-everyday", "常用双音词（二）", "在人、事物和动作之间切换，练习更多声母和韵母。", [
+    expandedWordList("zh", "zh-list-everyday", "常用双音词（二）", "在人、事物和动作之间切换，练习更多声母和韵母。", [
       "桥梁 顺序 倾听 窗帘 勤快 选择 街道 翅膀",
       "旋转 演员 附近 围巾 观察 稻田 银行 珍惜",
       "努力 市场 亲切 照顾 晴朗 邮局 轮船 辨认",
       "剪刀 需要 尺寸 耐心 储存 风筝 准备 树梢",
       "列车 折叠 朗读 茶壶 凉爽 光滑 缘分 整齐",
-      "铃声 山谷 拍摄 落叶 打算 勇敢 约定 熟悉"
+      "铃声 山谷 拍摄 落叶 打算 勇敢 约定 熟悉",
+      "信封 行程 舞台 修理 广场 通知 杂志 轻松",
+      "种子 邻居 假期 整理 乘客 礼物 同意 消息"
     ]),
-    wordList("zh", "zh-list-three", "常用三字词", "把三个音节连起来，逐个输入物品、地点和人物的名称。", [
+    expandedWordList("zh", "zh-list-three", "常用三字词", "把三个音节连起来，逐个输入物品、地点和人物的名称。", [
       "自行车 图书馆 拉拉队 矿泉水 旅行箱 红绿灯 志愿者 售票员",
       "电风扇 羽毛球 望远镜 休息室 三明治 指南针 班主任 防晒霜",
       "纪念品 身份证 倒计时 咖啡馆 萤火虫 口香糖 方向盘 报刊亭",
       "草稿纸 记事本 播音员 加油站 放大镜 彩虹桥 博物馆 蒲公英",
       "停车场 数据线 游乐园 裁判员 收音机 冰淇淋 天文台 保温杯",
-      "目的地 圆珠笔 充电器 降落伞 自动门 纪录片 调色板 网球拍"
+      "目的地 圆珠笔 充电器 降落伞 自动门 纪录片 调色板 网球拍",
+      "斑马线 洗衣机 运动员 照相机 地铁站 电影院 出租车 服务员",
+      "塑料袋 救护车 背包客 橡皮擦 电梯间 工程师 洗手间 篮球场"
     ]),
-    wordList("zh", "zh-list-four", "常见四字词语", "完整输入四个字，再看下一个词。", [
+    expandedWordList("zh", "zh-list-four", "常见四字词语", "完整输入四个字，再看下一个词。", [
       "春暖花开 全力以赴 井井有条 一目了然 千家万户 轻而易举 平易近人 四面八方",
       "名副其实 恍然大悟 各抒己见 三思而行 兴致勃勃 持之以恒 时不我待 油然而生",
       "日积月累 与众不同 精益求精 风和日丽 迎刃而解 和睦相处 大显身手 心平气和",
       "脚踏实地 津津有味 自然而然 络绎不绝 小心翼翼 相辅相成 山清水秀 尽善尽美",
       "聚精会神 实事求是 举一反三 井然有序 专心致志 欢声笑语 念念不忘 水到渠成",
-      "引人入胜 各有所长 迫不及待 见多识广 胸有成竹 物尽其用 不约而同 如愿以偿"
+      "引人入胜 各有所长 迫不及待 见多识广 胸有成竹 物尽其用 不约而同 如愿以偿",
+      "一心一意 天长地久 有说有笑 一路平安 多种多样 急中生智 一帆风顺 五湖四海",
+      "不分上下 说到做到 一举两得 千言万语 恰到好处 自由自在 风平浪静 满载而归"
     ]),
-    wordList("zh", "zh-list-sounds", "同音与近音", "相邻的两个词读音相同或相近，选词时看清字形。", [
+    expandedWordList("zh", "zh-list-sounds", "同音与近音", "相邻的两个词读音相同或相近，选词时看清字形。", [
       "注视 注释 及时 即时 时事 实事 纪录 记录",
       "经历 精力 事务 事物 交代 胶带 反映 反应",
       "心声 新生 质疑 置疑 节制 截至 形势 形式",
       "必需 必须 清净 清静 演示 掩饰 提名 题名",
       "部署 部属 行李 行礼 事迹 试剂 权利 权力",
-      "功课 攻克 生效 生肖 适应 试映 粗心 初心"
+      "功课 攻克 生效 生肖 适应 试映 粗心 初心",
+      "工夫 功夫 公式 公事 做客 作客 期中 其中",
+      "报到 报道 建议 简易 包含 包涵 意义 异议"
     ]),
-    wordList("zh", "zh-list-mixed", "不同词长混合", "在短词、三字词和四字词语之间交替。", [
+    expandedWordList("zh", "zh-list-mixed", "不同词长混合", "在短词、三字词和四字词语之间交替。", [
       "白云 路线图 专注 五颜六色 久违 放映厅 翻阅 不知不觉",
       "加快 玻璃窗 默契 大街小巷 木盒 便利店 拥抱 千变万化",
       "黄昏 风向标 明亮 循序渐进 枝头 候车厅 妥当 无边无际",
       "迟早 饮水机 竹笛 千姿百态 配合 显微镜 阅览 取长补短",
       "扉页 放大器 涟漪 寥寥无几 充沛 分界线 青翠 细水长流",
-      "踏青 测量仪 倒影 目不转睛 拐角 练习册 崭新 不慌不忙"
+      "踏青 测量仪 倒影 目不转睛 拐角 练习册 崭新 不慌不忙",
+      "出门 明信片 海边 一路顺风 等待 行李箱 到达 近在眼前",
+      "周末 音乐会 合唱 不由自主 掌声 观众席 回味 意犹未尽"
     ]),
-    wordList("en", "en-list-short", "常用短词", "用三到五个字母的常见词练习基本拼写。", [
+    wordList("zh", "zh-list-actions", "日常动作", "从起床到睡前，连打一天里常做的事。", [
+      "起床 穿衣 刷牙 洗脸 梳头 开窗 叠被 换鞋",
+      "烧水 淘米 洗菜 切菜 炒菜 做饭 吃饭 洗碗",
+      "下楼 骑车 步行 等车 上车 换乘 下车 进站",
+      "上班 签到 开会 发言 提问 交流 沟通 汇报",
+      "阅读 预习 听课 复习 背诵 默写 检查 修改",
+      "打球 跑步 跳绳 游泳 热身 伸展 弯腰 转身",
+      "买菜 付款 取件 回家 扫地 拖地 擦桌 晾衣",
+      "看书 听歌 画画 聊天 洗澡 关灯 躺下 睡觉"
+    ]),
+    wordList("zh", "zh-list-time-place", "时间与方位", "成对输入表示时间和位置的词，留意相似的词尾。", [
+      "今天 昨天 前天 后天 本周 上周 下周 周一",
+      "早上 上午 中午 下午 晚上 夜里 半夜 凌晨",
+      "今年 去年 明年 后年 年初 年底 月初 月末",
+      "刚才 现在 以后 以前 最近 将来 过去 未来",
+      "前面 后面 左边 右边 上方 下方 里面 外面",
+      "东边 西边 南边 北边 东南 西北 东北 西南",
+      "楼上 楼下 屋里 屋外 门前 门后 山上 山下",
+      "中间 两侧 对面 隔壁 周围 四周 远处 眼前"
+    ]),
+    wordList("zh", "zh-list-home", "家里的三字词", "从客厅走到厨房，练习整词输入常用物件的名字。", [
+      "电视机 遥控器 茶叶罐 沙发套 垃圾桶 落地灯 加湿器 饮料瓶",
+      "电饭锅 微波炉 热水壶 电磁炉 洗碗机 榨汁机 平底锅 电冰箱",
+      "洗洁精 保鲜膜 保鲜袋 调味料 洗菜篮 玻璃杯 水果刀 开瓶器",
+      "毛巾架 洗发水 沐浴露 吹风机 热水器 洗手液 牙刷杯 肥皂盒",
+      "洗衣液 晾衣架 收纳盒 吸尘器 螺丝刀 工具箱 手电筒 垃圾袋",
+      "双人床 床头柜 枕头套 衣帽架 穿衣镜 化妆台 抽纸盒 小闹钟",
+      "写字台 笔记本 打印机 显示器 摄像头 耳机线 鼠标垫 路由器",
+      "充电宝 插线板 计算器 订书机 回形针 文件夹 双面胶 便利贴"
+    ]),
+    wordList("zh", "zh-list-phrases", "生活四字短语", "练习消息、出行提示和生活通知里常见的四字短语。", [
+      "节日快乐 好久不见 最近好吗 生日快乐 新年快乐 明天再见 晚安好梦 保持联系",
+      "收到消息 稍等一下 马上回来 有空再约 下次再聊 回头再说 没有关系 不用客气",
+      "确认时间 提前出发 按时到达 注意安全 小心台阶 请勿靠近 保持距离 排队等候",
+      "乘车路线 进站安检 刷卡乘车 到站提醒 换乘通道 自助购票 末班列车 失物招领",
+      "营业时间 欢迎光临 今日特价 商品详情 库存充足 确认订单 在线支付 申请退款",
+      "快递单号 收货地址 联系方式 配送时间 免费送货 当天发货 快递已到 记得取件",
+      "天气预报 多云转晴 局部地区 阵雨天气 气温下降 注意保暖 记得带伞 出行顺利",
+      "公共场所 保持安静 请勿吸烟 随手关门 节约用水 爱护环境 垃圾分类 文明出行"
+    ]),
+    expandedWordList("en", "en-list-short", "常用短词", "用三到五个字母的常见词练习基本拼写。", [
       "day run cup see map ask red sky",
       "bag wet sit top new key big fox",
       "home door warm kind look milk road keep",
       "hand open jump leaf soft book hill turn",
       "light plant clean break chair sleep green reach",
-      "black thing house apple start brown lunch fresh"
+      "black thing house apple start brown lunch fresh",
+      "sun bed pen air hat bike swim time",
+      "cold town rain walk food small paper smile"
     ]),
-    wordList("en", "en-list-everyday", "日常单词", "在熟悉的名词、动词和形容词之间连续切换。", [
+    expandedWordList("en", "en-list-everyday", "日常单词", "在熟悉的名词、动词和形容词之间连续切换。", [
       "market table forest travel pocket garden smooth choose",
       "quiet letter coffee corner window borrow bottle narrow",
       "dream river yellow manage gentle thread shovel water",
       "bread gather summer repair middle follow bridge purple",
       "cloud mirror basket bright winter cover silver answer",
-      "sugar remind wooden lesson arrive signal empty dinner"
+      "sugar remind wooden lesson arrive signal empty dinner",
+      "morning school station jacket pencil kitchen friend hungry",
+      "street ticket cloudy office family picture helpful evening"
     ]),
-    wordList("en", "en-list-actions", "常用动词", "把表示动作的词连起来打，留意每个词的开头和结尾。", [
+    expandedWordList("en", "en-list-actions", "常用动词", "把表示动作的词连起来打，留意每个词的开头和结尾。", [
       "accept search carry allow notice agree decide explain",
       "build compare stretch listen repeat return imagine deliver",
       "visit suggest change prepare finish believe collect protect",
       "read share climb forget knock draw select avoid",
       "offer discover improve measure prefer invite print settle",
-      "describe arrange handle connect attend watch create discuss"
+      "describe arrange handle connect attend watch create discuss",
+      "learn write explore organize push pull send save",
+      "check wash throw catch bring close drive wait"
     ]),
-    wordList("en", "en-list-spelling", "相近拼写", "每次比较相邻两个词，留意多出的字母、词尾或字母顺序。", [
+    expandedWordList("en", "en-list-spelling", "相近拼写", "每次比较相邻两个词，留意多出的字母、词尾或字母顺序。", [
       "form from trail trial angel angle dairy diary",
       "quite quit breath breathe chose chosen affect effect",
       "adapt adopt lose loose later latter desert dessert",
       "cloth clothes plain plane sight site piece peace",
       "where were sense since price prize hard hardly",
-      "sample simple advice advise coast toast habit habitat"
+      "sample simple advice advise coast toast habit habitat",
+      "then than hear here bear bare through though",
+      "weather whether beside besides past passed aloud allowed"
     ]),
-    wordList("en", "en-list-long", "较长的单词", "连续输入较长的常用词，练习双写字母和常见词尾。", [
+    expandedWordList("en", "en-list-long", "较长的单词", "连续输入较长的常用词，练习双写字母和常见词尾。", [
       "different together important umbrella afternoon tomorrow mountain backpack",
       "question calendar customer remember friendly movement beautiful sandwich",
       "language shoulder exercise hospital complete notebook separate furniture",
       "available beginning necessary attention yesterday passenger community decision",
       "equipment comfortable conversation direction ordinary favorite photograph delicious",
-      "excellent experience knowledge restaurant vegetable temperature adventure successful"
+      "excellent experience knowledge restaurant vegetable temperature adventure successful",
+      "breakfast shopping computer apartment telephone invitation bathroom newspaper",
+      "information playground dictionary education understand opportunity interesting university"
     ]),
-    wordList("en", "en-list-mixed", "长短词混合", "从短词切换到更长的拼写，再回到下一个短词。", [
+    expandedWordList("en", "en-list-mixed", "长短词混合", "从短词切换到更长的拼写，再回到下一个短词。", [
       "dew balance shelf library jumpy tradition soap natural",
       "oak history glove character glow landscape fork handwriting",
       "jam patience sweep bicycle wool portable coin refreshment",
       "ink distance straw confident rice account twin thunderstorm",
       "elm serious peach consider lift triangle drop wonderful",
-      "ash powerful burst neighborhood lock alphabet snow possible"
+      "ash powerful burst neighborhood lock alphabet snow possible",
+      "bus vacation stop departure seat destination park entrance",
+      "tea lemonade fruit chocolate dish cinnamon salt ingredient"
+    ]),
+    wordList("en", "en-list-frequent", "高频小词", "用一到四个字母的常用词练习短促的空格节奏。", [
+      "a I is be of as to on",
+      "at if it so by or up in",
+      "do an go we me am my us",
+      "he she his her him its they them",
+      "the this that what who how why when",
+      "and but for with into over out off",
+      "can will may must has have had did",
+      "was are been not all any some each"
+    ]),
+    wordList("en", "en-list-past", "动词过去式", "先练习加 ed、改写词尾和双写辅音，再试试不规则变化。", [
+      "asked looked walked helped talked played called worked",
+      "opened cleaned watched needed started wanted waited visited",
+      "liked loved lived moved saved used smiled closed",
+      "tried cried carried studied copied worried hurried replied",
+      "stopped planned dropped stepped skipped nodded grabbed clapped",
+      "went came saw made took gave wrote spoke",
+      "found knew ate drank slept sat stood ran",
+      "bought brought thought taught caught heard left felt"
+    ]),
+    wordList("en", "en-list-adverbs", "常用副词", "从时间和频率开始，再练习以 ly 结尾的副词。", [
+      "now soon already still just again yet finally",
+      "always often usually sometimes rarely never daily once",
+      "outside inside away nearby forward back upstairs downstairs",
+      "very really almost even also only too enough",
+      "slowly quickly carefully easily quietly clearly deeply loudly",
+      "happily gently safely calmly politely patiently seriously kindly",
+      "suddenly recently early directly exactly nearly especially probably",
+      "simply completely actually certainly mostly immediately absolutely regularly"
+    ]),
+    wordList("en", "en-list-ing", "动词的 ing 形式", "留意添加 ing 前哪些词要去掉 e，哪些要双写末尾字母。", [
+      "reading talking asking walking working playing sleeping waiting",
+      "looking cooking cleaning washing helping learning listening watching",
+      "drawing painting snowing raining growing falling meeting singing",
+      "writing making taking giving using moving coming leaving",
+      "driving riding dancing living smiling closing choosing changing",
+      "running sitting getting putting letting winning planning swimming",
+      "stopping cutting jogging skipping dropping grabbing chatting stepping",
+      "trying studying flying carrying enjoying paying staying lying"
     ])
   ];
 
@@ -452,5 +562,5 @@
       ...(chinese ? readingChapters : [])
     ];
   }
-  window.TypeArticles = { list, getLesson, groups, wordStarts };
+  window.TypeArticles = { list, getLesson, groups, wordStarts, wordList };
 })();

@@ -77,7 +77,7 @@ foreach ($match in [regex]::Matches($entry, '(?:src|href)="([^"]+)"')) {
     $assets += $asset
 }
 $assets += @('assets/fonts/NotoSansSC.woff2', 'assets/fonts/JetBrainsMono.woff2')
-foreach ($name in @('01-sigh', '07-yes', 'applause', 'didnt-work', 'interesting', 'well-done')) {
+foreach ($name in @('01-sigh', '07-yes', 'applause', 'celebration', 'cheer', 'didnt-work', 'interesting', 'poppers', 'well-done')) {
     $assets += "assets/audio/$name.wav"
 }
 foreach ($asset in ($assets | Sort-Object -Unique)) {

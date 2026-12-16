@@ -67,6 +67,12 @@ function Test-WindowFrame($window, $view, $frame) {
 [Windows.Forms.Application]::EnableVisualStyles()
 $package = [Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $Executable).Path)
 $channel = $package.GetType('Typecraft.UpdateChannel')
+$projectLink = $channel.GetMethod('IsProjectLink', [Reflection.BindingFlags]'Static,NonPublic')
+$repo = 'https://github.com/Bb-02/Programming_TypeTraining'
+if (!$projectLink.Invoke($null, @($repo)) -or !$projectLink.Invoke($null, @("$repo/issues/new")) -or
+    $projectLink.Invoke($null, @("$repo/other")) -or $projectLink.Invoke($null, @('file:///test'))) {
+    throw 'Unexpected project link policy.'
+}
 $latest = $channel.GetMethod('Latest', [Reflection.BindingFlags]'Static,NonPublic')
 $sample = '[{"ref":"refs/tags/v1.10.2"},{"ref":"refs/tags/v1.9.9"},{"ref":"refs/tags/v2.0.0-beta.1"}]'
 if ($latest.Invoke($null, @($sample)) -ne '1.10.2') { throw 'Stable version comparison failed.' }
@@ -161,6 +167,11 @@ $query = @'
         document.querySelector('#open-settings').click();
         window.settingsVerified = document.querySelector('#page-title').textContent === '\u8bbe\u7f6e' &&
             document.querySelector('#practice').hidden && document.querySelector('#settings').offsetWidth > 0 &&
+            document.querySelector('.project-card img').naturalWidth > 0 &&
+            document.querySelector('#project-repo').href === 'https://github.com/Bb-02/Programming_TypeTraining' &&
+            document.querySelector('#project-star').href === document.querySelector('#project-repo').href &&
+            document.querySelector('#project-issue').href === document.querySelector('#project-repo').href + '/issues/new' &&
+            document.querySelectorAll('.project-card a[target="_blank"][rel~="noopener"]').length === 3 &&
             !document.querySelector('#sound-tone') &&
             Array.from(document.querySelectorAll('#reaction-frequency option'), o => o.textContent).join('/') ===
                 '\u4f4e/\u4e2d\u7b49/\u9ad8' &&
@@ -195,10 +206,10 @@ $query = @'
         readingChapters: ['classics','fiction'].every(id =>
             window.TypeArticles.groups('zh').find(group => group.id === id)?.lessons.length === 4),
         vocabulary: ['zh','en'].every(scope => window.TypeArticles.list(scope,'vocabulary').length >= 5),
-        wordlists: ['zh','en'].every(scope => window.TypeArticles.list(scope,'wordlist').length === 6 &&
+        wordlists: ['zh','en'].every(scope => window.TypeArticles.list(scope,'wordlist').length === 10 &&
             window.TypeArticles.list(scope,'wordlist').every(sheet => {
                 const lines = sheet.text.split('\n');
-                return lines.length === 6 && lines.every(line => line.split(' ').length === 8) &&
+                return lines.length === 8 && lines.every(line => line.split(' ').length === 8) &&
                     lines.join(' ') === sheet.targetWords.join(' ');
             })),
         stl: window.TypeCatalog.unitsFor('cpp').find(unit => unit.id === 'stl')?.lessons.length,
@@ -216,7 +227,7 @@ $query = @'
         soundLevels: window.TypeSound && document.querySelectorAll('#sound-level option').length,
         voices: window.loadedVoices,
         selectedSounds: window.TypeReactions.clips.map(clip => clip.file).sort().join(',') ===
-            '01-sigh,07-yes,applause,didnt-work,interesting,well-done',
+            '01-sigh,07-yes,applause,celebration,cheer,didnt-work,interesting,poppers,well-done',
         installed: document.querySelector('#installed-version').textContent,
         updateOptIn: !document.querySelector('#app-updates').hidden && !document.querySelector('#auto-update').checked,
         practiceStages: window.TypeCatalog.getLesson('cpp', 'home-anchors').stages?.length,
@@ -248,7 +259,7 @@ $timer.Add_Tick({
                     $state.inputView -and $state.correctionModes -eq 2 -and $state.loadedFaces -eq 2 -and
                     $state.chapterSelection -and $state.guidedStart -and $state.courseNavigation -and $state.settingsReturn -and
                     $state.handOverlay -and $state.soundLevels -eq 4 -and $state.practiceStages -eq 4 -and
-                    $state.statementPhases -ge 3 -and $state.statementLines -ge 12 -and $state.voices -eq 6 -and $state.selectedSounds -and
+                    $state.statementPhases -ge 3 -and $state.statementLines -ge 12 -and $state.voices -eq 9 -and $state.selectedSounds -and
                     $state.installed -eq "v$installed" -and $state.updateOptIn -and $state.frame) {
                     $timer.Stop()
                     Test-WindowFrame $form $browser $state.frame

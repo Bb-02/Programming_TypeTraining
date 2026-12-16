@@ -37,6 +37,8 @@ Typecraft 的 Windows 外壳用 C# 和 WinForms 编写。WebView2 加载随程�
 | [desktop](../desktop/) | Windows 窗口、资源解包、更新、发行信息和桌面验收 |
 | [tests](../tests/) | Node.js 单元测试与离线界面测试 |
 
+测速相关代码按职责分开。[词库](../src/content/reading/speed-words.js)提供材料，[计时与输入](../src/practice/speed-test.js)处理单局，[测速记录](../src/practice/speed-records.js)保存成绩并统计趋势。[测速页面](../src/ui/speed.js)和[结算与历史详情](../src/ui/speed-report.js)共用[测速样式](../src/styles/speed.css)。
+
 ### 新增一节课
 
 1. 先找到相近的练习。编程课可参考 [C++ 章节](../src/content/programming/curriculum-cpp.js) 和 [逐句跟打](../src/content/programming/statement-drills.js)，阅读材料可参考 [中英文练习](../src/content/reading/articles.js)。
@@ -72,7 +74,7 @@ powershell.exe -NoProfile -STA -File .\desktop\verify-desktop.ps1
 5. 用 [NSIS 3](https://nsis.sourceforge.io/Download) 制作安装版。在仓库根目录运行 `./build-installer.ps1`，若编译器不在 PATH 中，加上 `-MakeNSIS 'C:\Program Files (x86)\NSIS\makensis.exe'`。脚本会检查程序集版本、大小及 SHA-256，再生成发行文件。
 6. 在没有安装 Typecraft 的 Windows 测试账户中验证安装、快捷方式、重复安装和卸载。为同一标签创建 GitHub Release，上传 `dist` 中的 `Typecraft-Setup-x64.exe`、`Typecraft.exe` 和 `SHA256SUMS.txt`。保留这三个文件名，发布为最新正式版后，匿名下载两个程序并校验散列。README 的下载入口依赖这些名称。
 
-[更新通道](../desktop/UpdateChannel.cs) 默认指向 Bb-02/Programming_TypeTraining。独立发行的分支应先调整仓库地址、存储位置和测试预期，避免与原版共用更新目录。
+[更新通道](../desktop/UpdateChannel.cs) 默认指向 Bb-02/Programming_TypeTraining。[设置页](../src/ui/settings.js)的仓库和反馈链接也使用这个地址。桌面版只允许用户主动打开仓库首页和新建 Issue 页面。独立发行的分支应同步调整仓库地址、存储位置和测试预期，避免与原版共用更新目录。
 
 ## 授权与素材
 

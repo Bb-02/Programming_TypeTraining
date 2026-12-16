@@ -39,7 +39,7 @@
     settingsButton.classList.toggle("has-update", available);
     settingsButton.setAttribute("aria-label", available ? "设置，有可用更新" : "设置");
     status.textContent = message || (available ? (hasNotes ? "下载后自动重启，正在练习时会等本轮结束。" : "请检查更新以获取本版说明。")
-      : "通过 GitHub 检查。开启自动检查后，每天最多检查一次。");
+      : "");
   }
   function start() {
     if (!installed || busy || phase !== "idle") return;

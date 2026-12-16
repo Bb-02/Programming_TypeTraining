@@ -3,7 +3,7 @@
 
   const volumes = new Map([["off", 0], ["soft", 0.12], ["normal", 0.25], ["loud", 0.44]]);
   const gainDuringVoice = 0.63;
-  const lengths = { error: 0.095, correct: 0.065, complete: 0.22 };
+  const lengths = { error: 0.095, correct: 0.065, complete: 0.22, milestone: 0.58, tick: 0.16 };
   const tau = Math.PI * 2;
 
   function supported(cue) {
@@ -40,7 +40,15 @@
     for (let i = 0; i < data.length; i++) {
       const t = i / rate;
       let sample;
-      if (cue === "complete") {
+      if (cue === "tick") {
+        sample = .21 * note(t, 659.25) + .025 * note(t, 1318.5);
+      } else if (cue === "milestone") {
+        // A rounded bell strike with a rising fifth. Share the normal effects gain.
+        const ring = (age, hz) => age < 0 ? 0 : (1 - Math.exp(-age * 320)) *
+          (Math.sin(tau * hz * age) * Math.exp(-age * 9) +
+           .24 * Math.sin(tau * hz * 2.01 * age) * Math.exp(-age * 17));
+        sample = .43 * ring(t, 392) + .35 * ring(t - .105, 587.33);
+      } else if (cue === "complete") {
         sample = 0.48 * note(t, 392) + 0.4 * note(t - 0.074, 493.88);
       } else {
         seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;

@@ -67,7 +67,16 @@ namespace Typecraft
                 core.SetVirtualHostNameToFolderMapping(Host, site, CoreWebView2HostResourceAccessKind.Deny);
                 core.Settings.IsStatusBarEnabled = false;
                 core.WebMessageReceived += OnBrowserMessage;
-                core.NewWindowRequested += (s, e) => { e.Handled = true; };
+                core.NewWindowRequested += (s, e) => {
+                    e.Handled = true;
+                    if (!e.IsUserInitiated || !UpdateChannel.IsProjectLink(e.Uri)) return;
+                    try {
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.Uri) { UseShellExecute = true });
+                    }
+                    catch (System.ComponentModel.Win32Exception) {
+                        MessageBox.Show(this, "无法打开默认浏览器，请手动访问 " + e.Uri, Program.Title);
+                    }
+                };
                 core.NavigationStarting += (s, e) => {
                     Uri address;
                     e.Cancel = !Uri.TryCreate(e.Uri, UriKind.Absolute, out address)

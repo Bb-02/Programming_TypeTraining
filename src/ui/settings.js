@@ -4,6 +4,9 @@
   function create({read, write, sound, reactions, onDisplayChange}) {
     const get = id => document.getElementById(id);
     const panel = get("settings");
+    const repository = "https://github.com/Bb-02/Programming_TypeTraining";
+    get("project-repo").href = get("project-star").href = repository;
+    get("project-issue").href = repository + "/issues/new";
     const soundLevel = get("settings-sound-level");
     const quickLevel = get("sound-level");
     const frequency = get("reaction-frequency");

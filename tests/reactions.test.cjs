@@ -58,6 +58,35 @@ function room(draw = () => 0) {
     advance:ms => { time += ms; }};
 }
 
+test('speed PB applause bypasses the course lottery but respects volume, range and playback', () => {
+  const r = room(() => 1);
+  assert.equal(r.reactions.celebrateRecord('applause'), false);
+  r.reactions.configure({level:'normal', lines:false});
+  assert.equal(r.reactions.celebrateRecord('applause'), false);
+  r.reactions.configure({level:'normal', lines:true, frequency:'rare'});
+  assert.equal(r.reactions.celebrateRecord('applause'), true);
+  assert.equal(r.players[0].volume, .25);
+  assert.equal(r.reactions.celebrateRecord('applause'), false);
+  r.finish();
+  assert.equal(r.reactions.celebrateRecord('applause'), true);
+  r.reactions.stop();
+  assert.ok(r.players[1].paused);
+  assert.deepEqual(r.names(), ['applause', 'applause']);
+  assert.deepEqual(r.voiceActivity, []);
+});
+
+test('first, occasional and large speed rewards use one quiet clip without consecutive random cheers', () => {
+  const r = room(() => 0);
+  r.reactions.configure({level:'normal', lines:true});
+  for (const reward of ['first', 'applause', 'applause', 'applause', 'confetti', 'applause']) {
+    assert.equal(r.reactions.celebrateRecord(reward), true);
+    r.finish();
+  }
+  assert.deepEqual(r.names(), ['poppers','applause','cheer','applause','celebration','applause']);
+  assert.ok(r.players.every(player => player.volume > 0 && player.volume <= .25));
+  assert.deepEqual(r.voiceActivity, []);
+});
+
 test('the same real typo at the same letter in a later copy of a word gets the dry comment', () => {
   for (const [second, typed, expected] of [
     ['return', 'retr', ['interesting']], ['return', 'retx', []], ['return', 'rex', []],

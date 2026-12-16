@@ -211,15 +211,16 @@ test('leaving settings cancels an audition even while its audio device is waking
   assert.equal(next.state, 'closed');
 });
 
-test('the four cues have distinct short envelopes with silent edges and headroom', () => {
+test('typing and countdown cues have distinct short envelopes with silent edges and headroom', () => {
   for (const sampleRate of [44100, 48000]) {
     const device = audioDevice({ sampleRate });
     const sound = device.create('normal');
     sound.unlock();
     const context = device.devices[0];
-    for (const cue of ['type', 'error', 'correct', 'complete']) sound.play(cue);
-    assert.equal(context.played.length, 4);
-    assert.equal(new Set(context.played.map(buffer => buffer.duration)).size, 4);
+    const cues = ['type', 'error', 'correct', 'complete', 'tick'];
+    for (const cue of cues) sound.play(cue);
+    assert.equal(context.played.length, cues.length);
+    assert.equal(new Set(context.played.map(buffer => buffer.duration)).size, cues.length);
     for (const buffer of context.played) {
       const samples = buffer.getChannelData(0);
       assert.ok(buffer.duration < 0.25 && Math.abs(samples[0]) === 0 && Math.abs(samples.at(-1)) === 0);

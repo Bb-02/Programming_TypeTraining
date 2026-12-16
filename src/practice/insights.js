@@ -12,7 +12,7 @@
 
   // One first attempt per target position. -1 is a miss, 0 an untimed hit.
   // A draft stores positions only; completed records retain aggregate counts.
-  function tracker(text, saved, includeWords = true) {
+  function tracker(text, saved, includeWords = true, chinese = false) {
     const samples = [];
     if (Array.isArray(saved)) {
       for (let i = 0; i < Math.min(saved.length, text.length); i++) {
@@ -21,8 +21,13 @@
       }
     }
     let last = null;
-    function observe(index, correct, now) {
-      if (!directKey.test(text[index]) || samples[index] != null) { last = null; return; }
+    function observe(index, correct, now, timed = true) {
+      if ((!chinese && !directKey.test(text[index])) || samples[index] != null) { last = null; return; }
+      if (!timed || chinese) {
+        samples[index] = correct ? 0 : -1;
+        last = null;
+        return;
+      }
       const delta = last === null ? 0 : Math.round(now - last);
       samples[index] = !correct ? -1 : delta >= 25 && delta <= 2000 ? delta : 0;
       last = correct ? now : null;
@@ -39,8 +44,13 @@
         if (time > 0 && Number.isFinite(limit)) { row.timed++; if (time >= limit) row.slow++; }
         map.set(target, row);
       }
-      samples.forEach((n, i) => { if (n != null) add(keys, text[i], n < 0, n); });
-      for (const {0:word, index} of includeWords ? text.matchAll(wordPattern) : []) {
+      if (!chinese) samples.forEach((n, i) => { if (n != null) add(keys, text[i], n < 0, n); });
+      // Timed tests grow their target as the player types. Keep the full last word
+      // for the completeness check without storing the player's input.
+      const source = Array.isArray(text) ? text.join("") : text;
+      const pattern = chinese ? /[\u4e00-\u9fff]+/g : wordPattern;
+      for (const {0:word, index} of includeWords ? source.matchAll(pattern) : []) {
+        if (index >= samples.length) break;
         if (word.length < 2 || word.length > 48) continue;
         const values = Array.from({length:word.length}, (_, i) => samples[index + i]);
         if (values.some(n => n == null)) continue;
@@ -113,19 +123,20 @@
   }
 
   // Input records are newest first. Keep evidence separate across activities and languages.
-  function weaknesses(records, scopeOf) {
+  function weaknesses(records, scopeOf, speed = false) {
     const totals = new Map(), used = new Map();
     for (const record of records.filter(ordinary)) {
       const scope = scopeOf(record);
-      if (scope === "zh") continue;
+      if (scope === "zh" && !speed) continue;
       if ((used.get(scope) || 0) >= 20) continue;
       used.set(scope, (used.get(scope) || 0) + 1);
       const fresh = record.insights?.version === 1;
       for (const kind of ["keys", "words"]) {
-        if (kind === "words" && (scope === "keyboard" || scope === "zh")) continue;
+        if ((kind === "words" && scope === "keyboard") || (kind === "keys" && scope === "zh")) continue;
         const rows = fresh ? record.insights[kind] : kind === "keys" ? record.misses : null;
+        const validWord = scope === "zh" ? /^[\u4e00-\u9fff]{2,12}$/ : /^[A-Za-z_][A-Za-z_0-9']{1,47}$/;
         for (const [target, row] of Object.entries(rows || {})) {
-          if (kind === "keys" ? !directKey.test(target) : !/^[A-Za-z_][A-Za-z_0-9']{1,47}$/.test(target)) continue;
+          if (kind === "keys" ? !directKey.test(target) : !validWord.test(target)) continue;
           const key = JSON.stringify([scope, kind, target]);
           const entry = totals.get(key) || {scope, kind, target, record, seen:0, misses:0, timed:0, slow:0,
             missSessions:0, slowSessions:0, legacyMisses:0, legacySessions:0};

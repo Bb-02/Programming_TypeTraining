@@ -95,18 +95,18 @@ test("Chinese literary exercises preserve paragraph text and keep credits outsid
   }
 });
 
-test("word sheets have six lines of eight distinct words with ordinary spaces and line breaks", () => {
+test("word sheets have eight lines of eight distinct words with ordinary spaces and line breaks", () => {
   for (const locale of ["zh", "en"]) {
     const words = new Set();
     const sheets = materials.list(locale, "wordlist");
     for (const sheet of sheets) {
       const lines = sheet.text.split("\n");
-      assert.equal(lines.length, 6, sheet.id);
+      assert.equal(lines.length, 8, sheet.id);
       for (const [i, line] of lines.entries()) {
         assert.equal(line, sheet.targetWords.slice(i * 8, i * 8 + 8).join(" "), sheet.id);
         assert.equal(line.split(" ").length, 8, sheet.id);
       }
-      assert.equal(sheet.targetWords.length, 48);
+      assert.equal(sheet.targetWords.length, 64);
       assert.equal(sheet.materialVersion, locale === "zh" ? 3 : 2);
       const starts = materials.wordStarts(sheet);
       for (const [i, word] of sheet.targetWords.entries()) assert.equal(sheet.text.slice(starts[i], starts[i] + word.length), word);
@@ -116,7 +116,8 @@ test("word sheets have six lines of eight distinct words with ordinary spaces an
         words.add(word.toLowerCase());
       }
     }
-    assert.ok(sheets.length >= 6 && words.size >= 288);
+    assert.equal(sheets.length, 10);
+    assert.equal(words.size, 640);
   }
 });
 

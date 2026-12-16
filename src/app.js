@@ -19,6 +19,9 @@
   }
   const pageNames = { dashboard:"练习大厅", topic:"章节目录", practice:"跟打练习", history:"训练记录", settings:"设置", speed:"打字测速" };
   const paths = {
+    external: "M6 18 18 6M7 6h11v11",
+    issue: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 7v6m0 3.5h.01",
+    star: "m12 2 3 6.5 7 1-5 5 .95 7L12 18l-6 3.5 1-7-5-5 7-1z",
     home: "m3 10 9-7 9 7v10H3z M9 20v-7h6v7",
     terminal: "M4 4h16v16H4z M7 9l3 3-3 3m6 0h4",
     panel: "M3 4h18v16H3z M9 4v16",
@@ -105,7 +108,7 @@
   let programLanguage = activities.programs.includes(lastProgram) ? lastProgram : "cpp";
   const homeMode = read("homeMode", activities.modeFor(language));
   let browseLanguage = activities.scopeFor(homeMode, programLanguage);
-  let historyFilter = "all", historyKind = "all", historyTimeFilter = 0;
+  let historyFilter = "all", historyKind = "all", historyTimeFilter = 0, historyLevel;
   let pendingRace = null;
   let lessonId = getLesson(language, prefs.lessonId) ? prefs.lessonId : pathFor(language)[0].id;
   let route = "guided";
@@ -159,9 +162,29 @@
   const langLabel = scope => activities.labels[scope] || scope;
   const recordFilter = $("history-filter");
   recordFilter.add(new Option("全部内容", "all"));
+  const languageFilter = $("history-language");
   const timeFilter = $("history-time");
-  timeFilter.add(new Option("全部时长", "0"));
-  for (const t of TypeSpeedTest.seconds) timeFilter.add(new Option(t + " 秒", t));
+  const levelFilter = $("history-level");
+  const resetFilter = $("history-reset");
+  const speedEvent = value => Object.hasOwn(TypeSpeedTest.availableChallenges, value) ? value : Number(value);
+  function addChoice(group, value, title) {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "radio";
+    input.name = group.id;
+    input.id = group.id + "-" + value;
+    input.value = value;
+    input.className = "sr-only";
+    const text = document.createElement("span");
+    text.textContent = title;
+    label.append(input, text);
+    group.append(label);
+  }
+  addChoice(languageFilter, "all", "全部语言");
+  for (const [scope, label] of Object.entries(TypeSpeedTest.labels)) addChoice(languageFilter, scope, label);
+  addChoice(timeFilter, 0, TypeSpeedTest.challengesEnabled ? "全部模式" : "全部时长");
+  for (const t of TypeSpeedTest.seconds) addChoice(timeFilter, t, t + " 秒");
+  for (const [id, spec] of Object.entries(TypeSpeedTest.availableChallenges)) addChoice(timeFilter, id, spec.name);
   for (const scope of activities.scopes) recordFilter.add(new Option(langLabel(scope), scope));
   const sound = TypeSound.create();
   const reactions = TypeReactions.create({onVoiceActive:sound.setVoiceActive});
@@ -213,7 +236,7 @@
   completion.setPolicy(read("afterLesson", "ask"));
   $("after-lesson").onchange = () => changePolicy($("after-lesson").value);
   const races = TypeSpeedRecords.create({read, write, onError:() => notice("成绩仅在当前窗口保留，本地存储不可用。")});
-  const speed = TypeSpeedView.create({read, write, sound, records:races, notice, onExit:returnToOrigin});
+  const speed = TypeSpeedView.create({read, write, sound, reactions, records:races, notice, onExit:returnToOrigin});
   TypeSpeedReport.bindGraph($("race-analysis"));
   TypeSpeedReport.bindGraph($("dialog-body"));
   $("home-speed").onclick = () => navigate("speed", undefined, {from:viewLocation("#home-speed")});
@@ -256,15 +279,7 @@
     onHome:() => page === "speed" && origin?.page === "dashboard" ? returnToOrigin() : navigate("dashboard"),
     onTopic:() => openTopic(false),
     onSearch:() => openTopic(true),
-    onHistory() {
-      if (page === "speed") {
-        const {scope, duration} = speed.options();
-        navigate("history", undefined, {historyKind:"speed", historyFilter:scope, historyTimeFilter:duration});
-      } else {
-        const lobby = page === "dashboard";
-        navigate("history", undefined, {historyKind:lobby ? "all" : "course", historyFilter:lobby ? "all" : currentScope()});
-      }
-    },
+    onHistory:() => navigate("history"),
     onBack:returnToOrigin,
     onLesson(id) {
       const scope = currentScope();
@@ -522,7 +537,7 @@
     $("speed-unit").textContent = lang === "zh" ? "字/分" : "WPM";
     $("guide-title").classList.toggle("sr-only", !next.previousEdition);
     $("guide-title").textContent = next.previousEdition ? "旧版续练" : article ? languageView(next).guide : "课程指引";
-    if (next.previousEdition) notice(next.format === "wordlist" ? "已接上这张词表的原有进度。重新练习可切换到分行词表。" :
+    if (next.previousEdition) notice(next.format === "wordlist" ? "已接上旧版词表的进度。重新练习可切换到新版词表。" :
       "已恢复旧版进度。点击编辑器的「重新练习」可切到新版短句。");
     updateCodeNote();
     $("io-example").hidden = !next.example;
@@ -684,7 +699,8 @@
       (active?.id && ($(page).contains(active) || active.closest(".topbar")) ? "#" + CSS.escape(active.id) : null);
     const here = {page,scope,scroll:window.scrollY,focus};
     if (origin) here.origin = origin;
-    if (page === "history") Object.assign(here, {historyFilter, historyKind, historyTimeFilter});
+    if (page === "history") Object.assign(here, {historyFilter, historyKind, historyTimeFilter, historyLevel,
+      expanded:expandedReports()});
     if (page === "topic") Object.assign(here, {chapterId, listing});
     return here;
   }
@@ -712,8 +728,8 @@
     // Updates from 1.9 and earlier may contain the retired catalog page.
     if (view.page === "library") view = {...view, page:"topic", chapterId:view.listing?.unit || null, focus:"#search", scroll:0};
     navigate(view.page, view.scope, {listing:view.listing, chapterId:view.chapterId, historyFilter:view.historyFilter,
-      historyKind:view.historyKind, historyTimeFilter:view.historyTimeFilter,
-      restoring:true});
+      historyKind:view.historyKind, historyTimeFilter:view.historyTimeFilter, historyLevel:view.historyLevel,
+      expanded:view.expanded, restoring:true});
     const target = view.focus && document.querySelector(view.focus);
     const section = target?.closest(".topic-drill-group details, .ability-patterns details");
     if (section) section.open = true;
@@ -756,7 +772,10 @@
     if (next !== "practice") setWide(false);
     if (next === "history") {
       historyKind = ["course", "speed"].includes(options.historyKind) ? options.historyKind : "all";
-      historyTimeFilter = historyKind === "speed" && TypeSpeedTest.seconds.includes(options.historyTimeFilter) ? options.historyTimeFilter : 0;
+      historyTimeFilter = historyKind === "speed" && (TypeSpeedTest.seconds.includes(options.historyTimeFilter) || Object.hasOwn(TypeSpeedTest.availableChallenges, options.historyTimeFilter)) ? options.historyTimeFilter : 0;
+      historyLevel = historyKind === "speed" && options.historyFilter === "zh" &&
+        Number.isInteger(options.historyLevel) && options.historyLevel >= 0 &&
+        options.historyLevel <= races.unlockedLevel() ? options.historyLevel : undefined;
       const available = historyKind === "speed" ? Object.keys(TypeSpeedTest.labels) : activities.scopes;
       historyFilter = available.includes(options.historyFilter) ? options.historyFilter : "all";
     } else if (next !== "settings") {
@@ -779,7 +798,6 @@
       const chapter = ({syntax:"values", bubble:"algorithms", comments:"naming"})[choice] || choice;
       rememberChapter(units.some(unit => unit.id === chapter) ? chapter : null);
     }
-    if (page === "history") recordFilter.value = historyFilter;
     for (const name of Object.keys(pageNames)) $(name).hidden = name !== page;
     $("page-title").textContent = page === "practice" ? lesson.title : pageNames[page];
     $("page-sub").textContent = "";
@@ -797,7 +815,7 @@
     } else if (page === "topic") {
       $("page-title").textContent = programming ? "编程练习" : langLabel(scope);
     }
-    if (page === "history") renderHistory();
+    if (page === "history") renderHistory(options.expanded);
     if (page === "dashboard") renderDashboard();
     if (page === "topic") renderTopic();
     updateSidebar();
@@ -997,20 +1015,33 @@
       if (comparison) break;
     }
     const findings = TypeInsights.weaknesses(items,recordScope);
+    return '<section class="ability-report" aria-label="能力分析">' +
+      (comparison ? '<section class="personal-comparison"><h2>同课对比</h2>' + comparisonHtml(comparison) + '</section>' :
+        '<p>再练一次相同的内容，就能对比速度、准确率和退格次数。</p>') +
+      patternHtml(findings) + courseBasis() + '</section>';
+  }
+  function insightDrill(e, detail, speed) {
+    const id = speed ? "focus~speed~" + e.kind + "~" + e.target : TypeInsights.focusId(e.record, e.kind, e.target);
+    if (!getLesson(e.scope,id)) return "";
+    return '<button class="insight-drill" data-insight="' + escape(id) + '" data-reason="' + e.reason + '" data-scope="' + escape(e.scope) +
+      '"><span><b>' + escape(TypeInsights.keyName(e.target)) + '</b><small>' +
+      escape(speed ? detail : langLabel(e.scope) + " · " + detail) + '</small></span><span>巩固 →</span></button>';
+  }
+  function patternHtml(findings, speed = false) {
     function panel(reason, title) {
       const choices = findings.filter(e => reason === "slow" ? e.reason === "slow" : e.reason !== "slow");
       const rows = [], more = [];
       for (const kind of ["keys","words"]) {
         let shown = 0;
         for (const e of choices.filter(e => e.kind === kind)) {
-          const id = TypeInsights.focusId(e.record, kind, e.target);
-          if (!getLesson(e.scope,id)) continue;
-          const detail = e.reason === "legacy" ? e.legacySessions + " 次旧练习中共误输 " + e.legacyMisses + " 次" :
+          const detail = speed ? (reason === "miss" ? e.missSessions + " 局出错 · " + e.seen + " 次中错 " + e.misses + " 次" :
+            e.slowSessions + " 局偏慢 · " + e.timed + " 次中慢 " + e.slow + " 次") :
+            e.reason === "legacy" ? e.legacySessions + " 次旧练习中共误输 " + e.legacyMisses + " 次" :
             e.reason === "miss" ? e.missSessions + " 次练习出现误输 · " + e.seen + " 次出现中错 " + e.misses + " 次" :
             e.slowSessions + " 次练习出现停顿 · " + e.timed + " 次测速中偏慢 " + e.slow + " 次";
-          (shown === 0 ? rows : more).push('<button class="insight-drill" data-insight="' + escape(id) + '" data-reason="' + reason + '" data-scope="' + escape(e.scope) +
-            '"><span><b>' + escape(TypeInsights.keyName(e.target)) + '</b><small>' +
-            escape(langLabel(e.scope) + " · " + detail) + '</small></span><span>巩固 →</span></button>');
+          const drill = insightDrill(e, detail, speed);
+          if (!drill) continue;
+          (shown === 0 ? rows : more).push(drill);
           if (++shown === 3) break;
         }
       }
@@ -1018,41 +1049,49 @@
       return '<section><h3>' + title + '</h3>' + rows.join("") +
         (more.length ? '<details><summary>另有 ' + more.length + ' 项可巩固</summary>' + more.join("") + '</details>' : '') + '</section>';
     }
-    const patterns = historyFilter === "zh" ? "" :
-      panel("miss", "反复打错") + panel("slow", "经常打得慢");
-    return '<section class="ability-report" aria-label="能力分析">' +
-      (comparison ? '<section class="personal-comparison"><h2>同课对比</h2>' + comparisonHtml(comparison) + '</section>' :
-        '<p>再练一次相同的内容，就能对比速度、准确率和退格次数。</p>') +
-      (patterns ? '<div class="ability-patterns">' + patterns + '</div>' : "") +
-      '<details><summary>分析依据</summary>' +
+    const patterns = panel("miss", "反复打错") + panel("slow", "经常打得慢");
+    return patterns ? '<div class="ability-patterns">' + patterns + '</div>' : "";
+  }
+  function courseBasis() {
+    return '<details><summary>分析依据</summary>' +
       '<p>只对比同一课、同一轮、同一版本的成绩。中文练习按候选词上屏，比较字速、准确率和退格次数。</p>' +
       '<p>每个类别取最近 20 次常规练习。一次打错后连续退格或重试，只算这个位置首次误输。键和英文单词分别统计，单词包括代码标识符。旧记录可用于同课对照和跨次误输计数。</p>' +
       '<p>速度只统计直接输入的键，单词看词内击键间隔。与自己本次练习的节奏比较，过滤输入法组词、批量输入、退格纠错和超过两秒的停顿。至少两次练习重复出现同一情况，才列入巩固。</p>' +
-      '</details></section>';
+      '</details>';
   }
-  function renderHistory() {
+  function expandedReports() {
+    return Array.from($("history-content").querySelectorAll("details[id][open]"), el => el.id);
+  }
+  function renderHistory(expanded) {
     const all = historyFilter === "all";
     const speedOnly = historyKind === "speed";
-    for (const option of recordFilter.options) {
-      if (option.value === "all") option.textContent = speedOnly ? "全部语言" : "全部内容";
-      else option.textContent = speedOnly ? TypeSpeedTest.labels[option.value] || option.textContent : langLabel(option.value);
-    }
     for (const button of $("history").querySelectorAll("[data-kind]")) {
       button.setAttribute("aria-pressed", button.dataset.kind === historyKind);
     }
-    const keyboard = recordFilter.querySelector('[value="keyboard"]');
-    keyboard.disabled = keyboard.hidden = speedOnly;
-    timeFilter.hidden = !speedOnly;
-    timeFilter.value = historyTimeFilter;
+    recordFilter.hidden = speedOnly;
+    recordFilter.value = historyFilter;
+    languageFilter.hidden = timeFilter.hidden = !speedOnly;
+    resetFilter.hidden = all && !historyTimeFilter;
+    if (speedOnly) {
+      $("history-language-" + historyFilter).checked = true;
+      $("history-time-" + historyTimeFilter).checked = true;
+    }
+    const unlocked = races.unlockedLevel();
+    levelFilter.hidden = !speedOnly || historyFilter !== "zh" || !unlocked;
+    if (!levelFilter.hidden) {
+      levelFilter.replaceChildren(new Option("全部词库", ""),
+        ...TypeSpeedTest.levels.slice(0, unlocked + 1).map((name,i) => new Option(name + "词库", i)));
+      levelFilter.value = historyLevel ?? "";
+    }
     const courses = speedOnly ? [] : history.filter(item => all || recordScope(item) === historyFilter)
       .sort((a,b) => String(b.finishedAt).localeCompare(String(a.finishedAt)));
-    const runs = historyKind === "course" ? [] : races.select(historyFilter, historyTimeFilter);
+    const runs = historyKind === "course" ? [] : races.select(historyFilter, historyTimeFilter, historyLevel);
     const items = [...courses, ...runs].sort((a,b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt));
     const totals = TypeSpeedRecords.summarize(runs);
     const sumTime = courses.reduce((sum,item) => sum + item.elapsedMs, totals.ms);
     let html = "";
     if (!items.length && speedOnly) {
-      html = '<div class="empty history-empty">' + icon("bars") + '<h2>还没有符合条件的测速记录</h2><p>完成倒计时并提交文字后，这里会显示成绩。</p><button class="primary" id="first-race">开始测速</button></div>';
+      html = '<div class="empty history-empty">' + icon("bars") + '<h2>还没有符合条件的测速记录</h2><p>完成一局后，这里会显示成绩。</p><button class="primary" id="first-race">开始测速</button></div>';
     } else if (!items.length) {
       const label = all ? "" : escape(langLabel(historyFilter));
       html = '<div class="empty history-empty">' + icon("bars") + '<h2>还没有' + label + '训练记录</h2><p>完成一次练习后，就能在这里查看成绩。</p><button class="primary" id="first-practice">' + (all ? "去大厅选课" : "去" + label + "选课") + '</button></div>';
@@ -1068,9 +1107,11 @@
           ["已练主题",new Set(courses.map(item => activities.modeFor(recordScope(item)))).size,"个"] :
           ["最快速度",courses.reduce((best,item) => Math.max(best,item.cpm ?? item.wpm),0),historyFilter === "zh" ? "字/分" : "WPM"]);
       }
-      html = '<div class="summary-grid">' + stats.map(([name,value,unit]) =>
-        '<div class="summary-card"><span>' + name + '</span><b>' + value + ' <small>' + unit + '</small></b></div>').join("") + '</div>';
-      if (speedOnly) html += TypeSpeedReport.groups(totals.stats, races, all || !historyTimeFilter);
+      const summary = stats.map(([name,value,unit]) =>
+        '<span class="summary-card"><span>' + name + '</span><b>' + value + ' <small>' + unit + '</small></b></span>').join("");
+      html = speedOnly && all && !historyTimeFilter && totals.stats.length > 1 ?
+        TypeSpeedReport.overview(summary, runs, unlocked, insightDrill) : '<div class="summary-grid">' + summary + '</div>';
+      if (speedOnly) html += TypeSpeedReport.groups(totals.stats, races, patternHtml);
       if (courses.length && (historyKind === "course" || !runs.length)) html += analysisHtml(courses);
       let previousDay = "";
       for (const item of items) {
@@ -1082,7 +1123,7 @@
         }
         const time = day === "日期未知" ? "—" : historyTime.format(date);
         if (!item.lessonId) {
-          html += TypeSpeedReport.row(item, escape(item.id), time, icon("forward"));
+          html += TypeSpeedReport.row(item, escape(item.id), time, icon("forward"), unlocked);
           continue;
         }
         const scope = recordScope(item);
@@ -1093,47 +1134,59 @@
       }
     }
     $("history-content").innerHTML = html;
+    if (expanded) for (const set of $("history-content").querySelectorAll("details[id]")) set.open = expanded.includes(set.id);
     drawIcons($("history-content"));
   }
-  function filterHistory(kind, scope, seconds = 0) {
-    navigate("history", undefined, {historyKind:kind, historyFilter:scope, historyTimeFilter:seconds});
+  function filterHistory(kind, scope = "all", seconds = 0, level) {
+    navigate("history", undefined, {historyKind:kind, historyFilter:scope, historyTimeFilter:seconds, historyLevel:level});
   }
   $("history").querySelector(".record-tabs").onclick = e => {
-    if (e.target.dataset.kind) filterHistory(e.target.dataset.kind, historyFilter);
+    const kind = e.target.dataset.kind;
+    if (kind && (kind !== historyKind || kind === "all")) filterHistory(kind);
   };
-  timeFilter.onchange = () => filterHistory(historyKind, historyFilter, Number(timeFilter.value));
-  function startRace(scope, duration, replay, focus) {
-    pendingRace = {scope, duration, replay};
-    if (origin?.page === "speed") returnToOrigin();
-    else navigate("speed", undefined, {from:viewLocation(focus)});
+  resetFilter.onclick = () => {
+    filterHistory(historyKind);
+    (historyKind === "speed" ? $("history-language-all") : recordFilter).focus({preventScroll:true});
+  };
+  recordFilter.onchange = () => filterHistory(historyKind, recordFilter.value);
+  languageFilter.onchange = e => filterHistory("speed", e.target.value, historyTimeFilter);
+  timeFilter.onchange = e => filterHistory("speed", historyFilter, speedEvent(e.target.value), historyLevel);
+  levelFilter.onchange = () => filterHistory(historyKind, historyFilter, historyTimeFilter,
+    levelFilter.value === "" ? undefined : Number(levelFilter.value));
+  function startRace(scope, duration, replay, focus, level) {
+    pendingRace = {scope, duration, replay, level};
+    navigate("speed", undefined, {from:viewLocation(focus)});
   }
   $("history-content").onclick = e => {
     if (e.target.id === "first-race") {
       startRace(historyFilter === "all" ? speed.options().scope : historyFilter,
-        historyTimeFilter || speed.options().duration, null, "#first-race");
+        historyTimeFilter || speed.options().duration, null, "#first-race", historyLevel);
       return;
     }
-    const group = e.target.closest("[data-seconds]");
+    const group = e.target.closest(".group-test");
     if (group) {
-      filterHistory("speed", group.dataset.lang, Number(group.dataset.seconds));
+      startRace(group.dataset.scope, speedEvent(group.dataset.duration), null,
+        "#" + group.closest(".speed-set").id + " .group-test", Number(group.dataset.level));
       return;
     }
     const race = e.target.closest("[data-race]");
     if (race) {
       const r = races.select().find(item => item.id === race.dataset.race);
       if (!r) return;
-      const same = races.select(r.scope, r.duration);
+      const same = races.select(r.scope, TypeSpeedTest.eventFor(r), r.level ?? 0);
       const previous = same.find(item => item.id === r.opponentId) || same[same.indexOf(r) + 1];
-      const start = replay => startRace(r.scope, r.duration, replay, '[data-race="' + CSS.escape(r.id) + '"]');
-      dialog(TypeSpeedReport.mode(r), TypeSpeedReport.detail(r, previous), [
-        {label:"关闭"}, {label:"换题测速", action:() => start(null)}, {label:"原题挑战", primary:true, action:() => start(r)}
+      const start = replay => startRace(r.scope, TypeSpeedTest.eventFor(r), replay, '[data-race="' + CSS.escape(r.id) + '"]', r.level ?? 0);
+      dialog(TypeSpeedReport.mode(r, races.unlockedLevel()), TypeSpeedReport.detail(r, previous), [
+        {label:"关闭"}, {label:r.challenge === "daily" ? "今日挑战" : "换题测速", action:() => start(null)}, {label:"重打原题", primary:true, action:() => start(r)}
       ]);
       return;
     }
     const drill = e.target.closest("[data-insight]");
     if (drill) {
       const {insight, scope, reason} = drill.dataset;
-      openLesson(insight, scope, "unit", 1, '[data-insight="' + CSS.escape(insight) + '"][data-scope="' + CSS.escape(scope) + '"][data-reason="' + reason + '"]');
+      const set = drill.closest(".speed-set, #speed-overview");
+      openLesson(insight, scope, "unit", 1, (set ? "#" + set.id + " " : "") +
+        '[data-insight="' + CSS.escape(insight) + '"][data-scope="' + CSS.escape(scope) + '"][data-reason="' + reason + '"]');
       return;
     }
     if (e.target.id === "first-practice") {
@@ -1153,9 +1206,6 @@
     const older = history.filter(r => r.finishedAt < record.finishedAt).sort((a,b) => b.finishedAt.localeCompare(a.finishedAt));
     const comparison = TypeInsights.compare(record, older, recordScope);
     dialog("练习详情", reportHtml(record) + (comparison ? '<section class="personal-comparison"><h3>同课对照</h3>' + comparisonHtml(comparison) + '</section>' : ""), actions);
-  };
-  recordFilter.onchange = () => {
-    if (page === "history") filterHistory(historyKind, recordFilter.value, historyTimeFilter);
   };
   document.addEventListener("keydown", event => {
     if (event.repeat && event.key === "Enter" && event.target.closest?.("#topic button, #dashboard button")) {
@@ -1268,13 +1318,13 @@
     if (e.key?.startsWith(races.prefix)) {
       races.refresh();
       speed.personal();
-      if (page === "history") renderHistory();
+      if (page === "history") renderHistory(expandedReports());
       return;
     }
     if (!stores.all.some(store => e.key?.startsWith(store.recordsPrefix))) return;
     readRecords();
     updateSidebar();
-    if (page === "history") renderHistory();
+    if (page === "history") renderHistory(expandedReports());
     if (page === "dashboard") renderDashboard();
     if (page === "topic") renderTopic();
   });

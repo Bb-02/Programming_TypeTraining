@@ -19,8 +19,25 @@
   function unitsFor(scope) {
     return isArticle(scope) ? articles.groups(scope) : catalog.unitsFor(scope);
   }
+  function speedDrill(scope, id) {
+    if (!isArticle(scope)) return null;
+    const [, , kind, target] = id.split("~");
+    const words = TypeRegularWords[scope].flat();
+    const byKey = kind === "keys";
+    if (byKey ? scope !== "en" || !/^[a-z ]$/.test(target) :
+        kind !== "words" || !words.includes(target)) return null;
+    // Generate a stable sheet from the local dictionary so history and drafts
+    // can reopen it even after the original timed round is gone.
+    const pool = byKey && target !== " " ? words.filter(w => w.includes(target)) :
+      words.filter(w => w !== target && w.length <= (scope === "zh" ? 2 : 5));
+    if (!pool.length) return null;
+    const rows = Array.from({length:3}, (_, i) => Array.from({length:6}, (_, j) =>
+      !byKey && j % 3 === 0 ? target : pool[(i * 6 + j) % pool.length]).join(" "));
+    return articles.wordList(scope, id, "巩固 · " + TypeInsights.keyName(target), "练习测速中反复出错或停顿的内容。", rows);
+  }
   function getLesson(scope, id, round = 1, version = 4) {
     if (typeof id !== "string") return null;
+    if (id.startsWith("focus~speed~")) return speedDrill(scope, id);
     if (id.startsWith("focus~")) {
       const drill = window.TypeInsights.makeDrill(scope, id, getLesson);
       const edition = id.match(/~v([34])$/);
@@ -36,9 +53,15 @@
     return saved.correct < lesson.text.indexOf("\n") && saved.text === lesson.targetWords.join(" ");
   }
   function lessonForDraft(scope, id, round, saved) {
-    const current = getLesson(scope, id, round);
+    let current = getLesson(scope, id, round);
     if (current?.format === "wordlist" && saved && saved.text !== current.text) {
       if (!TypeEngine.validCheckpoint(saved.text, saved)) return current;
+      // Pick the original vocabulary first, then validate its exact separators below.
+      const original = current.originalSheet;
+      if (original && saved.text.replace(/[ \n]/g, "") === original.targetWords.join("")) {
+        current = {...original, previousEdition:true};
+        if (saved.text === current.text) return current;
+      }
       const words = current.targetWords;
       const singleLine = words.join(" ");
       if (canResumeWithRows(current, saved)) return current;

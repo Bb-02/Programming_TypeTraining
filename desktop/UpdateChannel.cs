@@ -11,6 +11,11 @@ namespace Typecraft
     internal static class UpdateChannel
     {
         private const string Repository = "Bb-02/Programming_TypeTraining";
+        internal static bool IsProjectLink(string url)
+        {
+            const string home = "https://github.com/" + Repository;
+            return url == home || url == home + "/issues/new";
+        }
         internal static readonly string Installed = typeof(UpdateChannel).Assembly.GetName().Version.ToString(3);
         private static readonly HttpClient Client = new HttpClient {
             Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 1024 * 1024
