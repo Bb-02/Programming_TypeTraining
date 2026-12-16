@@ -52,6 +52,8 @@
     <script defer src="src/ui/workspace-nav.js"></script>
     <script defer src="src/ui/settings.js"></script>
     <script defer src="src/practice/speed-test.js"></script>
+    <script defer src="src/practice/speed-records.js"></script>
+    <script defer src="src/ui/speed-report.js"></script>
     <script defer src="src/ui/speed.js"></script>
     <script defer src="src/app.js"></script>
     <script defer src="src/ui/update-settings.js"></script>
@@ -87,13 +89,6 @@
           <button type="button" id="workspace-back" class="toolbar-link" hidden><i data-icon="forward"></i><span></span></button>
           <button type="button" id="menu" aria-label="打开快速换课" aria-haspopup="dialog" aria-expanded="false" aria-controls="sidebar" aria-keyshortcuts="Alt+M" title="打开快速换课（Alt+M）"><i data-icon="book"></i><span class="menu-full">快速换课</span><span class="menu-short">选课</span></button>
           <button type="button" id="home-history" aria-label="训练记录" title="训练记录"><i data-icon="bars"></i><span>训练记录</span></button>
-          <div class="head-actions" hidden>
-            <label class="select-wrap">
-              <i data-icon="bars"></i>
-              <select id="history-filter" aria-label="训练记录类别"></select>
-              <i data-icon="chevron-down"></i>
-            </label>
-          </div>
           <b class="vr"></b>
           <button type="button" id="open-settings" class="toolbar-link" aria-label="打开设置" aria-controls="settings" title="设置"><i data-icon="sliders"></i><span>设置</span></button>
           <button class="icon-btn" id="help" title="键盘手册与练习说明" aria-label="键盘手册与练习说明" aria-haspopup="dialog">
@@ -181,6 +176,7 @@
           <div class="race-board">
             <div class="race-stats">
               <span class="race-time"><b id="race-left"></b> 秒</span>
+              <span id="race-pace" hidden></span>
               <span id="race-wpm-group" title="平均每 5 个正确字符算 1 个标准词，含空格和换行"><b id="race-wpm">0</b> WPM</span>
               <span><b id="race-rate">0</b> <span id="race-unit">字符/分</span></span>
               <span><b id="race-accuracy">100</b>% 准确率</span>
@@ -194,18 +190,17 @@
               <div id="race-tip"></div>
             </div>
             <div id="race-report" hidden>
-              <h2 id="race-title" tabindex="-1"></h2>
-              <p id="race-detail"></p>
-              <div class="race-graph">
-                <span id="race-chart-label"></span>
-                <svg id="race-chart" viewBox="0 0 800 90" preserveAspectRatio="none" role="img" aria-label="本局平均速度变化曲线"></svg>
-                <div><span>1 秒</span><span id="race-end"></span></div>
+              <div class="race-outcome">
+                <h2 id="race-title"></h2>
+                <p id="race-detail"></p>
               </div>
+              <div id="race-analysis"></div>
             </div>
           </div>
           <div class="race-actions">
             <span id="race-best"></span>
-            <button id="race-again"><i data-icon="restart"></i><span>换一组</span><kbd>Tab</kbd></button>
+            <button id="race-replay" hidden>原题挑战 <kbd>R</kbd></button>
+            <button id="race-again"><i data-icon="restart"></i><span>换一组</span><kbd>Ctrl ↵</kbd></button>
             <button id="race-home">返回大厅 <kbd>Esc</kbd></button>
           </div>
         </section>
@@ -384,6 +379,15 @@
           </aside>
         </section>
         <section id="history" hidden aria-label="训练记录">
+          <div class="record-tabs" role="group" aria-label="训练类型">
+            <button data-kind="all">全部</button>
+            <button data-kind="course">课程练习</button>
+            <button data-kind="speed">打字测速</button>
+            <div class="head-actions">
+              <select id="history-filter" aria-label="训练内容"></select>
+              <select id="history-time" aria-label="测速时长" hidden></select>
+            </div>
+          </div>
           <div id="history-content"></div>
         </section>
       </main>

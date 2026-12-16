@@ -1,4 +1,31 @@
 #history-content { container-type: inline-size; }
+.record-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 0 24px; border-bottom: 1px solid var(--border); margin-bottom: 22px; }
+.record-tabs button { border-bottom: 2px solid transparent; padding: 10px 0; color: var(--muted); }
+.record-tabs button:hover { color: var(--ink); }
+.record-tabs [aria-pressed=true] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 590; }
+.record-tabs .head-actions { margin-left: auto; }
+.record-tabs select { padding: 5px 9px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; font-size: 14px; }
+.speed-groups h2 { font-size: 20px; font-weight: 590; }
+.speed-groups p { font-size: 13px; color: var(--muted); margin: 6px 0 10px; }
+.speed-group { display: grid; align-items: center; grid-template-columns: 1.15fr 1.6fr repeat(3, 1fr) 70px; gap: 16px; width: 100%; padding: 14px 0; text-align: left; border-bottom: 1px solid var(--faint); }
+.speed-group:hover { background: var(--raised); }
+.speed-group strong { font-size: 15px; font-weight: 570; }
+.speed-group strong + small { margin: 4px 0 0; }
+.speed-group b { font: 500 18px var(--mono); color: var(--ink); }
+.group-link { text-align: right; color: var(--accent); font-size: 14px; }
+.race-trend { width: min(100%, 160px); color: var(--accent); }
+.single-run { color: var(--dim); font-size: 13px; }
+.speed-row .record-name b { color: var(--accent); }
+@container (max-width:800px) {
+  .speed-group { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .group-link { grid-area: 1 / 3; }
+  .speed-row .record-name small { font-size: 11px; }
+}
+@media (max-width:520px) {
+  .record-tabs { gap: 10px; font-size: 14px; }
+  .record-tabs select { padding: 4px; }
+  .record-tabs .head-actions { margin-bottom: 5px; }
+}
 .history-row b { color: var(--ink); font: 560 15px/1.4 var(--ui); }
 .word-card:hover, .history-row:hover { background: var(--raised); }
 .word-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); border-top: 1px solid var(--border); }

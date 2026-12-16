@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  function create({read, write, sound, onExit}) {
+  function create({read, write, sound, onExit, records, notice}) {
     const {labels, seconds} = TypeSpeedTest;
     const get = id => document.getElementById("race-" + id);
     const host = document.getElementById("speed");
@@ -14,13 +14,10 @@
     get("lang").value = codeMode() ? scope : "cpp";
     let round, timer, composing = false, finished = false, cursor = 0;
     let nodes = [], lastTop = 0;
-    const key = () => "speed.record." + scope + "." + duration;
+    let draw, opponent, latest;
     const unit = () => scope === "zh" ? "字/分" : "WPM";
     const mode = () => labels[scope] + " · " + duration + " 秒";
-    function record() {
-      const data = read(key(), {});
-      return [data.best, data.last].every(n => Number.isSafeInteger(n) && n >= 0) ? data : null;
-    }
+    const record = () => records.personal(scope, duration);
     function personal() {
       const data = record();
       get("best").textContent = data ? "个人最佳  " + data.best + " " + unit() : "首局完成后记录个人最佳";
@@ -105,6 +102,12 @@
       set("accuracy", s.accuracy);
       host.querySelector(".race-track span").style.transform = "scaleX(" + (1 - s.ms / (duration * 1000)) + ")";
       if (s.done) return finish(s);
+      if (opponent) {
+        const i = s.counts.length - 1;
+        const delta = s.counts[i] - opponent.counts[i];
+        set("pace", i < 0 ? "原题挑战 · " + opponent.score + " " + unit() :
+          delta === 0 ? "与原局持平" : (delta > 0 ? "领先 " : "落后 ") + Math.abs(delta) + " " + TypeSpeedRecords.chars(scope));
+      }
       if (s.running && !timer) {
         timer = setInterval(update, 80);
         controls(true);
@@ -125,35 +128,41 @@
       input.value = "";
       controls(false);
       const old = record();
-      const best = old?.best || 0;
-      if (s.attempts) write(key(), {best:Math.max(best, s.score), last:s.score});
+      const previous = opponent || records.select(scope, duration)[0];
+      latest = records.save(scope, duration, draw, s, opponent);
       personal();
       get("play").hidden = true;
       get("report").hidden = false;
-      set("title", !s.attempts ? "本局没有提交文字" : old && s.score > best ? "刷新个人纪录" : "测速完成");
-      const delta = old ? s.score - old.last : 0;
-      const comparison = old && s.attempts ? " · 比上次 " + (delta > 0 ? "+" : "") + delta + " " + unit() : "";
-      set("detail", mode() + " · 正确 " + s.count + (scope === "zh" ? " 字" : " 字符") +
-        " · 误输 " + s.errors + " 次 · 退格 " + s.backspaces + " 次" + comparison);
-      const peak = Math.max(1, ...s.samples);
-      const points = s.samples.map((v,i) => (800 * i / (duration - 1)) + "," + (86 - 80 * v / peak)).join(" ");
-      get("chart").innerHTML = '<polygon fill="currentColor" opacity=".09" points="0,90 ' + points +
-        ' 800,90"/><polyline fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="' + points + '"/>';
-      set("chart-label", "累计平均速度 · " + unit() + "　最高 " + Math.max(...s.samples));
-      set("end", duration + " 秒");
+      get("replay").hidden = !latest;
+      get("pace").hidden = true;
+      const [title, detail] = latest ? TypeSpeedReport.headline(latest, old, opponent, previous) :
+        ["本局没有提交文字", "未计入训练记录"];
+      get("title").parentElement.classList.toggle("record", !!(latest && old && latest.score > old.best));
+      set("title", title);
+      set("detail", detail);
+      get("analysis").innerHTML = latest ? TypeSpeedReport.analysis(latest, previous, old?.last, !!opponent) : "";
       get("again").querySelector("span").textContent = "再来一局";
       get("again").querySelector("kbd").textContent = "Enter";
       get("again").classList.add("primary");
       get("again").focus({preventScroll:true});
       sound.play("complete");
     }
-    function reset() {
+    function reset(replay = null) {
       stop();
       finished = false;
       host.classList.remove("scored");
       controls(false);
       personal();
-      round = TypeSpeedTest.create({scope, duration});
+      draw = TypeSpeedTest.source(scope, replay?.seed);
+      opponent = replay;
+      if (replay && draw.deckId !== replay.deckId) {
+        opponent = null;
+        draw = TypeSpeedTest.source(scope);
+        notice("题库已更新，已换为同模式新题。");
+      }
+      get("replay").hidden = true;
+      get("pace").hidden = !opponent;
+      round = TypeSpeedTest.create({scope, duration, draw});
       get("play").hidden = false;
       get("report").hidden = true;
       get("wpm-group").hidden = scope === "zh";
@@ -186,7 +195,8 @@
     for (const button of get("times").querySelectorAll("button")) {
       button.onclick = () => select(scope, Number(button.textContent));
     }
-    get("again").onclick = reset;
+    get("again").onclick = () => reset();
+    get("replay").onclick = () => reset(latest);
     get("home").onclick = onExit;
     input.addEventListener("keydown", sound.unlock);
     input.addEventListener("focus", hint);
@@ -242,7 +252,10 @@
     });
     document.addEventListener("keydown", e => {
       if (host.hidden || e.isComposing || composing || e.keyCode === 229 || document.querySelector("dialog[open]")) return;
-      if (e.key === "Escape" || (e.key === "Enter" && e.ctrlKey)) {
+      if (finished && latest && e.code === "KeyR" && !e.ctrlKey && !e.metaKey && !e.altKey && e.target.tagName !== "SELECT") {
+        e.preventDefault();
+        if (!e.repeat) reset(latest);
+      } else if (e.key === "Escape" || (e.key === "Enter" && e.ctrlKey)) {
         e.preventDefault();
         if (!e.repeat) e.key === "Escape" ? onExit() : reset();
       } else if (finished && (e.key === "Enter" || e.key === " ") && e.repeat) e.preventDefault();
@@ -251,14 +264,23 @@
       if (!host.hidden && !finished && !e.target.closest("button,select,textarea,dialog,.topbar")) input.focus({preventScroll:true});
     });
     return {
-      enter(fromSettings) {
-        if (!fromSettings || !round) reset();
+      options:() => ({scope, duration}),
+      personal,
+      enter(restore, request, fromHistory) {
+        get("home").firstChild.textContent = fromHistory ? "返回记录 " : "返回大厅 ";
+        if (request) {
+          scope = request.scope;
+          duration = request.duration;
+          if (codeMode()) get("lang").value = scope;
+          write("speed.options", {scope, duration});
+          reset(request.replay);
+        } else if (!restore || !round) reset();
         else if (finished) get("again").focus();
         else { input.focus(); locate(); }
       },
-      leave(toSettings) {
+      leave(keep) {
         stop();
-        if (!toSettings || host.classList.contains("timing")) round = null;
+        if (!keep || host.classList.contains("timing")) round = null;
         host.classList.remove("timing");
       }
     };

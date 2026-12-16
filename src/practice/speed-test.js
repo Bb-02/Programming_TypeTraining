@@ -5,7 +5,7 @@
   const labels = { en:"英文", zh:"中文", cpp:"C++", python:"Python", java:"Java", c:"C" };
 
   // Draw one shuffled deck at a time. Keep the test independent of course order.
-  function source(scope) {
+  function source(scope, seed = Math.floor(Math.random() * 4294967296)) {
     const words = scope === "zh" || scope === "en";
     const values = words
       ? TypeArticles.list(scope, "wordlist").flatMap(item => item.targetWords)
@@ -13,11 +13,15 @@
         .flatMap(item => TypeCatalog.getLesson(scope, item.id).phrases)
         .filter(line => /^[ -~]{5,50}$/.test(line));
     const deck = [...new Set(values)];
-    let left = 0, last;
-    return () => {
+    // Seed + deck fingerprint reproduce the same prompt without saving typed text.
+    let hash = 2166136261;
+    for (const char of deck.join("\n")) hash = Math.imul(hash ^ char.codePointAt(0), 16777619);
+    let left = 0, last, state = seed;
+    function draw() {
       if (!left) {
         for (let i = deck.length - 1; i > 0; --i) {
-          const j = Math.floor(Math.random() * (i + 1));
+          state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+          const j = Math.floor(state / 4294967296 * (i + 1));
           [deck[i], deck[j]] = [deck[j], deck[i]];
         }
         left = deck.length;
@@ -25,13 +29,14 @@
       }
       last = deck[--left];
       return last + (words ? " " : "\n");
-    };
+    }
+    return Object.assign(draw, {seed, deckId:hash >>> 0});
   }
 
   // One uninterrupted deadline, even across focus changes and delayed timer callbacks.
   // Accuracy includes corrected mistakes. Speed counts only retained matches.
   function create({scope, duration, draw = source(scope), now = () => performance.now()}) {
-    const target = [], hits = [], samples = [];
+    const target = [], hits = [], samples = [], counts = [];
     let started = null, attempts = 0, errors = 0, count = 0, backspaces = 0;
     const chinese = scope === "zh";
     const limit = duration * 1000;
@@ -42,7 +47,10 @@
     function rate(ms) { return Math.round(count * (chinese ? 60000 : 12000) / Math.max(1000, ms)); }
     function elapsed() {
       const ms = started === null ? 0 : Math.min(limit, now() - started);
-      while ((samples.length + 1) * 1000 <= ms) samples.push(rate((samples.length + 1) * 1000));
+      while ((samples.length + 1) * 1000 <= ms) {
+        counts.push(count);
+        samples.push(rate((samples.length + 1) * 1000));
+      }
       return ms;
     }
     function start() {
@@ -72,7 +80,7 @@
       const ms = elapsed();
       return {
         running:started !== null && ms < limit, done:ms === limit, ms,
-        remaining:Math.ceil((limit - ms) / 1000), samples,
+        remaining:Math.ceil((limit - ms) / 1000), samples, counts,
         score:rate(ms), cpm:Math.round(count * 60000 / Math.max(1000, ms)),
         accuracy:attempts ? Math.round(100 * (attempts - errors) / attempts) : 100,
         count, attempts, errors, backspaces
